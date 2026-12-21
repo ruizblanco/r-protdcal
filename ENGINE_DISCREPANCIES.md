@@ -1,12 +1,12 @@
 # ProtDCal engine versus its documentation
 
-**Purpose.** Every known difference between what the ProtDCal engine does and what its paper, supplement, tutorial or help says, so that a corrected documentation can be written or the engine fixed. The R package reproduces the engine and never corrects values silently. A difference is not automatically a bug: the author decides what was intended.
+**Purpose.** Every known difference between what the ProtDCal engine does and what its paper, supplement, tutorial or help says, so that a corrected documentation can be written or the engine fixed. The JAR wrapper (`pdc_run`) reproduces the engine and never corrects values silently. The R engine (`pdc_calculate`, branch `feature/native-r-engine`) reproduces it in `mode = "legacy"` and applies the confirmed corrections in `mode = "corrected"`; corrections still awaiting the author are opt-in (`pdc_corrections()`). A difference is not automatically a bug: the author decides what was intended.
 
 **Engine tested:** ProtDCal 4.0, JAR SHA-256 `3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446`, OpenJDK 8, Windows, FASTA input only. 3D behavior is untested (C07).
 
 **Sources.** *Paper*: Ruiz-Blanco et al. 2015, BMC Bioinformatics 16:162. *SI*: its supplement, tables SM-1 to SM-15 (formulas read from the rendered pages). *Tutorial*: PDC_Tutorial.pdf. *Help*: HTML pages and formula images shipped with v4.0.
 
-**Evidence.** `[C]` = tests/testthat/test-native-contract.R, `[P]` = test-native-parameters.R, `[F]` = test-native-formulas.R, `[X]` = test-native-execution.R, `[R]` = test-native-run.R, `[M]` = test-moments.R (mathematics only, no engine). "Bytecode" means that the cause was also read in the disassembled class file.
+**Evidence.** `[C]` = tests/testthat/test-native-contract.R, `[P]` = test-native-parameters.R, `[F]` = test-native-formulas.R, `[X]` = test-native-execution.R, `[R]` = test-native-run.R, `[M]` = test-moments.R (mathematics only, no engine), `[E]` = test-r-engine.R (R engine, values read from the JAR), `[Q]` = test-r-engine-parity.R (R engine against the JAR). "Bytecode" means that the cause was also read in the disassembled class file.
 
 **Status:** *confirmed* = source location and engine behavior both checked; *suspected* = one side still open.
 
@@ -41,6 +41,9 @@
 | D024 | `G` of negative values | ambiguous source | `G` of signed indices | confirmed |
 | D025 | Custom property names starting with `w` | implementation bug | IDL runs abort | confirmed |
 | D026 | -9999 is both a value and a code | undocumented | custom properties; results equal to -9999 | confirmed |
+| D028 | `GR` keeps x when the neighbours sum to exactly 1 | implementation bug | rare `GR` values | confirmed |
+| D029 | `IB` next to zero values | undocumented, partly unexplained | `IB` of indices with zeros | confirmed, rule incomplete |
+| D030 | Custom range ending after the last residue | undocumented | custom groups, short proteins | confirmed |
 
 ## Entries that change numbers
 
@@ -49,6 +52,7 @@
 - **Engine:** the width is (max - min)/k, bins are `[low, high)`, and both edges advance by repeated addition until `low` exceeds the maximum. The maximum therefore normally occupies an extra bin; accumulated rounding occasionally puts it in bin k. `[F]`, `[P]`, bytecode (`Classics`).
 - **Type:** undocumented behavior. **Impact:** most `MI`, `SI`, `TI` values. With one bin the published formula gives 0; the engine gives more than 0.5 bit for nine distinct values.
 - **Resolution:** document the rule, or put the maximum in the last bin. A fix changes most published `MI`/`SI`/`TI` values.
+- **R engine:** legacy mode repeats the additions in the same order and reproduces the extra bin. When a value falls exactly on an edge, the outcome depends on the last bits of the additions, which the JAR computes with a different evaluation order in some cases (modified values of `IB`, `KH`): in the comparison behind `[Q]`, 327 of about 21,800 information-content cells (1.5%) differ for this reason. Correction `D001` uses k bins with the maximum in the last one.
 
 ### D002 - The two mean options are read in the opposite order
 - **Source:** help *Projects*, Tutorial pp. 22-23 and the header of every project file: `harmonicMeanType,geometricMeanType`.
@@ -84,7 +88,9 @@
 ### D007 - `KH` and `IB` on short proteins
 - **Source:** no restriction is documented.
 - **Engine:** `KH<m>` for a protein shorter than m gives 0 plus an `ERROR` in an IDL run, but the *unmodified* value under the `KH` label in a project run (174 instead of 0 for `AC`, m = 3). With an information-content column the cell is omitted and later values shift left. `IB` loses two-residue proteins completely (`IndexOutOfBoundsException`). `[P]`
+- **Also:** `IB` fails the same way for three-residue proteins (`IndexOutOfBoundsException` in `WindexFunctions.getValueIvanciuc`, index 3 of size 3, from the stack trace); four residues work. `[Q]`
 - **Type:** implementation bug. **Resolution:** define the result (segments up to the protein length are well defined) and use it in both modes.
+- **R engine:** both modes use the definition: `KH<m>` sums the segments that exist, `IB` is calculated for any length.
 
 ### D008 - An undefined index changes the modifier of the tag before it
 - **Source:** not documented.
@@ -201,6 +207,25 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Type:** undocumented. **Impact:** wrong values without a message for such custom properties; built-in properties are not affected by the first part.
 - **Resolution:** document it, or use a separate code such as `NaN`. The package refuses -9999 as a property value and documents the ambiguity of results.
 
+### D028 - `GR` keeps x when the neighbours sum to exactly 1
+- **Source:** SI Table SM-10: x_i (x_{i-k} + x_{i+k}) / (k N).
+- **Engine:** the engine decides whether a residue had a neighbour at distance k by comparing the product with the unmodified value. When the neighbours sum to exactly 1 the product equals x_i, and the residue is treated as having no neighbour: x_i is kept, undivided. `Pt` of KPAVNQIIQPVV, position 11 (neighbours 0.47 + 0.53 = 1): `GR2` gives 0.47 instead of 0.47/24. `AC` is not affected because there the result is the same either way. `[E]`
+- **Type:** implementation bug. **Impact:** rare, but frequent for indices with values such as 0, 0.5, 1.
+- **R engine:** legacy mode reproduces it; correction `D004` (residues without neighbours) also removes it.
+
+### D029 - `IB` next to zero values
+- **Source:** SI Table SM-10 defines S_i as the sum of x over residue i and its neighbours and divides by (S_i S_j)^(1/2); it says nothing about S = 0.
+- **Engine:** absolute values are summed. A pair with S = 0 contributes as if S were 1, but residues whose own S is 0 get 0 instead, except one residue beside each block of nonzero values, on the side toward the centre of the protein. Example (custom index A = 0, R = 3, divided by 3.5): `RAAAAAAA` gives 1/3, 1/3 + 1/sqrt(3), 1/sqrt(3) + 1, 0, 0, 0, 0, 0; `AARAAAAA` gives 0, 1/sqrt(3) + 1/3, 2/3, 1/3 + 1/sqrt(3), 1/sqrt(3) + 1, 0, 0, 0. An all-zero protein gives 0. `[E]`
+- **Type:** undocumented; the asymmetric part is unexplained without the source code.
+- **R engine:** reproduces the first example and gives 1/sqrt(3) to the first residue of the second; in `[Q]` about 0.1% of the cells differ, all `Gw(U)` with `IB` (`Gw(U)` is 0 for residues without water molecules).
+- **Resolution:** author decision on the intended definition for zero sums.
+
+### D030 - Custom range ending after the last residue
+- **Source:** help *User groups* describes ranges of positions; the case of a protein shorter than the range is not described.
+- **Engine:** a range whose end lies after the last residue is ignored completely, wherever it is in the group; a range that starts inside the protein and ends at its last residue is used. On a 20-residue protein, `18 0 25 0` gives an empty group (-9999), `19 0 20 0` gives two residues, and `3 0 4 0` plus `18 0 25 0` gives only positions 3-4. `[Q]`
+- **Type:** undocumented. **Impact:** custom groups on proteins of different lengths.
+- **R engine:** both modes reproduce it; correction `D030` (opt-in) keeps the residues of the range up to the end of the protein.
+
 ## Entries about labels, options and failures
 
 ### D009 - Failures end with exit status 0 and a success message
@@ -251,6 +276,7 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Source:** any index, group and operator can be combined (Paper pp. 5-6).
 - **Engine:** for an unmodified built-in index, residue-type groups give only `N1`-`N3`; other requests vanish without a message. Exceptions: `W(U)`, custom properties and `ES` accept every operator. `Gw(U)` additionally gives nothing for ALA, CYS, GLY, ILE, LEU, MET, PHE, PRO, VAL, `ALR` and `UFR`. `[X]` and test-native-plan.R, which checks all 26,496 combinations of 18 indices.
 - **Type:** undocumented. Deliberate: the JAR contains explicit lists of restricted indices and operators (`Environment.restrictedIDX2DNames`, `restrictedProcInvNames`), presumably because the values are constant within one residue type.
+- **R engine:** calculates these combinations when asked by tag; a project expanded in legacy mode leaves them out, as 4.0 does.
 
 ### D023 - Hidden built-in names
 - **Source:** help *User properties* does not mention reserved names.
@@ -271,4 +297,5 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - `N2`, `Ar`, `P2`, `V`, `DE`, `CV`, `RA`, `MN`, `MX`, `I50`, and `P3` with a signed cube root, follow the SI. `[F]`
 - `TI` = N * `MI` and `SI` = `TI`/(N log2 N), as in SM-9. `[F]`, `[P]`
 - `ES` equals SM-10. `[P]`
-- Not yet compared: `Gw(U)`, `Gs(U)`, `W(U)`, `Ap`, `L1-9`, `DHf`, `Xi`, custom TAE properties, and everything 3D.
+- `Gw(U)` (window sum of logarithms), `Gs(U)`, `W(U)` (window of two residues on each side), `Ap`, `L1-9`, `DHf`, `Xi` and the 146 TAE properties agree with the R engine to 1e-9 for every modifier, group and invariant in `[Q]`, apart from D001 ties and D029.
+- Not yet compared: everything 3D.

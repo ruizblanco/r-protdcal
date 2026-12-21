@@ -17,3 +17,5 @@
 ^workspaces$
 ^NATIVE_CONTRACT\.md$
 ^ENGINE_DISCREPANCIES\.md$
+^R_ENGINE_PLAN\.md$
+^data-raw$

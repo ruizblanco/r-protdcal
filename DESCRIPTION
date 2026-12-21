@@ -9,16 +9,23 @@ Description: Provides a validated, reproducible R interface to ProtDCal protein
     excluding residue-property weighting of three-dimensional topographic
     indices.
 License: MIT + file LICENSE
+Depends:
+    R (>= 4.1.0)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.2
 Imports:
     digest,
-    processx
+    parallel,
+    processx,
+    stats,
+    utils
 Suggests:
     covr,
     devtools,
+    pkgload,
     testthat (>= 3.0.0),
+    withr,
     yaml,
     zip
 Config/testthat/edition: 3
