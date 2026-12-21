@@ -31,20 +31,24 @@ pdc_structure_index <- function(protein, index, weight, ctx) {
     DGw = pdc_kw * (with(pdc_folded_waters(protein, ctx), pdc_water_free_energy(W, N)) -
       pdc_sequence_thermo(list(residues = protein$residues[seq_len(n)], chain = protein$chain[seq_len(n)]), "Gw(U)")),
     HBd = , wDHBd = , DGtor = , DGel = , DGLJ = , lnFD = , "Gc(F)" = pdc_energy_index(protein, index, weight, ctx),
+    wNc = , wCO = , wLCO = , wRWCO = , wCTP = , wCLQ = , wFLC = , wNLC = , wR2 = pdc_contact_index(protein, index, weight, ctx),
     wSp = as.numeric(pdc_surface_residues(protein, ctx$percent_area)) * pdc_weight_values(protein, weight, ctx)[seq_len(n)],
     pdc_abort(sprintf("The structure index `%s` is not implemented in the R engine yet.", index),
               class = c("protdcal_not_implemented", "protdcal_descriptor_error"), index = index))
   values <- unname(as.numeric(values))
-  # D032: a doubled protein repeats the values of the structure; pairwise
-  # sums over residues count each partner twice (both copies coincide).
+  # D032: a doubled protein repeats the values of the structure, scaled for
+  # some indices as in ProtDCal 4.0.
   if (!is.null(s$residue_count)) {
-    if (index %in% pdc_doubled_pair_indices) values <- 2 * values
+    if (index %in% names(pdc_doubled_factor)) values <- pdc_doubled_factor[[index]] * values
     values <- c(values, values)
   }
   values
 }
 
-pdc_doubled_pair_indices <- c("HBd", "DGel", "DGLJ")
+# D032: per-residue factor of ProtDCal 4.0 for a doubled protein. Pairwise
+# sums count both copies of each partner (2); indices divided by N, by the
+# number of contacts or by the total weight halve (0.5).
+pdc_doubled_factor <- c(HBd = 2, DGel = 2, DGLJ = 2, wNc = 2, wCO = 0.5, wLCO = 0.5, wCTP = 0.5, wR2 = 0.5)
 
 pdc_structure_cache <- function(protein, key, compute) pdc_protein_cache(protein, paste0("structure_", key), compute)
 

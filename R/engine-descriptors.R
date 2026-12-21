@@ -118,8 +118,11 @@ pdc_catalog_r <- function(type = c("index", "modifier", "group", "invariant", "w
   switch(type,
     weight = {
       ids <- pdc_contact_weights()
-      data.frame(id = ids, family = ifelse(ids == "None", "none", ifelse(ids %in% names(pdc_tae_properties), "tae", "property")),
-                 description = ifelse(ids == "None", "Unweighted (weight 1)", "Product of the property values of the two residues in contact"),
+      data.frame(id = ids, family = ifelse(ids == "None", "none", ifelse(ids == "TopDist", "pair",
+                                     ifelse(ids %in% names(pdc_tae_properties), "tae", "property"))),
+                 description = ifelse(ids == "None", "Unweighted (weight 1)",
+                                      ifelse(ids == "TopDist", "Sequence separation |i - j| of the two residues (pair-weighted contact indices only)",
+                                             "Product of the property values of the two residues in contact")),
                  stringsAsFactors = FALSE)
     },
     index = pdc_index_catalog(),
@@ -147,8 +150,12 @@ pdc_descriptor_error <- function(tag, message) {
 
 # Weights accepted by contact indices: None (= 1) and any residue property.
 pdc_contact_weights <- function(custom = character()) {
-  c("None", names(pdc_legacy_properties), names(pdc_tae_properties), custom)
+  c("None", "TopDist", names(pdc_legacy_properties), names(pdc_tae_properties), custom)
 }
+
+# Indices whose weight applies to residue pairs; only these accept TopDist,
+# the sequence separation |i - j| of the pair (as in ProtDCal 4.0).
+pdc_pair_weighted_indices <- c("wNc", "wCO", "wLCO", "wRWCO", "wCTP", "wCLQ", "wFLC", "wNLC")
 
 #' Parse descriptor tags for the R engine
 #'
@@ -182,6 +189,9 @@ pdc_parse_descriptors <- function(tags, properties = character(), groups = chara
     if (length(contact) && contact[[2L]] %in% pdc_contact_indices) {
       if (!contact[[3L]] %in% pdc_contact_weights(properties)) {
         pdc_descriptor_error(tag, sprintf("unknown weight `%s`; use None or a residue property.", contact[[3L]]))
+      }
+      if (contact[[3L]] == "TopDist" && !contact[[2L]] %in% pdc_pair_weighted_indices) {
+        pdc_descriptor_error(tag, sprintf("the weight TopDist applies to residue pairs; `%s` weights single residues.", contact[[2L]]))
       }
       return(c(contact[[2L]], contact[[3L]]))
     }

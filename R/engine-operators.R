@@ -96,6 +96,9 @@ pdc_aggregate <- function(x, specs, ctx) {
   n <- nrow(x)
   out <- matrix(NA_real_, nrow(specs), ncol(x))
   if (n == 0L) return(out)
+  # A column with an undefined residue value has undefined invariants.
+  undefined <- colSums(!is.finite(x)) > 0L
+  x[, undefined] <- 0
   have <- function(id) id %in% specs$invariant
   absolute <- ctx$fix[["D015"]]
   cache <- list()
@@ -139,5 +142,6 @@ pdc_aggregate <- function(x, specs, ctx) {
       out[r, ] <- get(id)
     }
   }
+  out[, undefined] <- NA_real_
   out
 }

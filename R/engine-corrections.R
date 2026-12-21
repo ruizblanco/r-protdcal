@@ -5,8 +5,8 @@
 # decides; they can be switched on one by one.
 
 pdc_correction_registry <- data.frame(
-  id = c("D018", "D016", "D017", "D027", "D026", "D032", "D033", "D034", "D040", "D044",
-         "D001", "D004", "D005", "D006", "D015", "D024", "D030", "D039", "D047"),
+  id = c("D018", "D016", "D017", "D027", "D026", "D032", "D033", "D034", "D040", "D044", "D050", "D052",
+         "D001", "D004", "D005", "D006", "D015", "D024", "D030", "D039", "D047", "D036"),
   subject = c(
     "GLN and GLU values exchanged in IP, Pa, Pb, Z1, Z2, Z3",
     "Skewness S divides by n(n - 2) instead of (n - 1)(n - 2)",
@@ -18,6 +18,8 @@ pdc_correction_registry <- data.frame(
     "A residue listed in several HELIX, SHEET or TURN records counts several times in its group",
     "SUP<p> holds the internal residues (the same set as INT<p>)",
     "Gc(F) is not calculated (projects refuse it, IDL prints 0)",
+    "wCLQ divides by the weights of connected pairs only (unweighted index 0 or 1)",
+    "wRWCO is not calculated (sums 0, other invariants -9999)",
     "Information content uses k + 1 bins (the maximum gets its own bin)",
     "AC and GR keep the unmodified value of residues without a neighbour at distance k",
     "KH: each segment contributes product^(1/(2L)) instead of the square root of the product",
@@ -26,9 +28,10 @@ pdc_correction_registry <- data.frame(
     "Geometric mean of a negative product: signed root instead of undefined",
     "A custom range that ends after the last residue is ignored instead of truncated",
     "DA and DAnp are A - A(unfolded); the help describes A(unfolded) - A",
-    "lnFD divides by N - 1 - x; the help gives N - x"),
-  corrected = c(rep(TRUE, 10), rep(FALSE, 9)),
-  status = c(rep("confirmed", 10), rep("pending", 9)),
+    "lnFD divides by N - 1 - x; the help gives N - x",
+    "wCO ignores the sequence separation of the contact order"),
+  corrected = c(rep(TRUE, 12), rep(FALSE, 10)),
+  status = c(rep("confirmed", 12), rep("pending", 10)),
   stringsAsFactors = FALSE)
 
 #' Known errors of ProtDCal 4.0 and the corrections of the R engine

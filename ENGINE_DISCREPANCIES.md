@@ -63,6 +63,10 @@
 | D047 | `lnFD` divides by N - 1 - x | documentation differs | `lnFD` | confirmed |
 | D048 | `wDHBd`: more buried backbone atoms than a standard surface gives | undocumented, follows D038 | `wDHBd` | measured |
 | D049 | Project functions: constants and relations of 4.0 | documentation differs, partly unresolved | `DGfold`, `DGwat`, `DGconf`, `DGpack`, `ln(kf)`, `DGscr`, `DGHBd` | measured |
+| D050 | `wCLQ` divides by the connected pairs only | implementation bug | `wCLQ` | confirmed |
+| D051 | Local contacts of `wFLC`, `wNLC` start at a separation of 2 | documentation differs | `wFLC`, `wNLC` | confirmed |
+| D052 | `wRWCO` is not calculated | implementation bug | `wRWCO` | confirmed |
+| D053 | Weights `Ap`, `NumAtoms`, `Psi`, `Phi` undocumented | undocumented | weighted 3D indices | measured |
 
 ## Entries that change numbers
 
@@ -321,7 +325,7 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 ### D036 - `wCO` without sequence separation; project and IDL disagree
 - **Source:** help *wCO*: the image formula is w_ij delta_ij summed over j, divided by N times the number of contacts; the text and the original definition (Plaxco 1998) weight each contact with its sequence separation.
 - **Engine:** IDL runs follow the image: `wCO(None)_NO_PRT_N1` of 1UBQ is 1/76 exactly, i.e. 1/N for every protein, which carries no information. `wCO(Mw)` gives 176.2 in IDL but 0 in a project run, for every weight including `None`.
-- **Type:** implementation bug (project) and probable formula error. **R engine:** to be decided with the contact indices (R08).
+- **Type:** implementation bug (project) and probable formula error. **R engine:** the image formula in both modes (IDL values, exact for three proteins and three weights); the opt-in correction `D036` weights each contact by |i − j| as in Plaxco's definition, which equals `wCO(TopDist)` (D053). The project value 0 is not reproduced. Pending author decision.
 
 ### D037 - Weights and modifiers of 3D indices
 - **Source:** help pages of the contact indices: the weight is the product of any property-based index of the two residues, or 1.
@@ -394,6 +398,26 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
   `[S]` (test-r-energy.R)
 - **Type:** documentation differs; the formulas of `DGpack`, `DGHBd`, `ln(kf)` in 4.0 are unknown without the source code. **R engine:** `DGconf` and `DGwat` with the 4.0 constants in both modes (`DGwat` approximate through the areas, D038); `DGHBd` as in the help; corrected mode computes `DGpack`, `DGscr`, `DGfold` and `ln(kf)` as in the help (ln kf is then usually undefined); legacy mode gives −9999 for these four with a warning. Author decision needed: the intended formulas and constants.
 
+### D050 - `wCLQ` divides by the connected pairs only
+- **Source:** help *wCLQ*: wCLQ_i = Σ_{j<l} δ_ij δ_il δ_jl ω_ij ω_il ω_jl / Σ_{j<l} δ_ij δ_il ω_ij ω_il (Micheletti's clustering coefficient, weighted).
+- **Engine:** the denominator runs over the connected pairs only (δ_jl = 1). The unweighted index is therefore 1 for every residue with at least one triangle and 0 otherwise (1UBQ: 16 ones), and weights of mixed sign can make the denominator almost vanish (1SHG `wCLQ(HP)`: 4.6e17). Contacts as for `wNc`. This rule reproduces `N1`, `N2`, `MX`, `MN` of 1UBQ, 1CSP, 1SHG for `None`, `HP`, `Mw` exactly. `[S]` (test-r-contacts.R)
+- **Type:** implementation bug. **R engine:** legacy reproduces it; corrected (default) divides by all pairs as documented (undefined, NA, when that sum is 0).
+
+### D051 - Local contacts of `wFLC`, `wNLC` start at a separation of 2
+- **Source:** help *wFLC*, *wNLC*: local contacts are |j − i| ≤ 4 with the spatial cut-off only; wFLC divides by all weighted contacts.
+- **Engine:** local contacts are 2 ≤ |j − i| ≤ 4 within `s_cont` (the window does not follow `t_cont`); the denominator of `wFLC` is the weighted sum over |j − i| ≥ 2 within `s_cont`. Exact for three proteins, three weights and two parameter sets. `[S]`
+- **Type:** documentation differs (the consecutive residue, always within 3.8 A, is left out). **R engine:** the 4.0 rule in both modes.
+
+### D052 - `wRWCO` is not calculated
+- **Source:** help *wRWCO*: wRWCO_i = Σ_j δ_ij ω_ij / N.
+- **Engine:** for every weight and protein the sums (`N1`, `N2`, `N3`, `V`, `Ar`, `P2`, `DE`) are 0 and the order statistics (`MX`, `MN`, `I50`, `TI50`) −9999, as if every residue value were undefined and dropped. `[S]`
+- **Type:** implementation bug. **R engine:** legacy gives −9999 for every invariant; corrected (default) computes the help formula.
+
+### D053 - Weights `Ap`, `NumAtoms`, `Psi`, `Phi` undocumented
+- **Source:** help pages of the contact indices: weights are residue properties or 1.
+- **Engine:** besides properties, the JAR accepts `TopDist`, `Ap`, `NumAtoms`, `Psi` and `Phi` (D037). `TopDist` is the sequence separation |i − j| of the pair (exact for `wNc`, `wCO`, `wLCO`, `wCTP`, `wCLQ`, `wFLC`, `wNLC`); `wCO(TopDist)` is therefore Plaxco's contact order (compare D036). In `wR2`, `TopDist` acts as some per-residue weight that is neither i, i − 1 nor the distance to the middle of the chain. `Ap` behaves like a per-residue weight of about 1,000 (1UBQ `wNc(Ap)` 158,744,715 for 151 contacts), not the property `Ap` nor the area of the isolated residue; `NumAtoms` is close to, but not exactly, the number of atoms of each residue with hydrogens; `Psi` and `Phi` leave `wR2` unchanged and are neither products, sums nor differences of the angles in contact sums. `[S]`
+- **Type:** undocumented. **R engine:** accepts `TopDist` for pair-weighted indices (in both modes) and refuses `Ap` (as a weight), `NumAtoms`, `Psi`, `Phi`; every residue property, TAE and custom property is accepted as a weight.
+
 ### D022 - Residue-type groups accept few operators
 - **Source:** any index, group and operator can be combined (Paper pp. 5-6).
 - **Engine:** for an unmodified built-in index, residue-type groups give only `N1`-`N3`; other requests vanish without a message. Exceptions: `W(U)`, custom properties and `ES` accept every operator. `Gw(U)` additionally gives nothing for ALA, CYS, GLY, ILE, LEU, MET, PHE, PRO, VAL, `ALR` and `UFR`. `[X]` and test-native-plan.R, which checks all 26,496 combinations of 18 indices.
@@ -426,4 +450,4 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - `W(F)`, `Gw(F)`, `DGw` agree exactly where the surface classification agrees (1UBQ, 1CSP, 1SHG, 1N88 except `W(F)` of one non-polar residue); `Gs(F)` and `DGs` follow the areas (D038). `[S]`
 - `HBd`, `DGel`, `DGLJ`, `DGtor` and `lnFD` agree to 1e-14 on five chain-A proteins (D045-D047 constants) and on doubled chains (2CI2, 1UBQ as chain B), where pairwise sums count both copies of each partner. `[S]`
 - `DGconf` agrees exactly; `DGwat` follows the areas; the other functions are not reproduced (D049). `[S]`
-- Not yet compared: the contact indices.
+- `wNc`, `wCO`, `wLCO`, `wCTP`, `wCLQ`, `wFLC`, `wNLC` and `wR2` agree to 1e-14 for three proteins and the weights `None`, `HP`, `Mw` and `TopDist` (pair indices), and on doubled chains, where 4.0 scales `wNc` by 2 and `wCO`, `wLCO`, `wCTP`, `wR2` by 0.5. `[S]`
