@@ -1,0 +1,218 @@
+# Projects for the R engine: construction, template, 4.0 and annotated files,
+# expansion to descriptors, IDL files. The last tests run the JAR.
+
+project_file <- function(lines) {
+  path <- tempfile(fileext = ".proj")
+  writeLines(lines, path)
+  path
+}
+
+# The example project shipped with ProtDCal 4.0 (Projects/example_proj.proj),
+# with fewer groups and invariants.
+example_proj <- c(
+  "directory:", "Datasets/Fasta_Protein_Format",
+  "indices:", "Gw(U),Gs(U),W(U),Mw,HP,",
+  "groups:", "ALA,GLU,NPR,PRT,",
+  "invariants:", "N1,Ar,K,MI,",
+  "parameters(t_cont,s_cont,A%,HydGroup,n,bins,K,SubG):", "4.0,8.0,5.0,9.4,3.0,50,5,3",
+  "options(decimals,harmonicMeanType,geometricMeanType,windexID,datasetType,outputOrder):", "2,0,0,4,fasta,true")
+
+test_that("a ProtDCal 4.0 project is read with its modifier, settings and order", {
+  p <- pdc_project_read(project_file(example_proj))
+  expect_s3_class(p, "pdc_project")
+  expect_identical(p$modifier, "ES")
+  expect_identical(p$input, "fasta")
+  expect_identical(p$settings$decimals, 2L)
+  expect_identical(p$settings$bins, 50L)
+  tags <- pdc_project_descriptors(p)
+  expect_length(tags, 5 * 4 * 4)
+  expect_identical(head(tags, 5), c("Gw(U)_ES_ALA_N1", "Gw(U)_ES_ALA_Ar", "Gw(U)_ES_ALA_K", "Gw(U)_ES_ALA_MI50", "Gw(U)_ES_GLU_N1"))
+  # windexID and the K / SubG parameters give the modifier.
+  for (case in list(c("0", "AC7"), c("1", "GR7"), c("2", "KH2"), c("3", "IB"), c("-1", "NO"))) {
+    lines <- example_proj
+    lines[10] <- "4.0,8.0,5.0,9.4,3.0,50,7,2"
+    lines[12] <- sprintf("2,0,0,%s,fasta,true", case[1])
+    expect_identical(pdc_project_read(project_file(lines))$modifier, case[2])
+  }
+  # D002: options field 2 is the geometric, field 3 the harmonic option.
+  lines <- example_proj
+  lines[12] <- "2,1,2,4,fasta,true"
+  s <- pdc_project_read(project_file(lines))$settings
+  expect_identical(c(s$geometric_zero, s$harmonic_zero), c(1L, 2L))
+  # D014: only `pdb` selects structures.
+  lines[12] <- "2,0,0,4,true,true"
+  expect_identical(pdc_project_read(project_file(lines))$input, "fasta")
+})
+
+test_that("legacy expansion leaves out what ProtDCal 4.0 leaves out (D022)", {
+  p <- pdc_project(c("Gw(U)", "Mw", "W(U)", "SIK"), groups = c("PRT", "ALA", "UFR", "LYS"), invariants = c("N1", "Ar"))
+  legacy <- pdc_project_descriptors(p, "legacy")
+  corrected <- pdc_project_descriptors(p, "corrected")
+  expect_length(corrected, 4 * 4 * 2)
+  # Observed in the JAR (R_ENGINE_PLAN.md findings).
+  expect_identical(legacy[startsWith(legacy, "Gw(U)") | startsWith(legacy, "Mw")],
+                   c("Gw(U)_NO_PRT_N1", "Gw(U)_NO_PRT_Ar", "Gw(U)_NO_LYS_N1", "Gw(U)_NO_LYS_Ar",
+                     "Mw_NO_PRT_N1", "Mw_NO_PRT_Ar", "Mw_NO_ALA_N1", "Mw_NO_UFR_N1", "Mw_NO_UFR_Ar", "Mw_NO_LYS_N1"))
+  expect_identical(sum(startsWith(legacy, "W(U)") | startsWith(legacy, "SIK")), 16L)
+  p$modifier <- "AC5"
+  expect_length(pdc_project_descriptors(p, "legacy"), 32L)
+})
+
+test_that("index order, weights, TAE, custom resources and labels follow the 4.0 output", {
+  zz <- stats::setNames(seq(0.5, 10, by = 0.5), pdc_aa1)
+  p <- pdc_project(c("zz", "SIK", "wNc", "Mw", "A", "wCO(Mw)"), weights = list(wNc = c("None", "HP")), groups = c("PRT", "INT", "g"),
+                   invariants = c("N1", "MI"), properties = list(zz = zz), custom_groups = list(g = c(1, 4)), input = "pdb",
+                   settings = list(percent_area = 12.5, bins = 7L))
+  tags <- pdc_project_descriptors(p)
+  indices <- unique(sub("_.*$", "", tags))
+  expect_identical(indices, c("wNc(None)", "wNc(HP)", "Mw", "A", "wCO(Mw)", "SIK", "zz"))
+  expect_identical(unique(sub("^[^_]+_NO_([^_]+)_.*$", "\\1", tags)), c("PRT", "INT12.5", "g"))
+  expect_identical(unique(sub("^.*_", "", tags)), c("N1", "MI7"))
+  q <- p
+  q$settings$output_order <- FALSE
+  expect_identical(head(pdc_project_descriptors(q), 3), c("wNc(None)_NO_PRT_N1", "wNc(None)_NO_PRT_MI7", "wNc(HP)_NO_PRT_N1"))
+  expect_setequal(pdc_project_descriptors(q), tags)
+  # Strict file: TAE under cdk:, custom under user-defined:, weights in sections.
+  path <- tempfile(fileext = ".proj")
+  pdc_project_write(p, path)
+  lines <- readLines(path)
+  expect_identical(lines[1:12], c("directory:", "input", "indices:", "wNc,Mw,A,wCO,", "wNc:", "None,HP,", "wCO:", "Mw,",
+                                  "user-defined:", "zz,", "cdk:", "SIK,"))
+  expect_identical(tail(lines, 4), c("parameters(t_cont,s_cont,A%,HydGroup,n,bins,K,SubG):", "4.0,8.0,12.5,9.4,3.0,7,5,3",
+                                     "options(decimals,harmonicMeanType,geometricMeanType,windexID,datasetType,outputOrder):",
+                                     "-1,0,0,-1,pdb,true"))
+  expect_false(any(grepl("\r", readChar(path, file.size(path), useBytes = TRUE), fixed = TRUE)))
+  # A 4.0 file names custom resources only; their values come as arguments.
+  expect_error(pdc_project_read(path), "unknown index", class = "protdcal_descriptor_error")
+  back <- pdc_project_read(path, properties = list(zz = zz), custom_groups = list(g = c(1, 4)))
+  expect_identical(pdc_project_descriptors(back), tags)
+  # `cdk indices:` (help) is read like `cdk:` (D031).
+  lines[11] <- "cdk indices:"
+  back <- pdc_project_read(project_file(lines), properties = list(zz = zz), custom_groups = list(g = c(1, 4)))
+  expect_identical(pdc_project_descriptors(back), tags)
+})
+
+test_that("annotated files round-trip and carry their resources and mode", {
+  zz <- stats::setNames(c(1.25, 2:20), pdc_aa1)
+  p <- pdc_project(c("Mw", "zz"), groups = c("PRT", "g"), invariants = c("N1", "G", "TI"), modifier = "KH3",
+                   properties = list(zz = zz), custom_groups = list(g = rbind(c(1, 2), c(5, 9))),
+                   settings = list(geometric_zero = 2L, bins = 10L), mode = "legacy")
+  path <- tempfile(fileext = ".proj")
+  pdc_project_write(p, path, dialect = "annotated")
+  back <- pdc_project_read(path)
+  back$path <- NULL
+  expect_identical(back, p)
+  strict <- tempfile(fileext = ".proj")
+  pdc_project_write(back, strict)
+  again <- pdc_project_read(strict, properties = list(zz = zz), custom_groups = list(g = rbind(c(1, 2), c(5, 9))))
+  expect_identical(pdc_project_descriptors(again, "legacy"), pdc_project_descriptors(p))
+  expect_null(again$mode)
+})
+
+test_that("the comprehensive templates parse and cover the catalog", {
+  for (input in c("fasta", "pdb")) {
+    path <- tempfile(fileext = ".proj")
+    pdc_project_template(path, input = input)
+    lines <- readLines(path)
+    expect_true(any(grepl("^# Guidelines", lines)))
+    p <- pdc_project_read(path)
+    catalog <- pdc_index_catalog()
+    expected <- catalog$id[if (input == "fasta") !catalog$structure else TRUE]
+    expect_setequal(p$indices, expected)
+    expect_identical(p$invariants, pdc_catalog_r("invariant")$id)
+    expect_identical(p$mode, "corrected")
+    expect_identical(p$input, input)
+    # A user selection: delete lines.
+    keep <- !grepl("^  (HP|Z[123]|ALA|ARG|K|S) ", lines)
+    small <- pdc_project_read(project_file(lines[keep]))
+    expect_false(any(c("HP", "Z1") %in% small$indices))
+    expect_false(any(c("ALA", "ARG") %in% small$groups))
+    expect_false(any(c("K", "S") %in% small$invariants))
+  }
+  expect_true(length(pdc_project_template(tae = FALSE)) < length(pdc_project_template()))
+  s <- pdc_project_summary(pdc_project_read(project_file(pdc_project_template(input = "fasta"))))
+  expect_identical(s$descriptors, (15L + 3L + 146L) * 32L * 23L)
+  expect_false(s$structure)
+  expect_output(print(s), "descriptors")
+})
+
+test_that("invalid projects are refused with a reason", {
+  expect_error(pdc_project("Mw", modifier = "AC"), "modifier", class = "protdcal_project_error")
+  expect_error(pdc_project("Mw", modifier = c("NO", "ES")), class = "protdcal_project_error")
+  expect_error(pdc_project("Mw", weights = list(Mw = "HP")), "not selected contact", class = "protdcal_project_error")
+  expect_error(pdc_project("Mw", functions = "DGx"), "Unknown functions", class = "protdcal_project_error")
+  expect_error(pdc_project("Mw", settings = list(bins = 0L)), class = "protdcal_project_error")
+  expect_error(pdc_project("Mw", settings = list(foo = 1)), class = "protdcal_project_error")
+  expect_error(pdc_project("Foo"), "unknown index", class = "protdcal_descriptor_error")
+  expect_error(pdc_project("wNc(Foo)"), "unknown weight", class = "protdcal_descriptor_error")
+  expect_error(pdc_project("Mw", groups = c("PRT", "PRT")), class = "protdcal_project_error")
+  expect_error(pdc_project_read(project_file(c("indices:", "Mw,", "colours:", "red,"))), "Unknown project sections",
+               class = "protdcal_project_error")
+  expect_error(pdc_project_read(project_file(c("indices:", "Mw,", "indices:", "HP,"))), "Duplicate", class = "protdcal_project_error")
+  expect_error(pdc_project_read(project_file(c("indices:", "Mw,", "options:", "colour = red"))), "Unknown names",
+               class = "protdcal_project_error")
+  expect_error(pdc_project_read(project_file(c(example_proj[1:11], "2,0,0,4,fasta"))), "needs 6 values",
+               class = "protdcal_project_error")
+  expect_error(pdc_project_write(pdc_project("SIK"), tempfile()), "built-in index", class = "protdcal_project_error")
+})
+
+test_that("calculating a project equals calculating its descriptors", {
+  seqs <- c(a = "MKTAYIAKQRQISFVKSHFSRQ", b = "GSHMLEDPVAAW", c = "ACD")
+  zz <- stats::setNames(seq(0.5, 10, by = 0.5), pdc_aa1)
+  p <- pdc_project(c("Mw", "zz", "SIK"), groups = c("PRT", "ALA", "g"), invariants = c("N1", "K", "G", "MI"),
+                   properties = list(zz = zz), custom_groups = list(g = c(2, 6)), settings = list(geometric_zero = 1L))
+  for (mode in c("corrected", "legacy")) {
+    got <- pdc_calculate(seqs, project = p, mode = mode)
+    want <- pdc_calculate(seqs, pdc_project_descriptors(p, mode), mode = mode, properties = list(zz = zz),
+                          groups = list(g = c(2, 6)), settings = list(geometric_zero = 1L))
+    expect_identical(got, want)
+  }
+  # The project's mode is used unless `mode` is given; a path works too.
+  p$mode <- "legacy"
+  path <- tempfile(fileext = ".proj")
+  pdc_project_write(p, path, "annotated")
+  expect_identical(attr(pdc_calculate(seqs, project = path), "mode"), "legacy")
+  expect_identical(attr(pdc_calculate(seqs, project = path, mode = "corrected"), "mode"), "corrected")
+  # A 4.0 file plus resources given to pdc_calculate().
+  strict <- tempfile(fileext = ".proj")
+  pdc_project_write(p, strict)
+  expect_identical(pdc_calculate(seqs, project = strict, mode = "legacy", properties = list(zz = zz), groups = list(g = c(2, 6))),
+                   pdc_calculate(seqs, project = path))
+  expect_error(pdc_calculate(seqs, "Mw_NO_PRT_N1", project = p), class = "protdcal_invalid_argument")
+})
+
+test_that("IDL files are read and written", {
+  path <- tempfile(fileext = ".idl")
+  pdc_idl_write(c("Mw_NO_PRT_N1", "wNc(HP)_NO_INT5.0_Ar"), path)
+  expect_identical(readLines(path), c("Mw_NO_PRT_N1", "wNc(HP)_NO_INT5.0_Ar"))
+  writeLines(c("# selection", "Mw_NO_PRT_N1", "", "zz_ES_g_K   # custom"), path)
+  expect_identical(pdc_idl_read(path, properties = "zz", groups = "g"), c("Mw_NO_PRT_N1", "zz_ES_g_K"))
+  expect_error(pdc_idl_read(path), class = "protdcal_descriptor_error")
+  expect_error(pdc_idl_write(c("Mw_NO_PRT_N1", "Mw_NO_PRT_N1"), path), class = "protdcal_project_error")
+  p <- pdc_project(c("Mw", "HP"), groups = c("PRT", "ALA"), invariants = c("N1", "Ar"), functions = "DGfold", input = "pdb")
+  expect_warning(pdc_project_to_idl(p, path, mode = "legacy"), "Functions")
+  expect_identical(readLines(path), setdiff(pdc_project_descriptors(p, "legacy"), "DGfold"))
+})
+
+test_that("strict project files run unchanged in ProtDCal 4.0 with the predicted columns and values", {
+  skip_if_not(oracle_available(), "ProtDCal JAR not configured")
+  seqs <- c(a = "MKTAYIAKQRQISFVKSHFSRQ", b = "GSHMLEDPVAAWKL", c = "ACDEFGHIKLMNPQRSTVWY")
+  zz <- stats::setNames(seq(0.5, 10, by = 0.5), pdc_aa1)
+  groups <- list(g = rbind(c(2, 6), c(9, 12)))
+  oracle_groups <- list(g = list(c(2, 0, 6, 0), c(9, 0, 12, 0)))
+  for (modifier in c("NO", "AC3", "KH2", "ES")) {
+    p <- pdc_project(c("zz", "SIK", "Mw", "Gw(U)", "Z1"), groups = c("PRT", "ALA", "NPR", "g"),
+                     invariants = c("N1", "Ar", "G", "M", "K", "S", "MI", "TI"), modifier = modifier,
+                     properties = list(zz = zz), custom_groups = groups, settings = list(geometric_zero = 1L, harmonic_zero = 2L))
+    path <- tempfile(fileext = ".proj")
+    pdc_project_write(p, path)
+    jar <- oracle_project_lines(readLines(path), sequences = seqs, properties = list(zz = zz), groups = oracle_groups)$table
+    expect_identical(colnames(jar), pdc_project_descriptors(p, "legacy"), info = modifier)
+    r <- pdc_calculate(seqs, project = p, mode = "legacy")
+    m <- as.matrix(r[, -1L])
+    rownames(m) <- r$id
+    rel <- abs(m[rownames(jar), colnames(jar)] - jar) / pmax(1, abs(jar))
+    bad <- colnames(jar)[unique(which(rel > 1e-9, arr.ind = TRUE)[, 2L])]
+    expect_identical(bad[!grepl("_(MI|TI)50$", bad)], character(), info = modifier)
+  }
+})

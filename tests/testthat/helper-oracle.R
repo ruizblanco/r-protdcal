@@ -108,11 +108,14 @@ oracle_idl <- function(tags, sequences = NULL, pdb = NULL, params = list(), prop
   for (name in names(tags)) oracle_write(tags[[name]], file.path(root, "idl", paste0(name, ".idl")))
   run <- oracle_exec(env, root, c("-f", format, "-i", file.path(root, "input"), "-x", file.path(root, "idl"),
                                   "-o", file.path(root, "out")))
-  tables <- lapply(stats::setNames(names(tags), names(tags)), function(name) {
-    path <- file.path(root, "out", name, paste0(name, "_Prot.txt"))
-    if (file.exists(path) && file.size(path) > 0) oracle_read_table(path) else NULL
+  paths <- file.path(root, "out", names(tags), paste0(names(tags), "_Prot.txt"))
+  raw <- lapply(stats::setNames(paths, names(tags)), function(path) if (file.exists(path)) readLines(path, warn = FALSE) else NULL)
+  # A malformed table (the JAR can write ragged rows) gives NULL; `raw` keeps the lines.
+  tables <- lapply(stats::setNames(paths, names(tags)), function(path) {
+    if (!file.exists(path) || file.size(path) == 0) return(NULL)
+    tryCatch(oracle_read_table(path), error = function(e) NULL)
   })
-  list(tables = tables, stdout = run$stdout, stderr = run$stderr, status = run$status,
+  list(tables = tables, raw = raw, stdout = run$stdout, stderr = run$stderr, status = run$status,
        root = if (keep) root else NULL)
 }
 
@@ -147,4 +150,24 @@ oracle_project <- function(project, sequences = NULL, pdb = NULL, properties = l
   path <- file.path(root, "out", "p", "p_Prot.txt")
   list(table = if (file.exists(path) && file.size(path) > 0) oracle_read_table(path) else NULL,
        stdout = run$stdout, stderr = run$stderr, status = run$status, root = if (keep) root else NULL)
+}
+
+# Runs the lines of a .proj file in the JAR; the `directory:` value is
+# replaced by the workspace input directory.
+oracle_project_lines <- function(lines, sequences = NULL, pdb = NULL, properties = list(), groups = list()) {
+  env <- oracle_env()
+  root <- oracle_workspace(env)
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  oracle_resources(root, list(), properties, groups)
+  if (!is.null(sequences)) {
+    oracle_write(oracle_fasta_lines(sequences), file.path(root, "input", "in.fasta"))
+  } else {
+    file.copy(pdb, file.path(root, "input", basename(pdb)))
+  }
+  lines[which(lines == "directory:") + 1L] <- file.path(root, "input")
+  oracle_write(lines, file.path(root, "projects", "p.proj"))
+  run <- oracle_exec(env, root, c("-p", file.path(root, "projects"), "-o", file.path(root, "out")))
+  path <- file.path(root, "out", "p", "p_Prot.txt")
+  list(table = if (file.exists(path) && file.size(path) > 0) oracle_read_table(path) else NULL,
+       stdout = run$stdout, stderr = run$stderr, status = run$status)
 }

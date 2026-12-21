@@ -35,11 +35,12 @@ test_that("malformed or unknown tags are refused with the reason", {
            "Mw_AC0_PRT_N1" = "unknown modifier", "Mw_ES2_PRT_N1" = "takes no parameter", "Mw_XX_PRT_N1" = "unknown modifier",
            "Mw_NO_INT_N1" = "needs a surface percentage", "Mw_NO_SUP101_N1" = "0 to 100", "Mw_NO_FOO_N1" = "unknown group",
            "Mw_NO_PRT_MI" = "needs a number of bins", "Mw_NO_PRT_MI0" = "unknown invariant", "Mw_NO_PRT_X1" = "unknown invariant",
-           "A_ES_PRT_N1" = "take no modifier", "PRT_Mw_NO_N1" = "unknown index")
+           "PRT_Mw_NO_N1" = "unknown index")
   for (tag in names(bad)) {
     expect_error(pdc_parse_descriptors(tag), bad[[tag]], fixed = TRUE, class = "protdcal_descriptor_error", info = tag)
   }
   expect_error(pdc_calculate(c(a = "AC"), c("Mw_NO_PRT_N1", "Mw_NO_PRT_N1")), class = "protdcal_duplicate_descriptor")
+  expect_identical(pdc_parse_descriptors(c("A_ES_PRT_N1", "wNc(HP)_AC2_HEX_K"))$modifier, c("ES", "AC"))
 })
 
 test_that("the catalog lists every family and the residue tables are complete", {

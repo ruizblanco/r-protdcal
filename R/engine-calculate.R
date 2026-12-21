@@ -216,15 +216,23 @@ pdc_calculate <- function(x, descriptors = NULL, project = NULL, mode = "correct
     pdc_abort("Give either `descriptors` or `project`.", class = "protdcal_invalid_argument")
   }
   if (!is.null(project)) {
-    if (is.character(project)) project <- pdc_project_read(project)
-    if (!inherits(project, "protdcal_project")) {
+    if (is.character(project)) project <- pdc_project_read(project, properties = properties, custom_groups = groups)
+    # A project read by the JAR wrapper's reader is read again by the R engine's.
+    if (inherits(project, "protdcal_project") && !is.null(project$path)) {
+      project <- pdc_project_read(project$path, properties = properties, custom_groups = groups)
+    }
+    if (!inherits(project, "pdc_project")) {
       pdc_abort("`project` must be a project or the path of a .proj file.", class = "protdcal_invalid_argument")
     }
     properties <- c(project$properties, properties[setdiff(names(properties), names(project$properties))])
     groups <- c(project$custom_groups, groups[setdiff(names(groups), names(project$custom_groups))])
-    settings <- c(settings, project$settings[setdiff(names(project$settings), names(settings))])
+    calc <- project$settings[intersect(names(project$settings), names(pdc_default_settings()))]
+    settings <- c(settings, calc[setdiff(names(calc), names(settings))])
     if (missing(mode) && !is.null(project$mode)) mode <- project$mode
-    descriptors <- pdc_project_descriptors(project)
+    descriptors <- pdc_project_descriptors(project, mode)
+    if (length(project$functions)) {
+      pdc_abort("Functions (DGfold, ...) are not implemented in the R engine yet.", class = "protdcal_not_implemented")
+    }
   }
   if (!is.numeric(workers) || length(workers) != 1L || is.na(workers) || workers < 1) {
     pdc_abort("`workers` must be a positive whole number.", class = "protdcal_invalid_argument", argument = "workers")

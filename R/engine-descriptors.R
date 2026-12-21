@@ -113,9 +113,15 @@ pdc_plain_invariants <- c("N1", "N2", "N3", "Ar", "P2", "P3", "M", "G", "V", "CV
 #' @param type `"index"`, `"modifier"`, `"group"` or `"invariant"`.
 #' @return A data frame.
 #' @export
-pdc_catalog_r <- function(type = c("index", "modifier", "group", "invariant")) {
+pdc_catalog_r <- function(type = c("index", "modifier", "group", "invariant", "weight")) {
   type <- match.arg(type)
   switch(type,
+    weight = {
+      ids <- pdc_contact_weights()
+      data.frame(id = ids, family = ifelse(ids == "None", "none", ifelse(ids %in% names(pdc_tae_properties), "tae", "property")),
+                 description = ifelse(ids == "None", "Unweighted (weight 1)", "Product of the property values of the two residues in contact"),
+                 stringsAsFactors = FALSE)
+    },
     index = pdc_index_catalog(),
     modifier = data.frame(id = names(pdc_modifier_descriptions), parameter = c("", "k", "k", "m", "", ""),
                           description = unname(pdc_modifier_descriptions), stringsAsFactors = FALSE),
@@ -228,10 +234,8 @@ pdc_parse_descriptors <- function(tags, properties = character(), groups = chara
   result$family <- family
   result$structure <- result$family %in% c("structure_thermo", "topographic", "contact") |
     result$group %in% c("HEX", "SHT", "TRN", "RCL", "INT", "SUP")
-  bad <- result$family %in% c("structure_thermo", "topographic", "contact") & result$modifier != "NO"
-  if (any(bad)) {
-    pdc_descriptor_error(result$tag[bad][[1L]], "structure indices take no modifier (use NO).")
-  }
+  # Every index accepts every modifier. ProtDCal 4.0 accepts modifiers on
+  # per-residue 3D indices and fails for contact indices (protein lost).
   rownames(result) <- NULL
   result
 }

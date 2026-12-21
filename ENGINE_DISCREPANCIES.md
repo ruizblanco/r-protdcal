@@ -44,6 +44,10 @@
 | D028 | `GR` keeps x when the neighbours sum to exactly 1 | implementation bug | rare `GR` values | confirmed |
 | D029 | `IB` next to zero values | undocumented, partly unexplained | `IB` of indices with zeros | confirmed, rule incomplete |
 | D030 | Custom range ending after the last residue | undocumented | custom groups, short proteins | confirmed |
+| D031 | TAE section of projects is `cdk:`, not `cdk indices:` | documentation error | TAE in projects | confirmed |
+| D032 | Chains other than `A` counted twice | implementation bug | every descriptor of `PRT`, residue and property groups of such structures | confirmed |
+| D033 | Blank chain identifiers lose the secondary structure | implementation bug | `HEX`, `SHT`, `TRN`, `RCL` | confirmed |
+| D034 | Residues counted once per secondary-structure record | implementation bug | `SHT`, `TRN`, `HEX` with repeated or overlapping records | confirmed |
 
 ## Entries that change numbers
 
@@ -272,10 +276,33 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Source:** help *Projects* and Tutorial p. 22: `t_cont` is the sequence separation and `s_cont` the spatial cutoff. Help *wCO* states the reverse.
 - **Engine:** untested; needs PDB input (C07).
 
+### D031 - TAE section of projects is `cdk:`, not `cdk indices:`
+- **Source:** help *Projects*: TAE indices are listed in a section `cdk indices:`.
+- **Engine:** a `cdk indices:` section, and TAE names under `indices:`, are ignored without a message; a `cdk:` section works. In the output TAE columns follow the other indices and precede custom properties, whatever the order of the sections. `[Q]` (test-r-project.R writes `cdk:` and the JAR reproduces the predicted columns)
+- **Type:** documentation error. **Resolution:** correct the help page.
+- **R engine:** reads both headers and TAE names anywhere among the indices; `pdc_project_write()` writes `cdk:`.
+
+### D032 - Chains other than `A` counted twice
+- **Source:** nothing suggests that the chain identifier matters for a one-chain structure.
+- **Engine:** for a PDB file whose chain identifier is not `A` (and not blank), every residue appears twice in `PRT`, in the residue-type and in the property groups: the same 1UBQ coordinates relabelled as chain `B` give a count of 152 instead of 76, `A_NO_PRT_N1` 10448.32 instead of 5224.16, the same `Ar`, and `Mw_NO_PRT_K` 10781.85 instead of 2806.10. The secondary-structure groups are not affected. Four of the 16 example structures shipped with ProtDCal 4.0 are concerned (1DIV_c, 1LMB_red, 1rlq_C, 2CI2). (R engine probes, 2026-12-21.)
+- **Type:** implementation bug. **Impact:** sums, norms and most invariants of those structures; values of different structures are not comparable.
+- **R engine:** corrected mode counts each residue once (correction `D032`); legacy mode lists the residues twice like 4.0 (R05, parity under test).
+
+### D033 - Blank chain identifiers lose the secondary structure
+- **Source:** blank chain identifiers are valid PDB; nothing restricts them.
+- **Engine:** with a blank chain identifier every HELIX, SHEET and TURN record is reported as "not valid for the range", so `HEX`, `SHT` and `TRN` are empty (-9999) and `RCL` holds every residue. 1UBQ with its chain blanked: `HEX`, `SHT`, `TRN` -9999, `RCL` 76 residues. Three of the 16 example structures are concerned (1FNF_10, 1FNF_9, 1RFA).
+- **Type:** implementation bug. **R engine:** legacy reproduces it; correction `D033` reads the records.
+
+### D034 - Residues counted once per secondary-structure record
+- **Source:** help *Topographic groups*: `SHT` holds "all residues in beta sheet conformation", and so on.
+- **Engine:** a group is the concatenation of the ranges of its records, so a strand listed in two sheets (closing strands of barrels) and overlapping turns count twice: 1UBQ has 36 `TRN` members for 19 residues, 1CSP 51 `SHT` members for 33 residues. A record whose first or last residue does not exist is skipped with an `ERROR`. A digit chain identifier is read as part of the residue number in HELIX records (1LMB_red: "not valid for the range 49 - 423").
+- **Type:** implementation bug (multiple counting); undocumented record handling. **R engine:** legacy reproduces the multiple counting; correction `D034` counts each residue once.
+
 ### D022 - Residue-type groups accept few operators
 - **Source:** any index, group and operator can be combined (Paper pp. 5-6).
 - **Engine:** for an unmodified built-in index, residue-type groups give only `N1`-`N3`; other requests vanish without a message. Exceptions: `W(U)`, custom properties and `ES` accept every operator. `Gw(U)` additionally gives nothing for ALA, CYS, GLY, ILE, LEU, MET, PHE, PRO, VAL, `ALR` and `UFR`. `[X]` and test-native-plan.R, which checks all 26,496 combinations of 18 indices.
 - **Type:** undocumented. Deliberate: the JAR contains explicit lists of restricted indices and operators (`Environment.restrictedIDX2DNames`, `restrictedProcInvNames`), presumably because the values are constant within one residue type.
+- **Refined (R engine work, IDL and projects):** the restriction concerns only the modifier `NO` and the 15 property indices plus `Gs(U)`. `Gw(U)`, `W(U)`, TAE and custom properties give every invariant on residue groups, and so does every index with `AC`, `GR`, `KH`, `IB` or `ES`. `Gw(U)` gives nothing at all for the residue types without water molecules and for `ALR`, `UFR`, with `NO` only. `[Q]` (test-r-project.R)
 - **R engine:** calculates these combinations when asked by tag; a project expanded in legacy mode leaves them out, as 4.0 does.
 
 ### D023 - Hidden built-in names
