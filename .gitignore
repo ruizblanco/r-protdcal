@@ -1,0 +1,74 @@
+# R package build and check artifacts
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+*.Rproj
+*.tar.gz
+*.tar.bz2
+/check/
+/src/contrib/
+
+# Local Conda/Mamba environments and package caches
+/.conda/
+/.mamba/
+/micromamba/
+/miniforge3/
+/Miniforge3/
+/conda-bld/
+/pkgs/
+
+# Local environment and machine-specific configuration
+.env
+.env.*
+!.env.example
+*.local
+*.user
+.vscode/settings.json
+.vscode/launch.json
+.vscode/tasks.json
+
+# Local upstream/support material
+# The Java distribution and article PDFs are development references, not
+# R-package source or package build inputs.
+/ProtDCal_v4_Cluster/
+/article/
+
+# ProtDCal generated calculations and temporary split workspaces
+ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Outputs/*
+!ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Outputs/.gitkeep
+ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Datasets/SPLIT/
+ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Projects/0/
+ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Projects/1/
+ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Projects/2/
+ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Projects/3/
+ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Projects/*_split/
+
+# Generated ProtDCal results and logs wherever they are written
+**/*_Prot.txt
+**/*_Prot.txt.gz
+**/*_AA.txt
+**/*_AA.txt.gz
+**/*.log
+**/*.tmp
+**/*.bak
+**/*.swp
+
+# Local benchmark, cache, and staging data
+/.cache/
+/.local/
+/.tmp/
+/benchmarks/results/
+/artifacts/
+/workspaces/
+
+# Python tooling occasionally used for PDF/document analysis
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+desktop.ini

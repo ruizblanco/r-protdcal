@@ -1,0 +1,20 @@
+name: protdcal-dev
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  # Package-development toolchain
+  - r-base=4.4
+  - r-devtools
+  - r-testthat
+  - r-processx
+  - r-jsonlite
+  - r-yaml
+  - r-cli
+  - r-withr
+  - r-covr
+  # ProtDCal runtime dependencies
+  - openjdk=8
+  - perl=5.32
+  # Reproducible command-line utility
+  - git
