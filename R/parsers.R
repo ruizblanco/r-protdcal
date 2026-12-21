@@ -4,6 +4,14 @@ pdc_read_lines <- function(path) {
     pdc_abort(sprintf("Configuration file does not exist: %s", path),
               class = "protdcal_file_error", path = path)
   }
+  # R silently strips a leading BOM, but the engine does not: it rejects a
+  # BOM-prefixed project and treats the BOM as part of the first IDL tag.
+  con <- file(path, open = "rb")
+  prefix <- tryCatch(readBin(con, what = "raw", n = 3L), finally = close(con))
+  if (identical(prefix, as.raw(c(0xef, 0xbb, 0xbf)))) {
+    pdc_abort("Configuration files must not begin with a UTF-8 byte order mark.",
+              class = "protdcal_parse_error", path = path)
+  }
   lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
   if (!length(lines) || anyNA(lines) || any(!nzchar(trimws(lines)))) {
     pdc_abort("Configuration cannot be empty or contain blank lines.",
@@ -39,9 +47,30 @@ pdc_validate_idl_tags <- function(tags) {
   result
 }
 
+# Forms the tested v4.0 JAR does not honour in an IDL file, although they are
+# semantically parseable: with no error status it drops a group-first tag
+# (logging an ERROR) and rewrites a bare MI/SI/TI to the configured bin count
+# (e.g. MI -> MI50) so that the emitted column differs from the request.
+# Accepting either would let a requested column silently vanish or change name.
+pdc_require_engine_idl_forms <- function(metadata) {
+  not_index_first <- metadata$tag[metadata$tag_order != "index_first"]
+  if (length(not_index_first)) {
+    pdc_abort("Only index-first IDL tags (INDEX_MODIFIER_GROUP_INVARIANT) are honoured by the characterized engine.",
+              class = "protdcal_unsupported_tag_form", tags = not_index_first)
+  }
+  bare <- metadata$tag[metadata$invariant %in% c("MI", "SI", "TI") & is.na(metadata$invariant_suffix)]
+  if (length(bare)) {
+    pdc_abort("Information-content invariants in IDL tags require an explicit bin suffix (e.g. MI50).",
+              class = "protdcal_unsupported_tag_form", tags = bare)
+  }
+  invisible(metadata)
+}
+
 #' Read a ProtDCal direct descriptor list
 #'
-#' Only documented, currently cataloged sequence tags are accepted. A bare IDL
+#' Only documented, currently cataloged sequence tags are accepted, and only in
+#' the index-first form with explicit information-content bin suffixes, which
+#' is what the characterized engine honours. A bare IDL
 #' file is not an inference-ready specification and has not been approved for
 #' engine execution; unknown and unverified 3D syntax is rejected.
 #' @param path Path to an `.idl` file.
@@ -50,6 +79,7 @@ pdc_validate_idl_tags <- function(tags) {
 read_pdc_idl <- function(path) {
   tags <- pdc_read_lines(path)
   metadata <- pdc_validate_idl_tags(tags)
+  pdc_require_engine_idl_forms(metadata)
   structure(list(path = normalizePath(path, winslash = "/"), tags = tags,
                  metadata = metadata, execution_verified = FALSE),
             class = c("protdcal_idl", "list"))
@@ -63,7 +93,7 @@ read_pdc_idl <- function(path) {
 write_pdc_idl <- function(idl, path) {
   pdc_require_scalar_character(path, "path")
   tags <- if (inherits(idl, "protdcal_idl")) idl$tags else idl
-  pdc_validate_idl_tags(tags)
+  pdc_require_engine_idl_forms(pdc_validate_idl_tags(tags))
   if (!dir.exists(dirname(path))) {
     pdc_abort("Destination directory does not exist.", class = "protdcal_file_error", path = path)
   }

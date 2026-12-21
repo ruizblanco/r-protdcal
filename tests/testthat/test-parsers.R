@@ -153,3 +153,50 @@ test_that("project values and 3D modification operators are checked", {
   writeLines(lines, path)
   expect_error(read_pdc_project(path), class = "protdcal_forbidden_weighting")
 })
+
+test_that("public IDL entry points accept only forms the characterized engine honours", {
+  path <- tempfile(fileext = ".idl")
+  on.exit(unlink(path), add = TRUE)
+  groups <- pdc_catalog("group")$id
+  indices <- pdc_catalog("index")
+  indices <- indices$id[indices$category == "sequence"]
+  # Every index-first tag with a complete invariant is accepted; the same tag in
+  # group-first order is rejected even though pdc_parse_tag() can parse it.
+  index_first <- as.vector(outer(indices, groups, function(i, g) paste(i, "NO", g, "N1", sep = "_")))
+  group_first <- as.vector(outer(indices, groups, function(i, g) paste(g, i, "NO", "N1", sep = "_")))
+  for (chunk in split(index_first, ceiling(seq_along(index_first) / 200L))) {
+    expect_silent(write_pdc_idl(chunk, path))
+    expect_identical(read_pdc_idl(path)$tags, chunk)
+  }
+  for (tag in group_first) {
+    expect_identical(pdc_parse_tag(tag)$tag_order, "group_first", info = tag)
+    expect_error(write_pdc_idl(tag, path), class = "protdcal_unsupported_tag_form", info = tag)
+  }
+  # Bare information-content operators are renamed by the engine (MI -> MI50).
+  for (operator in c("MI", "SI", "TI")) {
+    tag <- paste("Mw", "NO", "PRT", operator, sep = "_")
+    expect_identical(pdc_parse_tag(tag)$invariant, operator)
+    expect_error(write_pdc_idl(tag, path), class = "protdcal_unsupported_tag_form", info = tag)
+    expect_silent(write_pdc_idl(paste0(tag, "50"), path))
+  }
+  expect_error(write_pdc_idl(c("Mw_NO_PRT_N1", "PRT_Mw_NO_N1"), path), class = "protdcal_unsupported_tag_form")
+  condition <- tryCatch(write_pdc_idl(c("Mw_NO_PRT_N1", "PRT_Mw_NO_N1", "Mw_NO_PRT_MI"), path),
+                        protdcal_unsupported_tag_form = function(e) e)
+  expect_identical(condition$tags, "PRT_Mw_NO_N1")
+})
+
+test_that("configuration files beginning with a byte order mark are rejected", {
+  bom <- as.raw(c(0xef, 0xbb, 0xbf))
+  idl <- tempfile(fileext = ".idl")
+  proj <- tempfile(fileext = ".proj")
+  on.exit(unlink(c(idl, proj)), add = TRUE)
+  writeBin(c(bom, charToRaw("Mw_NO_PRT_N1\n")), idl)
+  expect_error(read_pdc_idl(idl), class = "protdcal_parse_error")
+  fixture <- readLines(test_path("fixtures", "minimal.proj"), warn = FALSE)
+  writeBin(c(bom, charToRaw(paste0(paste(fixture, collapse = "\n"), "\n"))), proj)
+  expect_error(read_pdc_project(proj), class = "protdcal_parse_error")
+  writeBin(charToRaw(paste0(paste(fixture, collapse = "\r\n"), "\r\n")), proj)
+  expect_s3_class(read_pdc_project(proj), "protdcal_project")
+  writeBin(charToRaw("Mw_NO_PRT_N1\r\nMw_NO_PRT_N2"), idl)
+  expect_identical(read_pdc_idl(idl)$tags, c("Mw_NO_PRT_N1", "Mw_NO_PRT_N2"))
+})

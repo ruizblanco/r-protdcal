@@ -1,0 +1,80 @@
+# Native sequence execution contract (checkpoint C01)
+
+**Scope.** Observed behavior of one ProtDCal 4.0 JAR (SHA-256 `3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446`) on Windows, OpenJDK 8, running **sequence-only FASTA** fixtures in `.proj` and `.idl` modes. Nothing here is a guarantee about other builds, platforms, structure (PDB) input, or scientific correctness. Each statement below is pinned by an assertion in [tests/testthat/test-native-contract.R](tests/testthat/test-native-contract.R), which refuses to run (or is skipped if native integration is not *required*) when the JAR fingerprint differs. Re-characterize after any engine change.
+
+No public runner exists yet. The facts below are the specification the C03/C04 runner must satisfy.
+
+## 1. How the engine is invoked
+
+| Mode | Command (after `java -Djava.awt.headless=true …`) | Result |
+|---|---|---|
+| Project | `-jar ProtDCal.jar -p <projects dir> -o <out dir>` | one `<out>/<project>/<project>_Prot.txt` per `.proj` |
+| IDL | `-jar ProtDCal.jar -f fasta -i <input dir> -x <idl dir> -o <out dir>` | one `<out>/<idl>/<idl>_Prot.txt` per `.idl` |
+
+- Relative `-i/-x/-o/-p` resolve against the **working directory**. A missing `-o` is created recursively. Omitting `-p`/`-o` starts the **GUI path** (`HeadlessException` when headless) and still exits 0.
+- `-v 0|1` had no observable effect on descriptor names in either mode.
+- Output is `\r\n`-terminated, tab-separated, no BOM; identifier bytes pass through unchanged (Windows only observed). Numbers use US formatting (`2,375.000`) **regardless of JVM locale** (en/es/de/fr compared byte-for-byte); the *log file name* is localized.
+- Per run the engine also writes an (empty) timestamped `<date> <time>.log` into the **working directory** and `<out>/<name>/<name>.log` containing the same `ERROR` lines as stderr (but not Java stack traces).
+
+## 2. Resources come from the working directory only
+
+`parameter.cfg`, `groups.gdm` and `PropertyIndices.idx` are read from the **current working directory, never from beside the JAR**.
+
+| Working directory has | Observed |
+|---|---|
+| all three (normal) | configured precision (`118.750`) |
+| none | stdout "parameter file is not found … default configuration"; stderr `The group definition file is missing` / `The PropertyIndices file is missing`; numbers become raw doubles (`118.75`, `64.0`); **exit 0, success banner** |
+| only `parameter.cfg` (`decimalNumbers=1`) with a different copy beside the JAR (`=5`) | the working-directory copy wins (`118.8`) |
+
+## 3. Exit status and the success banner carry no information
+
+Every scenario below exits **0** and prints ` *** Calculations for these configurations concluded correctly ***`:
+
+| Situation | What actually happens | How a caller can tell |
+|---|---|---|
+| unknown/unsupported tag, index, group, invariant | column silently **dropped**; `ERROR` on stderr and in the run log | header ≠ requested labels |
+| `Vm`, `Anp`, `At` (catalogued, undefined in this JAR) | dropped like any unknown index | same |
+| bare `MI`/`SI`/`TI` | **renamed** to the configured bins (`MI50`) after an `ERROR` | header ≠ requested labels |
+| undefined-index `…_NO_…` tag directly after an `ES` tag (e.g. `Mw_ES_ALA_N1`, `Vm_NO_PRT_N1`) | the ES column is **silently replaced by the NO column**: label *and values* change (46.29 → 71) | header ≠ requested labels |
+| lowercase / digit / `-` / `*` in a sequence | `NullPointerException`; the bad record **and every later record** are lost | row count < the "N proteins will be processed" line; ids ≠ expected |
+| FASTA header with trailing space | same abort as above | same |
+| FASTA header containing a tab | row has one extra field | field count ≠ header |
+| duplicate FASTA identifiers | results are keyed by id: **every later duplicate repeats the first record's numbers** | reject duplicate ids before launch |
+| empty FASTA file | NPE, **no** `_Prot.txt` | missing file |
+| FASTA without any `>` | `0 proteins`, header-only table (no line terminator) | row count |
+| all IDL tags rejected / empty IDL | zero-byte (or header-only) table; `There are not indices defined` | unreadable table |
+| missing input directory in a `.proj`; `datasetType` `pdb` with only FASTA | `…input address is wrong`, no table | missing file |
+| missing `-p` directory | `StringIndexOutOfBoundsException`, nothing written | missing file |
+| empty project directory | `There are 0 projects.` | missing file |
+| **re-run into a used output directory after a failure** | the **previous** table is left in place and looks valid | always use a fresh output directory |
+
+## 4. What the engine accepts as input
+
+**IDL tags** are exactly `INDEX_MODIFIER_GROUP_INVARIANT`, case-exact. Rejected (dropped): group-first order (`PRT_Mw_NO_N1`), the double-underscore labels of group-major project output (`PRT_Mw_NO__N1`), 3- or 5-field tags, lowercase index/modifier, unknown modifier, `N150`. `MI25`/`MI100` are accepted as labels (effect on binning is **not** yet verified; see C02). Tolerated: LF/CRLF, missing final newline, trailing space on a tag. Dropped with an `ERROR`: blank lines, leading space, UTF-8 BOM (folded into the first tag), `#` comments. Duplicate tags produce duplicate columns.
+
+**Projects** accept CRLF and reject a UTF-8 BOM (`Format error in the project`). `outputOrder` selects labels: `true` → `INDEX_NO_GROUP_INV` (index-major), `false` → `GROUP_INDEX_NO__INV` (group-major, **double underscore**, not valid IDL tags). Unknown ids are dropped with a message. `datasetType` values `fasta`, `FASTA`, `true`, `false`, `1`, `0` all read FASTA files; only `pdb` switches (meaning of booleans for PDB data is unresolved).
+
+**FASTA**: `.fasta`, `.FASTA`, `.txt` files are read; `.fa`, `.faa` and subdirectories are ignored. Wrapped lines, blank lines between records, CRLF and `X/U/B` are accepted; the header (after `>`) is the identifier verbatim, spaces and `|` included. Row order *across* files followed Windows directory order (not asserted).
+
+## 5. Numeric and missing tokens
+
+`-9999` (bare, no decimals) marks an undefined statistic (e.g. variance of one residue). `-0.000` and thousands separators (`280,925.953`) occur. Residue-type groups emit only `N1–N3` (earlier characterization). `decimals=0` yields integers such as `2,375` and `-0`. `NaN`, `Infinity`, empty and `NA` tokens were **not** observed in a 253-column × 4-protein probe; the reader keeps rejecting them.
+
+## 6. Requirements this places on the C03/C04 runner
+
+1. Validate and **pre-normalize** all inputs: ASCII identifiers without tab/leading/trailing space, **globally unique**, uppercase `ACDEFGHIKLMNPQRSTVWY` (plus the verified `X/U/B` decision), `.fasta` extension, no subdirectories, at least one record.
+2. Run in a **fresh isolated working directory** with the three resources and a **fresh output directory**; write IDL/project files itself (LF, no BOM, index-first tags with explicit bin suffixes, ES tags never adjacent to engine-undefined tags).
+3. Treat exit status and banner as irrelevant. After the run require, in order: output file exists and is non-empty; header **exactly equals** the requested labels; ids equal the submitted ids (order-insensitive across files); every token passes the strict parser; stderr and the run log contain no `ERROR`/`Exception`; no stray resource-missing messages.
+4. Always pass `-Djava.awt.headless=true`, explicit `-p/-o` (or `-f/-i/-x/-o`), a bounded timeout and process-tree cleanup.
+5. Do not infer equivalence between project-order and IDL labels (`__` forms are not IDL tags).
+
+## 7. Package changes made in C01
+
+`read_pdc_idl()`/`write_pdc_idl()` now reject group-first tags and bare `MI`/`SI`/`TI` (`protdcal_unsupported_tag_form`), and both configuration readers reject a leading UTF-8 BOM. The semantic helpers `pdc_parse_tag()`/`pdc_validate_idl_tags()` are unchanged and still parse those forms. The semantic parser also still accepts engine-undefined indices such as `Vm`; catching them is a runner (expected-versus-actual) responsibility.
+
+## 8. Unresolved after C01 (carried forward)
+
+- **C02:** whether `MI25`/`MI100`/`TI50` suffixes actually change binning and how that interacts with `parameter.cfg` `intervals`; effect of every other `parameter.cfg` key on IDL; `ES`/other modifier parameters; custom property/group resources; why the ES→NO rewrite happens and whether other modifier/error combinations trigger it.
+- **C03/C04:** behavior under JVM failures (out-of-memory, missing JAR, killed process), large inputs and timeouts; whether the engine ever emits `NaN/Infinity`; non-Windows identifier encoding and file-listing order; `-v`.
+- **C07:** meaning of boolean `datasetType` for PDB, structural input rules, 3D tags (all still blocked).
+- **Licensing/distribution:** unchanged (see the status document).

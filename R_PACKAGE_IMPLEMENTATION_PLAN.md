@@ -64,6 +64,8 @@ interface cannot autonomously resume after five minutes of silence.
 
 ### 2.2 Facts that must be established experimentally
 
+> **C01 update:** the sequence-only native contract (exit status, failure modes, tag forms, resource lookup, tokens) is recorded in [NATIVE_CONTRACT.md](NATIVE_CONTRACT.md) and pinned by `tests/testthat/test-native-contract.R`. The items below that remain open are carried forward there.
+
  The documentation and samples are not a complete machine-readable specification. The engine is a compiled JAR; no matching Java source was located in the distribution. The initial read-only inspection had no R or Java runtime available; a project-isolated R/Java environment has since been used to run sequence-only native fixtures against the local v4.0 JAR. Those tests characterize this build and these fixtures, not all engine behavior or scientific correctness. Use `pdc_doctor()` to record JAR/resource fingerprints and repeat characterization when the JAR changes.
 
 - `t_cont` is the minimum sequence/topological separation and `s_cont` the spatial Cα distance cutoff according to the project documentation and tutorial p. 22. One index help page reverses these labels; resolve the implementation behavior with controlled structures, including boundary values.
