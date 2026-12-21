@@ -16,7 +16,7 @@
 |---|---|---|---|---|
 | D017 | Kurtosis `K`: running totals instead of fourth powers | implementation bug | all `K` | confirmed, formula known |
 | D027 | Integer overflow | implementation bug | `K` of more than 1,292 residues | confirmed |
-| D018 | GLN/GLU property values exchanged | data error, in paper and engine | `IP`, `Pa`, `Pb`; probably `ECI`, `Z1`-`Z3`, `Pt` | confirmed for three |
+| D018 | GLN/GLU property values exchanged | data error, in paper, help and engine | `IP`, `Pa`, `Pb`, `Z1`-`Z3`; `Pt`, `ECI`, `ISA` open | confirmed for six |
 | D005 | `KH` exponent | bug or documentation error | all `KH`, m > 1 | confirmed |
 | D016 | Skewness `S` factor (n - 1)/n | implementation bug, probable | all `S` | confirmed, formula known |
 | D006 | `IB` factor | bug or documentation error | all `IB` (factor 2) | confirmed |
@@ -164,11 +164,31 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Resolution:** calculate the products as `double`.
 
 ### D018 - GLN and GLU values are exchanged in the property table
-- **Source:** SI Table SM-4 (p. 7) and help *Property Based Indices* give GLN `IP` 3.22, `Pa` 1.44, `Pb` 0.75 and GLU `IP` 5.65, `Pa` 1.27, `Pb` 0.80.
-- **Engine:** the same values as SM-4, for all 11 tabulated properties and 20 residues. `[F]`
-- **External reference:** AAindex ZIMJ680104 (isoelectric point), LEVM780101 and LEVM780102 (Levitt alpha and beta) give the opposite assignment: GLN 5.65, 1.27, 0.80 and GLU 3.22, 1.44, 0.75. An acidic residue with an isoelectric point above that of its amide is not plausible.
-- **Type:** data error in both paper and engine. **Impact:** `IP`, `Pa`, `Pb` and everything derived from them for any protein with GLN or GLU. `ECI`, `Z1`-`Z3` and `Pt` look exchanged as well, but were not checked against the original papers; `Mw` and `Vm` look correct.
-- **Resolution:** check all properties against the primary papers, then correct the table and engine together. Every model using these indices would need retraining.
+- **Source:** SI Table SM-4 (p. 7) and help *Property Based Indices* (`idx2d.html`) give the same table. GLN: `IP` 3.22, `Z1`-`Z3` 3.08, 0.39, -0.07, `Pa` 1.44, `Pb` 0.75. GLU: `IP` 5.65, `Z1`-`Z3` 2.18, 0.53, -1.14, `Pa` 1.27, `Pb` 0.80.
+- **Engine:** the same values for all 11 tabulated properties and 20 residues `[F]`; they are compiled into `IndexTools` (static arrays, bytecode), so neither a resource file nor the reader is involved.
+- **Against the sources that SM-4 cites:**
+
+  | Column | Cited source | Checked against | Result |
+  |---|---|---|---|
+  | `Pa`, `Pb` | Levitt 1978 | AAindex LEVM780101, LEVM780102 | identical except **GLN and GLU exchanged** |
+  | `Z1`-`Z3` | Hellberg et al. 1987 | z-scale table of PQsarDB (secondary; original not accessible) | identical except **GLN and GLU exchanged** |
+  | `IP` | Lehninger | AAindex ZIMJ680104 (Zimmerman 1968) | **GLN and GLU exchanged**; five other residues differ by up to 0.21, so the column comes from another table. Chemistry decides: GLU has an acidic side chain and the low isoelectric point (3.22), GLN the neutral one (5.65). |
+  | `HP` | Kyte and Doolittle 1982 | AAindex KYTJ820101 | identical; GLN = GLU = -3.5, so an exchange would not show |
+  | `Mw` | Lehninger | residue masses | correct (GLN 128, GLU 129) |
+  | `Pt` | Levitt 1978 | AAindex LEVM780103 (weighted), LEVM780106 (unweighted) | **matches neither:** 11 residues differ from LEVM780103 by 0.01-0.02, all 20 from LEVM780106. GLN > GLU in the engine (1.00, 0.97), GLU > GLN in both Levitt scales (0.98, 0.99 and 0.92, 1.02). Probably exchanged too, but the source table is unknown. |
+  | `ECI`, `ISA` | Collantes and Dunn 1995 | not checked | the original table was not accessible |
+  | `Vm` | Zamyatin 1972 | not checked | the engine does not define `Vm` (D013) |
+
+  All checks are in `[F]`, "GLN and GLU are exchanged in IP, Pa, Pb and Z1-Z3".
+- **Probable cause:** sorted by English name, Glutamic acid comes before Glutamine; sorted by three-letter code, GLN comes before GLU. For all other residues the two orders agree, also for Asparagine/ASN and Aspartic acid/ASP. Columns copied from sources in name order into a table in code order would show exactly this error. This is an explanation, not evidence.
+- **Type:** data error in the paper (SM-4), the help and the engine. **Values affected:** `IP`, `Pa`, `Pb`, `Z1`, `Z2`, `Z3`, possibly `Pt`, `ECI`, `ISA`: every descriptor of these properties for a protein that contains GLN or GLU, unless the two cancel.
+- **Size, from engine runs** (built-in values against the same properties with the two rows exchanged back, supplied as custom properties; `[F]`):
+  - Of 96 descriptors (`IP`, `Pa`, `Pb`, `Z1` x `NO`, `ES` x `PRT`, `NCR`, `UCR`, `AHR` x `Ar`, `V`, `MX`) for two proteins, 148 of 192 values change.
+  - Equal numbers of GLN and GLU hide the error only in whole-protein values without a modifier: ubiquitin (6 GLN, 6 GLU) has the right `IP_NO_PRT_Ar`, but wrong group and `ES` values.
+  - The negatively charged group `NCR` (ASP, GLU) is hit hardest: its mean isoelectric point is 4.34 instead of 3.02 for ubiquitin, its maximum is 5.65 (the GLN value) instead of 3.22 for every protein, its variance is about 40 times too large, and with `ES` its mean even changes sign (2.26 instead of -0.74). `UCR` (with GLN) is hit in the opposite direction: `Z1_NO_UCR_Ar` 2.18 instead of 1.81 for the 78-residue test protein.
+  - Whole-protein means move little: `IP_NO_PRT_Ar` -0.06 for the 78-residue test protein.
+- **Workaround today:** supply the corrected columns as custom properties (`pdc_run(properties = ...)`), which the engine treats like built-in ones; the test above does exactly this.
+- **Resolution:** exchange the two rows in `IndexTools`, SM-4 and the help for `IP`, `Pa`, `Pb`, `Z1`-`Z3`; check `Pt`, `ECI` and `ISA` against Levitt 1978 and Collantes and Dunn 1995 first. Published models that use these properties would have to be recalculated and retrained; descriptors under the old values can only be reproduced with the old table.
 
 ### D024 - Geometric mean of negative values
 - **Source:** SI Table SM-7: the Nth root of the product; undefined for a negative product and even N.

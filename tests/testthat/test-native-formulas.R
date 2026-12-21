@@ -331,3 +331,80 @@ test_that("kurtosis and skewness are exact for real sequences, groups, ES and la
   expect_gt(exact("n1293"), 0)
   expect_lt(k[["n1293"]], 0)
 })
+
+# D018: the property table against the sources cited by SI Table SM-4, in the
+# order of si_residues. AAindex entries (genome.jp, read 2026-12-21):
+reference_columns <- list(
+  HP = c(1.8, -4.5, -3.5, -3.5, 2.5, -3.5, -3.5, -0.4, -3.2, 4.5, 3.8, -3.9, 1.9, 2.8, -1.6, -0.8, -0.7, -0.9, -1.3, 4.2),  # KYTJ820101
+  IP = c(6.00, 10.76, 5.41, 2.77, 5.05, 5.65, 3.22, 5.97, 7.59, 6.02, 5.98, 9.74, 5.74, 5.48, 6.30, 5.68, 5.66, 5.89, 5.66,
+         5.96),                                                                                                          # ZIMJ680104
+  Pa = c(1.29, 0.96, 0.90, 1.04, 1.11, 1.27, 1.44, 0.56, 1.22, 0.97, 1.30, 1.23, 1.47, 1.07, 0.52, 0.82, 0.82, 0.99, 0.72, 0.91),
+  Pb = c(0.90, 0.99, 0.76, 0.72, 0.74, 0.80, 0.75, 0.92, 1.08, 1.45, 1.02, 0.77, 0.97, 1.32, 0.64, 0.95, 1.21, 1.14, 1.25, 1.49),
+  Pt = c(0.77, 0.88, 1.28, 1.41, 0.81, 0.98, 0.99, 1.64, 0.68, 0.51, 0.58, 0.96, 0.41, 0.59, 1.91, 1.32, 1.04, 0.76, 1.05, 0.47),
+  Pt_unweighted = c(0.79, 0.90, 1.25, 1.47, 0.79, 0.92, 1.02, 1.67, 0.81, 0.50, 0.57, 0.99, 0.51, 0.77, 1.78, 1.30, 0.97, 0.79,
+                    0.93, 0.46))                                         # LEVM780101, LEVM780102, LEVM780103, LEVM780106
+# Hellberg et al. 1987 z-scales as reproduced by the PQsarDB amino acid page
+# (i.uestc.edu.cn); the original article was not accessible.
+reference_z <- matrix(c(0.07, -1.73, 0.09, 2.88, 2.52, -3.44, 3.22, 1.45, 0.84, 3.64, 1.13, 2.36, 0.71, -0.97, 4.13,
+                        2.18, 0.53, -1.14, 3.08, 0.39, -0.07, 2.23, -5.36, 0.3, 2.41, 1.74, 1.11, -4.44, -1.68, -1.03,
+                        -4.19, -1.03, -0.98, 2.84, 1.41, -3.14, -2.49, -0.27, -0.41, -4.92, 1.3, 0.45, -1.22, 0.88, 2.23,
+                        1.96, -1.63, 0.57, 0.92, -2.09, -1.4, -4.75, 3.65, 0.85, -1.39, 2.32, 0.01, -2.69, -2.53, -1.29),
+                      ncol = 3L, byrow = TRUE, dimnames = list(si_residues, c("Z1", "Z2", "Z3")))
+exchange_gln_glu <- function(x) x[c(1:5, 7L, 6L, 8:20)]
+
+test_that("GLN and GLU are exchanged in IP, Pa, Pb and Z1-Z3, and only there (D018)", {
+  # Exact equality once the two rows are exchanged back; no other difference.
+  for (column in c("Pa", "Pb")) {
+    expect_identical(unname(si_properties[, column]), exchange_gln_glu(reference_columns[[column]]), info = column)
+  }
+  for (column in c("Z1", "Z2", "Z3")) {
+    expect_identical(unname(si_properties[, column]), exchange_gln_glu(unname(reference_z[, column])), info = column)
+  }
+  expect_identical(unname(si_properties[, "HP"]), reference_columns$HP)  # GLN = GLU: an exchange would not show
+  # The SI cites Lehninger for IP; Zimmerman differs in five other residues by
+  # up to 0.21, but agrees with chemistry: GLU, an acid, has the low value.
+  ip <- unname(si_properties[, "IP"])
+  expect_identical(ip[6:7], rev(reference_columns$IP[6:7]))
+  expect_identical(si_residues[abs(ip - reference_columns$IP) > 1e-9], c("A", "C", "Q", "E", "P", "T", "V"))
+  # Pt is exactly neither Levitt turn scale, exchanged or not: source open.
+  pt <- unname(si_properties[, "Pt"])
+  expect_identical(sum(abs(pt - reference_columns$Pt) > 1e-9), 11L)
+  expect_lte(max(abs(pt - reference_columns$Pt)), 0.02 + 1e-9)
+  expect_identical(sum(abs(pt - reference_columns$Pt_unweighted) > 1e-9), 20L)
+  expect_false(isTRUE(all.equal(pt, exchange_gln_glu(reference_columns$Pt))))
+  # A plausible mechanism: sorting by English name and by three-letter code
+  # differ exactly in these two residues (Glutamic acid < Glutamine, GLN < GLU).
+  english <- c("Alanine", "Arginine", "Asparagine", "Aspartic acid", "Cysteine", "Glutamine", "Glutamic acid", "Glycine",
+               "Histidine", "Isoleucine", "Leucine", "Lysine", "Methionine", "Phenylalanine", "Proline", "Serine", "Threonine",
+               "Tryptophan", "Tyrosine", "Valine")
+  by_name <- si_residues[order(english, method = "radix")]
+  expect_identical(by_name, exchange_gln_glu(si_residues[order(si_codes, method = "radix")]))
+
+  # Effect on descriptors: the engine's built-in values against the same
+  # properties with the two rows exchanged back, supplied as custom properties.
+  corrected <- lapply(c(IP = "IP", Pa = "Pa", Pb = "Pb", Z1 = "Z1"), function(p) moment_property(exchange_gln_glu(si_properties[, p])))
+  names(corrected) <- paste0(names(corrected), "c")
+  sequences <- c(ubiquitin = "MQIFVKTLTGKTITLEVEPSDTIENVKAKIQDKEGIPPDQQRLIFAGKQLEDGRTLSDYNIQKESTLHLVLRLRGG",  # 6 GLN, 6 GLU
+                 protein = "MKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQAPILSRVGDGTQDNLSGAEKAVQVKVKALPDAQFEVVHSLAKWKR")  # 7 GLN, 5 GLU
+  grid <- expand.grid(invariant = c("Ar", "V", "MX"), group = c("PRT", "NCR", "UCR", "AHR"), modifier = c("NO", "ES"),
+                      property = c("IP", "Pa", "Pb", "Z1"), stringsAsFactors = FALSE)
+  tags <- with(grid, paste(property, modifier, group, invariant, sep = "_"))
+  fixed <- with(grid, paste(paste0(property, "c"), modifier, group, invariant, sep = "_"))
+  out <- moment_run(sequences, c(tags, fixed), corrected)
+  engine <- as.matrix(out[tags])
+  right <- as.matrix(out[fixed])
+  dimnames(engine) <- dimnames(right) <- list(out$FASTA_NAME, tags)
+  changed <- abs(engine - right) > 1e-9
+  expect_identical(sum(changed), 148L)  # of 192
+  # Equal GLN and GLU counts hide the error in whole-protein values without ES...
+  expect_false(any(changed["ubiquitin", grepl("_NO_PRT_", tags)]))
+  expect_equal(engine["protein", "IP_NO_PRT_Ar"] - right["protein", "IP_NO_PRT_Ar"], -0.0623, tolerance = 1e-3)
+  # ...but not in groups that hold only one of them: NCR = ASP, GLU; UCR holds GLN.
+  expect_equal(unname(c(engine["ubiquitin", "IP_NO_NCR_Ar"], right["ubiquitin", "IP_NO_NCR_Ar"])), c(4.3409, 3.0155),
+               tolerance = 1e-4)
+  expect_identical(unname(c(engine[, "IP_NO_NCR_MX"], right[, "IP_NO_NCR_MX"])), c(5.65, 5.65, 3.22, 3.22))
+  expect_equal(unname(c(engine["ubiquitin", "IP_ES_NCR_Ar"], right["ubiquitin", "IP_ES_NCR_Ar"])), c(2.2643, -0.7370),
+               tolerance = 1e-4)
+  expect_equal(unname(c(engine["protein", "Z1_NO_UCR_Ar"], right["protein", "Z1_NO_UCR_Ar"])), c(2.1759, 1.8053),
+               tolerance = 1e-4)
+})
