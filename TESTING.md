@@ -1,0 +1,42 @@
+# ProtDCal package test suite
+
+## Current checkpoint
+
+On the isolated Windows environment (R 4.4.3, the Conda OpenJDK 8 runtime, and the locally supplied ProtDCal 4.0 JAR), the complete suite last reported:
+
+- **69 test blocks**
+- **2,378 passing expectations**
+- **0 failures, warnings, or skips**
+- Full run time approximately 126 seconds on the test workstation
+
+The count is useful as a regression signal, but coverage is also recorded by dimensions and actual engine runs. The semantic tag matrix checks **73,416 combinations**: 21 documented sequence index IDs × 38 groups × 2 documented tag modifiers × 23 invariants × 2 tag orders. Parsing is chunked into assertions to keep diagnostics manageable.
+
+The real-engine matrix executes 18 sequence indices across all 32 FASTA-compatible groups at N1. Eleven observed `Gw(U)`/group combinations were omitted in the fixture, leaving 565 observed index/group outputs; the reason for omission remains unverified. A second native matrix checks group/invariant output behavior for `Mw`: the tested JAR emits N1/N2/N3 for the 20 residue-type groups and all cataloged invariants for the 11 property groups plus PRT, totalling 336 expected columns.
+
+## Test modules
+
+- `test-catalog-coverage.R`, `test-catalog-matrix.R`: catalog relationships, both tag orders, suffixes, systematic identifier mutations, and the large deterministic semantic cross-product.
+- `test-engine-capability.R`: runtime-specific unavailable-ID and FASTA index/group observations, without treating fixture-specific results as universal exclusions.
+- `test-native-execution.R`: isolated real Java runs in project and IDL modes; independent numeric examples; pre-launch rejection checks; catalog-wide native matrices.
+- `test-engine.R`: JAR manifest parsing, safe Java version probing, path/resource checks, fingerprints, malformed engine fixtures, and optional real installation diagnostics.
+- `test-output.R`, `test-output-edge.R`: numeric locale grammar, exact schemas, identifiers, BOM/CRLF, sentinel policy, malformed TSV, and large/edge numeric tokens.
+- `test-parsers.R`, `test-specs.R`, `test-tags.R`, `test-parameters.R`: configuration parsing, semantic validation, parameter boundaries, and safety cases.
+- `test-development-environment.R`: validates the tracked Conda environment specification outside package builds.
+
+Fixtures in `tests/testthat/fixtures/` are small synthetic inputs and output examples. The native integration test stages the engine, manifest dependencies, configuration resources, and FASTA into a disposable temporary workspace; it does not calculate inside or modify the original ProtDCal installation.
+
+## Running tests
+
+Run unit tests in the `protdcal-dev` environment. To require the real engine tests (recommended for local release checkpoints and engine-enabled CI), set:
+
+- `PROTDCAL_TEST_JAR` to the external `ProtDCal.jar` path
+- `PROTDCAL_TEST_JAVA` to the Java executable path
+- `PROTDCAL_TEST_REQUIRED=true`
+
+If either path is not configured, native integration tests are skipped unless the required flag is set, in which case they fail. Do not copy the JAR, papers, or local PDB support data into the package solely to satisfy tests.
+
+## Evidence and limits
+
+The numeric test values use elementary residue properties and are independently calculated in the fixture tests. Successful execution proves only that the tested JAR produced the expected output for those cases. It does not prove the correctness of every ProtDCal formula, all supported JAR versions, every OS, or the scientific validity of descriptors.
+
+Current runtime characterization is build-specific: the local JAR reports Vm, Anp, and At as undefined, omits the listed Gw(U)/FASTA-group combinations, and emits a restricted invariant set for residue-type groups. Those differences from help listings are explicit test expectations, not claims about other ProtDCal releases. Re-characterize after changing the JAR and review its `pdc_doctor()` SHA-256 fingerprints before updating these expectations.

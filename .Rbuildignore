@@ -10,6 +10,7 @@
 ^ProtDCal_v4_Cluster$
 ^environment\.yml$
 ^R_PACKAGE_IMPLEMENTATION_PLAN\.md$
+^TESTING\.md$
 ^benchmarks$
 ^artifacts$
 ^workspaces$

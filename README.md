@@ -41,3 +41,21 @@ now supports explicit `us` and `plain` numeric styles, exact ordered schema
 checks, and raw-token preservation. It preserves `-9999` by default; optional
 conversion to `NA` also retains a sentinel mask. Parsing an output file is not
 approval to execute its descriptors.
+
+Runtime testing of the locally supplied v4.0 JAR found that `Vm`, `Anp`, and
+`At` are listed in help material but are reported by that JAR as undefined;
+they remain visible in the catalog with that observation attached; support in
+other builds and configurations has not been resolved. The same tests found that
+residue-type groups produce only `N1`, `N2`, and `N3` columns, while property
+and whole-protein groups produced the full cataloged invariant set in the test
+fixture. This observed group/invariant boundary is covered by regression tests;
+do not assume it applies to other ProtDCal builds without retesting.
+
+The tested FASTA matrix also omitted `Gw(U)` columns for `ALA`, `CYS`, `GLY`,
+`ILE`, `LEU`, `MET`, `PHE`, `PRO`, `VAL`, `ALR`, and `UFR`. These 11 pairs are
+listed as observed omissions in the compatibility catalog. Their general cause
+and behavior for other inputs remain unverified, so they are not globally rejected.
+The test suite separately executes all remaining sequence-index/group pairs at
+`N1`, the tested group/invariant availability matrix for `Mw`, and exercises 73,416 semantic
+tag combinations (both tag orders) from the current catalog. These results are
+specific to the tested JAR fingerprint and fixtures.

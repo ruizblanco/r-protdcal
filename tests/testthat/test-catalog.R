@@ -3,7 +3,14 @@ test_that("catalog exposes the safety boundary", {
 
   expect_true(all(c("id", "type", "category", "source", "weighting_policy",
                     "validation_status", "catalog_version") %in% names(catalog)))
-  expect_true(all(catalog$validation_status == "documented_unverified"))
+  documented <- catalog[catalog$validation_status == "documented_unverified", , drop = FALSE]
+  expect_true(all(documented$validation_status == "documented_unverified"))
+  expect_setequal(pdc_catalog("index")$id[pdc_catalog("index")$validation_status == "engine_unavailable"], c("Vm", "Anp", "At"))
+  groups <- pdc_catalog("group")
+  residue_groups <- groups[groups$category == "residue", , drop = FALSE]
+  expect_true(all(residue_groups$validation_status == "engine_characterized_limited"))
+  expect_true(all(nzchar(residue_groups$limitations)))
+  expect_true(all(pdc_catalog("compatibility")$validation_status == "engine_unavailable"))
   expect_true(any(catalog$weighting_policy == "unit_contact_syntax_unverified"))
   expect_true(all(c("Mw", "Gw(U)", "wCO", "wPhiH") %in% pdc_catalog("index")$id))
   expect_true(all(c("PRT", "HEX", "ALA") %in% pdc_catalog("group")$id))
