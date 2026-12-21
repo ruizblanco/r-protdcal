@@ -46,3 +46,8 @@ pdc_require_scalar_numeric <- function(value, name, finite = TRUE) {
   }
   invisible(value)
 }
+
+pdc_warn <- function(message, class = character()) {
+  warning(structure(class = c(class, "protdcal_warning", "warning", "condition"),
+                    list(message = message, call = NULL)))
+}

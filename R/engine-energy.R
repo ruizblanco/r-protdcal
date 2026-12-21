@@ -109,3 +109,92 @@ pdc_energy_index <- function(protein, index, weight, ctx) {
       g
     })
 }
+
+# Project functions: protein-level values in the folding model of Ruiz-Blanco
+# et al. (2013), following the help pages. Recovered constants of ProtDCal
+# 4.0: knp = 0.078953 (help 0.074095) and DGconf = 5.15456 dN (2.08 k RT with
+# k RT = 2.47815). DGpack, ln(kf), DGscr and DGfold of 4.0 are not reproduced:
+# corrected mode uses the help's formulas, legacy mode gives -9999 (D049).
+pdc_knp <- 0.078953
+pdc_kconf <- 5.15456
+pdc_fold_weights <- c(w1 = 0.089938, w2 = 0.283830, w3 = 10.21)
+# Non-polar and aromatic residues (delta np+arm), from DGwat of 4.0.
+pdc_nonpolar_aromatic <- c("G", "A", "C", "V", "L", "I", "M", "P", "F", "Y", "W", "H")
+
+# Change of the number of configurational degrees of freedom (help DGconf).
+pdc_conf_dn <- function(protein) {
+  d <- pdc_ca_distances(protein)
+  n <- nrow(d)
+  if (n < 3L) return(0)
+  sep <- abs(row(d) - col(d))
+  delta <- sep / d >= 4 / 6.4
+  dn <- 0
+  for (i in seq_len(n - 2L)) {
+    j <- (i + 2L):n
+    dn <- dn + (n - i) / (n - 1) * sum(delta[i, j] * sep[i, j]) / sum(sep[i, j])
+  }
+  for (i in 3:n) {
+    j <- seq_len(i - 2L)
+    dn <- dn + (i - 1) / (n - 1) * sum(delta[i, j] * sep[i, j]) / sum(sep[i, j])
+  }
+  dn
+}
+
+# Buried backbone N and O without a hydrogen bond (1 each), per residue.
+pdc_unbalanced_backbone <- function(protein) {
+  s <- protein$structure
+  n <- nrow(s$backbone$CA)
+  bond <- pdc_hbonds(protein)
+  area <- pdc_residue_areas(protein)$atoms
+  buried <- function(name) {
+    k <- which(s$atoms$name == name)
+    out <- rep(FALSE, n)
+    out[s$atoms$residue[k]] <- area[k] == 0
+    out
+  }
+  list(N = buried("N") & rowSums(bond) == 0, O = buried("O") & colSums(bond) == 0)
+}
+
+pdc_protein_functions <- function(protein, functions, ctx) {
+  if (!length(functions)) return(numeric())
+  if (is.null(protein$structure)) return(rep(NA_real_, length(functions)))
+  total <- function(index) sum(pdc_structure_index(protein, index, NA_character_, ctx))
+  doubled <- !is.null(protein$structure$residue_count)
+  n <- nrow(protein$structure$backbone$CA)
+  terms <- new.env(parent = emptyenv())
+  get <- function(name) {
+    if (!exists(name, envir = terms, inherits = FALSE)) {
+      value <- switch(name,
+        DGconf = pdc_kconf * pdc_conf_dn(protein) * (if (doubled) 2 else 1),
+        DGwat = {
+          danp <- pdc_structure_index(protein, "DAnp", NA_character_, ctx)
+          np <- protein$residues %in% pdc_nonpolar_aromatic
+          pdc_knp * sum(danp[np]) + total("DGw")
+        },
+        DGpack = total("DGLJ") + total("DGel"),
+        DGHBd = {
+          u <- pdc_unbalanced_backbone(protein)
+          (9.21 * sum(u$N) + 19.05 * sum(u$O)) * (if (doubled) 2 else 1)
+        },
+        DGtor = total("DGtor"),
+        DGscr = get("DGwat") + get("DGpack") + get("DGtor") + get("DGHBd"),
+        DGfold = pdc_fold_weights[["w1"]] * (get("DGpack") + get("DGtor") + get("DGHBd")) +
+          pdc_fold_weights[["w2"]] * (get("DGconf") + get("DGwat")) + pdc_fold_weights[["w3"]],
+        "ln(kf)" = {
+          energy <- get("DGconf") + get("DGpack") + get("DGtor")
+          fd <- sum(exp(pdc_structure_index(protein, "lnFD", NA_character_, ctx)))
+          if (energy > 0 && fd > 0) 6.76 * log(energy) - 13.31 * log(length(protein$residues)) - 416.92 * log(fd) + 29.67 else NA_real_
+        })
+      assign(name, value, envir = terms)
+    }
+    get0(name, envir = terms, inherits = FALSE)
+  }
+  # D049: legacy mode does not invent values it cannot reproduce.
+  if (ctx$mode == "legacy") {
+    return(vapply(functions, function(f) if (f %in% pdc_functions_unreproduced) NA_real_ else get(f), numeric(1), USE.NAMES = FALSE))
+  }
+  vapply(functions, get, numeric(1), USE.NAMES = FALSE)
+}
+
+# Functions whose ProtDCal 4.0 values the R engine cannot reproduce (D049).
+pdc_functions_unreproduced <- c("DGpack", "ln(kf)", "DGscr", "DGfold")

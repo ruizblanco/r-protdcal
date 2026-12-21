@@ -79,3 +79,24 @@ test_that("Gc(F) exists only in corrected mode (D044) and wDHBd follows the help
   expect_true(dh[["wDHBd(None)_NO_PRT_N1"]] %% 0.5 == 0)
   expect_gt(dh[["wDHBd(Mw)_NO_PRT_MX"]], 100)
 })
+
+test_that("project functions: DGconf exact, DGwat by the 4.0 constants, the rest per D049", {
+  path <- energy_ubq()
+  project <- pdc_project(c("DGLJ", "DGel", "DGtor", "DGw", "DAnp"), functions = pdc_project_functions, input = "pdb")
+  expect_warning(legacy <- pdc_calculate(path, project = project, mode = "legacy"), class = "protdcal_function_unavailable")
+  # Columns: descriptors, then functions in project order (as in 4.0).
+  expect_identical(names(legacy), c("id", pdc_project_descriptors(project)))
+  expect_equal(legacy$DGconf, 356.0314555, tolerance = 1e-9)
+  expect_identical(unlist(legacy[1, c("DGfold", "DGpack", "ln(kf)", "DGscr")], use.names = FALSE), rep(-9999, 4))
+  # DGwat = 0.078953 sum over non-polar and aromatic residues of DAnp + sum DGw
+  # (JAR: -353.82; the areas differ, D038).
+  expect_equal(legacy$DGwat, -353.8236179, tolerance = 0.06)
+  corrected <- pdc_calculate(path, project = project)
+  expect_equal(corrected$DGpack, corrected$DGLJ_NO_PRT_N1 + corrected$DGel_NO_PRT_N1)
+  expect_equal(corrected$DGscr, corrected$DGwat + corrected$DGpack + corrected$DGtor_NO_PRT_N1 + corrected$DGHBd)
+  expect_equal(corrected$DGfold, 0.089938 * (corrected$DGpack + corrected$DGtor_NO_PRT_N1 + corrected$DGHBd) +
+                 0.283830 * (corrected$DGconf + corrected$DGwat) + 10.21)
+  # Sequences have no structure: functions are undefined.
+  seq <- pdc_calculate(c(s1 = "ACDEFGHIK"), project = pdc_project("Mw", functions = "DGconf"))
+  expect_true(is.na(seq$DGconf))
+})

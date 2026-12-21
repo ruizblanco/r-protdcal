@@ -62,6 +62,7 @@
 | D046 | `DGLJ`: kLJ = 63.9809 | documentation differs | `DGLJ` | confirmed |
 | D047 | `lnFD` divides by N - 1 - x | documentation differs | `lnFD` | confirmed |
 | D048 | `wDHBd`: more buried backbone atoms than a standard surface gives | undocumented, follows D038 | `wDHBd` | measured |
+| D049 | Project functions: constants and relations of 4.0 | documentation differs, partly unresolved | `DGfold`, `DGwat`, `DGconf`, `DGpack`, `ln(kf)`, `DGscr`, `DGHBd` | measured |
 
 ## Entries that change numbers
 
@@ -381,6 +382,18 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Engine:** `wDHBd(None)` `N1` is 19.5, 20, 15.5 and 30.5 for 1UBQ, 1CSP, 1SHG and 1N88; the help's rule with the hydrogen bonds of `HBd` (exact) and a standard numerical surface gives 10, 12.5, 10.5 and 25.5, although the JAR's areas are larger overall (D038). No variant tried (area threshold, bonds of either kind) fits. `HBd` places the amide hydrogen 1 A from N, whereas the surface calculation places it at the full C=O vector (D038). `[S]`
 - **Type:** undocumented, follows D038. **R engine:** the help's rule with its own areas in both modes; approximate.
 
+### D049 - Project functions: constants and relations of 4.0
+- **Source:** help pages *DGfold*, *DGwat*, *DGconf*, *DGcp*, *lnkf*, *DGscr*, *DGHBd* and the table of parameters (knp 0.074095, w1 0.089938, w2 0.283830, w3 10.21; DGHbd = Σ 9.21 δ_N + 19.05 δ_O; DGcp = ΣDGLJ + ΣDGel; DGscr = DGwat + DGcp + ΣDGtor + DGHbd; DGfold = w1 [ΣDGLJ + ΣDGel + ΣDGtor + DGHbd] + w2 [DGconf + knp Σ δ^{np+arm} ΔAnp + ΣDGw] + w3; ln kf = 6.76 ln(ΔGc + ΔGcp + ΣΔGtor) − 13.31 ln N − 416.92 ln ΣFD + 29.67).
+- **Engine (16 example structures, projects; synthetic residues):**
+  - `DGconf` = 5.15456 ΔN exactly, with ΔN as in the help (k_conf RT = 2.47815); doubled for doubled chains (D032).
+  - `DGwat` = 0.078953 Σ δ^{np+arm} DAnp + ΣDGw: knp is 0.078953, not 0.074095 (exact on isolated residues); the non-polar and aromatic residues are G, A, C, V, L, I, M, P, F, Y, W, H.
+  - `DGscr` = `DGwat` + `DGpack` exactly, without the torsion and hydrogen-bond terms of the help.
+  - `DGfold` = `DGpack` − 0.080165 (`DGconf` + `DGwat`) exactly: the first bracket of the help is not visible separately, and the weight of the second is −0.080165, not w2 = 0.283830.
+  - `DGpack` is not ΣDGLJ + ΣDGel of the indices: −17.91 for 1UBQ where that sum is −2001.3; no linear combination of the LJ and electrostatic sums (cut-offs, radius definitions, help constants), torsions and `DGHBd` fits within 1. With the help's own constants ΔGc + ΔGcp + ΣΔGtor would be negative and ln kf undefined, so 4.0 evidently uses another scale.
+  - `ln(kf)` and `DGHBd` (298.737 for 1UBQ, not a combination of 9.21 and 19.05) could not be derived either.
+  `[S]` (test-r-energy.R)
+- **Type:** documentation differs; the formulas of `DGpack`, `DGHBd`, `ln(kf)` in 4.0 are unknown without the source code. **R engine:** `DGconf` and `DGwat` with the 4.0 constants in both modes (`DGwat` approximate through the areas, D038); `DGHBd` as in the help; corrected mode computes `DGpack`, `DGscr`, `DGfold` and `ln(kf)` as in the help (ln kf is then usually undefined); legacy mode gives −9999 for these four with a warning. Author decision needed: the intended formulas and constants.
+
 ### D022 - Residue-type groups accept few operators
 - **Source:** any index, group and operator can be combined (Paper pp. 5-6).
 - **Engine:** for an unmodified built-in index, residue-type groups give only `N1`-`N3`; other requests vanish without a message. Exceptions: `W(U)`, custom properties and `ES` accept every operator. `Gw(U)` additionally gives nothing for ALA, CYS, GLY, ILE, LEU, MET, PHE, PRO, VAL, `ALR` and `UFR`. `[X]` and test-native-plan.R, which checks all 26,496 combinations of 18 indices.
@@ -412,4 +425,5 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - Areas of isolated atoms and residues, `DA`/`DAnp` of isolated residues and `INT`/`wSp` at 5 % agree exactly; areas of proteins do not (D038). `[S]`
 - `W(F)`, `Gw(F)`, `DGw` agree exactly where the surface classification agrees (1UBQ, 1CSP, 1SHG, 1N88 except `W(F)` of one non-polar residue); `Gs(F)` and `DGs` follow the areas (D038). `[S]`
 - `HBd`, `DGel`, `DGLJ`, `DGtor` and `lnFD` agree to 1e-14 on five chain-A proteins (D045-D047 constants) and on doubled chains (2CI2, 1UBQ as chain B), where pairwise sums count both copies of each partner. `[S]`
-- Not yet compared: the project functions and the contact indices.
+- `DGconf` agrees exactly; `DGwat` follows the areas; the other functions are not reproduced (D049). `[S]`
+- Not yet compared: the contact indices.

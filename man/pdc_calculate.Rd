@@ -37,7 +37,14 @@ pdc_read_pdb(paths)
   \code{descriptors} or \code{project}.}
 \item{project}{A project (see \code{\link{pdc_project}}) or the path of a
   \code{.proj} file. Its descriptors, custom properties, groups and settings
-  are used; explicit arguments take precedence.}
+  are used; explicit arguments take precedence. Its functions (\code{DGfold},
+  \code{DGwat}, \code{DGconf}, \code{DGpack}, \code{ln(kf)}, \code{DGscr},
+  \code{DGHBd}) are calculated for structures and appended as columns after
+  the descriptors; they are undefined for sequences. ProtDCal 4.0 values of
+  \code{DGpack}, \code{ln(kf)}, \code{DGscr} and \code{DGfold} cannot be
+  reproduced: legacy mode gives -9999 for them, with a warning of class
+  \code{protdcal_function_unavailable}, and corrected mode the formulas of
+  the help pages (D049 in \file{ENGINE_DISCREPANCIES.md}).}
 \item{mode}{\code{"corrected"} or \code{"legacy"}.}
 \item{corrections}{Named logical vector switching single corrections on or
   off, named by the identifiers of \code{pdc_corrections()}, for example
@@ -85,7 +92,7 @@ allowed; their calculation is being implemented.
 }
 \value{
 \code{pdc_calculate()}: a data frame with column \code{id} and one column per
-descriptor in the requested order, with attributes \code{mode} and
+descriptor in the requested order (then one per project function), with attributes \code{mode} and
 \code{corrections}. \code{pdc_corrections()}: a data frame of corrections and
 whether each is applied. \code{pdc_catalog_r()}: a data frame of
 identifiers. \code{pdc_parse_descriptors()}: a data frame with one row per tag

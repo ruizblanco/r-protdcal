@@ -83,3 +83,23 @@ test_that("water and interfacial indices of the folded state (1UBQ, JAR values)"
   wide <- pdc_calculate(path, "W(F)_NO_PRT_N1", settings = list(dHSG = 12))$`W(F)_NO_PRT_N1`
   expect_gt(wide, 1479)
 })
+
+test_that("DAnp of every isolated residue type equals ProtDCal 4.0", {
+  # JAR: DAnp of each residue type with its atoms 50 A apart.
+  jar <- c(GLY = 213.225660, ALA = 315.778426, SER = 337.094040, CYS = 410.087383, THR = 447.487173, VAL = 543.848917,
+           LEU = 648.975433, ILE = 652.569183, MET = 616.075479, PRO = 560.261941, PHE = 1034.008716, TYR = 1049.728168,
+           TRP = 1301.959069, HIS = 690.863953, LYS = 677.494943, ARG = 703.918878, ASP = 461.374147, GLU = 573.035331,
+           ASN = 468.711683, GLN = 581.485218)
+  side <- list(GLY = character(), ALA = "CB", SER = c("CB", "OG"), CYS = c("CB", "SG"), THR = c("CB", "OG1", "CG2"),
+               VAL = c("CB", "CG1", "CG2"), LEU = c("CB", "CG", "CD1", "CD2"), ILE = c("CB", "CG1", "CG2", "CD1"),
+               MET = c("CB", "CG", "SD", "CE"), PRO = c("CB", "CG", "CD"), PHE = c("CB", "CG", "CD1", "CD2", "CE1", "CE2", "CZ"),
+               TYR = c("CB", "CG", "CD1", "CD2", "CE1", "CE2", "CZ", "OH"),
+               TRP = c("CB", "CG", "CD1", "CD2", "NE1", "CE2", "CE3", "CZ2", "CZ3", "CH2"), HIS = c("CB", "CG", "ND1", "CD2", "CE1", "NE2"),
+               LYS = c("CB", "CG", "CD", "CE", "NZ"), ARG = c("CB", "CG", "CD", "NE", "CZ", "NH1", "NH2"),
+               ASP = c("CB", "CG", "OD1", "OD2"), GLU = c("CB", "CG", "CD", "OE1", "OE2"), ASN = c("CB", "CG", "OD1", "ND2"),
+               GLN = c("CB", "CG", "CD", "OE1", "NE2"))
+  got <- vapply(names(jar), function(res) {
+    pdc_calculate(isolated_residue(res, c("N", "CA", "C", "O", side[[res]])), "DAnp_NO_PRT_N1", mode = "legacy")$DAnp_NO_PRT_N1
+  }, numeric(1))
+  expect_equal(got, jar, tolerance = 1e-8)
+})

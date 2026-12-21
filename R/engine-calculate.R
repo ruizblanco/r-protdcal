@@ -138,13 +138,14 @@ pdc_evaluate_protein <- function(protein, req, ctx) {
     result <- pdc_aggregate(values[rows, cols, drop = FALSE], req$specs[specs, , drop = FALSE], ctx)
     out[wanted] <- result[cbind(match(req$spec[wanted], specs), match(req$column[wanted], cols))]
   }
+  out <- c(out, pdc_protein_functions(protein, req$functions, ctx))
   out[!is.finite(out)] <- NA_real_
   out
 }
 
 pdc_evaluate_chunk <- function(proteins, req, ctx) {
   rows <- lapply(proteins, pdc_evaluate_protein, req = req, ctx = ctx)
-  matrix(unlist(rows, use.names = FALSE), ncol = length(req$tags), byrow = TRUE)
+  matrix(unlist(rows, use.names = FALSE), ncol = length(req$tags) + length(req$functions), byrow = TRUE)
 }
 
 # Contiguous chunks of similar total length, in input order.
@@ -234,16 +235,21 @@ pdc_calculate <- function(x, descriptors = NULL, project = NULL, mode = "correct
     calc <- project$settings[intersect(names(project$settings), names(pdc_default_settings()))]
     settings <- c(settings, calc[setdiff(names(calc), names(settings))])
     if (missing(mode) && !is.null(project$mode)) mode <- project$mode
-    descriptors <- pdc_project_descriptors(project, mode)
-    if (length(project$functions)) {
-      pdc_abort("Functions (DGfold, ...) are not implemented in the R engine yet.", class = "protdcal_not_implemented")
-    }
+    descriptors <- setdiff(pdc_project_descriptors(project, mode), project$functions)
   }
   if (!is.numeric(workers) || length(workers) != 1L || is.na(workers) || workers < 1) {
     pdc_abort("`workers` must be a positive whole number.", class = "protdcal_invalid_argument", argument = "workers")
   }
   ctx <- pdc_context(mode, corrections, properties, groups, settings)
   req <- pdc_compile_request(descriptors, ctx)
+  # Project functions are protein-level columns after the descriptors, in the
+  # order of ProtDCal 4.0; they need a structure (NA, or -9999, for sequences).
+  req$functions <- if (is.null(project)) character() else as.character(project$functions)
+  if (ctx$mode == "legacy" && any(req$functions %in% pdc_functions_unreproduced)) {
+    pdc_warn(sprintf("The R engine cannot reproduce the ProtDCal 4.0 values of %s; legacy mode gives -9999 (see D049 in ENGINE_DISCREPANCIES.md).",
+                     paste(intersect(req$functions, pdc_functions_unreproduced), collapse = ", ")),
+             class = "protdcal_function_unavailable")
+  }
   proteins <- pdc_as_proteins(x)
   count <- if (is.null(cluster)) as.integer(workers) else length(cluster)
   chunks <- pdc_chunks(proteins, if (count > 1L) 4L * count else 1L)
@@ -253,7 +259,7 @@ pdc_calculate <- function(x, descriptors = NULL, project = NULL, mode = "correct
   if (!ctx$fix[["D026"]]) values[is.na(values)] <- -9999
   result <- data.frame(id = names(proteins), stringsAsFactors = FALSE)
   result <- cbind(result, as.data.frame(values, stringsAsFactors = FALSE))
-  names(result) <- c("id", req$tags)
+  names(result) <- c("id", req$tags, req$functions)
   rownames(result) <- NULL
   attr(result, "mode") <- ctx$mode
   attr(result, "corrections") <- ctx$fix
