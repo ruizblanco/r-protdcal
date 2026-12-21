@@ -6,10 +6,12 @@ dependencies:
   # Package-development toolchain
   - r-base=4.4
   - r-devtools
+  - r-digest
   - r-testthat
   - r-processx
   - r-jsonlite
   - r-yaml
+    - r-zip
   - r-cli
   - r-withr
   - r-covr

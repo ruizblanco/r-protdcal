@@ -56,17 +56,3 @@ pdc_catalog <- function(type = NULL) {
   rownames(result) <- NULL
   result
 }
-
-#' Locate a ProtDCal installation
-#'
-#' @param jar Path to `ProtDCal.jar`.
-#' @return An object of class `protdcal_engine`.
-#' @export
-pdc_engine <- function(jar) {
-  pdc_require_scalar_character(jar, "jar")
-  jar <- normalizePath(jar, winslash = "/", mustWork = FALSE)
-  structure(
-    list(jar = jar, exists = file.exists(jar)),
-    class = "protdcal_engine"
-  )
-}

@@ -1,5 +1,6 @@
 \name{protdcal-api}
 \alias{pdc_catalog}
+\alias{pdc_doctor}
 \alias{pdc_engine}
 \alias{pdc_parameters}
 \alias{pdc_spec}
@@ -19,6 +20,11 @@ not an exhaustive, runtime-verified capability registry. Parsed IDL and project
 objects are marked as not verified for execution. An IDL file does not record
 all parameters or resources needed for inference. Descriptor computation is
 not yet implemented.
+
+\code{pdc_doctor()} reads and fingerprints the JAR, manifest class-path files,
+and expected resources, and probes the Java version. Passing those diagnostics
+does not validate the engine or its numerical results. The JAR is never run by
+the diagnostic.
 
 Residue-property contact weighting of 3D topographic indices is forbidden.
 Until the engine's unit-contact syntax has been verified, topographic contact
