@@ -14,10 +14,11 @@
 
 | ID | Subject | Type | Values affected | Status |
 |---|---|---|---|---|
-| D017 | Kurtosis `K` | implementation bug | all `K` | confirmed |
+| D017 | Kurtosis `K`: running totals instead of fourth powers | implementation bug | all `K` | confirmed, formula known |
+| D027 | Integer overflow | implementation bug | `K` of more than 1,292 residues | confirmed |
 | D018 | GLN/GLU property values exchanged | data error, in paper and engine | `IP`, `Pa`, `Pb`; probably `ECI`, `Z1`-`Z3`, `Pt` | confirmed for three |
 | D005 | `KH` exponent | bug or documentation error | all `KH`, m > 1 | confirmed |
-| D016 | Skewness `S` factor | implementation bug, probable | all `S` | confirmed |
+| D016 | Skewness `S` factor (n - 1)/n | implementation bug, probable | all `S` | confirmed, formula known |
 | D006 | `IB` factor | bug or documentation error | all `IB` (factor 2) | confirmed |
 | D015 | `N1`, `N3` without absolute value | sources contradict | `N1`, `N3` of signed indices | confirmed |
 | D001 | k + 1 information bins | undocumented | most `MI`, `SI`, `TI` | confirmed |
@@ -97,15 +98,65 @@
 - **Resolution:** correct SM-6; `N1` as a signed sum is also how the help uses it for totals.
 
 ### D016 - Skewness factor
-- **Source:** SI Table SM-8 (p. 12) and help *statistics*: n X3 / ((n - 1)(n - 2) s^3).
-- **Engine:** n X3 / (n (n - 2) s^3), that is, (n - 1)/n times the published value. For -3, -1, 0, 2, 5, -2: 0.7533 instead of 0.9040. `[F]`, bytecode (`Statistics.S_Skewness`)
-- **Type:** probable implementation bug (n in place of n - 1). **Impact:** all `S`; up to 33% lower for three residues, 1% for 100.
+
+*n* is the group size, *d_i* = x_i - mean, *V* the variance with n - 1 (operator `V`).
+
+| | Formula |
+|---|---|
+| Published (SI Table SM-8, p. 12; help *statistics*) | S = n * sum(d_i^3) / [(n - 1)(n - 2) * V^(3/2)] |
+| Implemented | S = n * sum(d_i^3) / [n (n - 2) * V^(3/2)] = sum(d_i^3) / [(n - 2) * V^(3/2)] |
+
+- **Relation:** S(engine) = S(published) * (n - 1)/n. The sign and the ranking within one group size are right; the value is 33% low for n = 3, 10% for n = 10, 1% for n = 100. For -3, -1, 0, 2, 5, -2: 0.7533 instead of 0.9040.
+- **Undefined (`-9999`):** n < 3 or V = 0.
+- **How it was found:** from output alone, sum(d_i^3) / (S * V^(3/2)) equals n - 2 for 14 sizes from 3 to 150 (published: (n - 1)(n - 2)/n). Confirmed in the bytecode (`Statistics.S_Skewness`). `[F]`
+- **Type:** probable implementation bug (n in place of n - 1). **Impact:** all `S`.
+- **Resolution:** replace n by n - 1 in the denominator. Existing values can be corrected without the engine: multiply by n/(n - 1). See also D027 for very large sizes.
 
 ### D017 - Kurtosis is not a kurtosis
-- **Source:** SI Table SM-8 and help *statistics*: X4 is the sum of the fourth powers of the deviations.
-- **Engine:** inside the loop, X4 adds the square of the *running* sum of squares, instead of the fourth power of each deviation. The result depends on the order in which residue types are visited. For -3, -1, 0, 2, 5, -2: 30.65 instead of 0.25. Assigning the same six values to other residues changes `K` and no other operator. `[F]`, bytecode (`Statistics.K_Kurtosis`)
-- **Type:** implementation bug. **Impact:** all `K` descriptors, with a strong dependence on group size. Models trained with `K` remain reproducible only with this engine.
-- **Resolution:** fix the engine under a new label or version, and warn users of existing `K` features. The help text for Kurtosis also starts with a description of surface area.
+
+Same symbols; residues are numbered i = 1 ... n in the order in which the engine visits them.
+
+| | Formula |
+|---|---|
+| Published (SI Table SM-8; help *statistics*) | K = [n(n + 1) * X4 - 3 (n - 1) * X2^2] / [(n - 1)(n - 2)(n - 3) * V^2], with X2 = sum(d_i^2) and **X4 = sum(d_i^4)** |
+| Implemented | the same expression with **X4 = sum over i of (d_1^2 + d_2^2 + ... + d_i^2)^2** |
+
+With A_i = d_1^2 + ... + d_i^2, so that A_n = X2, the implemented value is
+
+K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n - 1) ]
+
+- **Cause:** in `Statistics.K_Kurtosis` the loop does `X2 += d*d; X4 += X2*X2;`. The second statement should add `d*d*d*d`.
+- **What it measures:** mostly the group size. If the deviations are of similar size, A_i / A_n is about i/n and K is about n^2/3. For `Mw` of a protein with 78 residues the engine gives 2710.4; the published formula gives -0.22. For -3, -1, 0, 2, 5, -2: 30.65 instead of 0.25.
+- **It depends on the visiting order,** which has no scientific meaning:
+  - *Built-in groups:* a fixed order of residue types, whatever the sequence.
+
+    | Group | Order |
+    |---|---|
+    | `PRT` | A R N D C Q E G H I L K M F P S T W Y V |
+    | `AHR` | A L M C Q K H E |
+    | `BSR` | I V F W T Y |
+    | `RTR` | P N G S D |
+    | `UCR` | N C S T Y Q |
+    | `ARM` | F W Y H |
+    | `ALR` | P I A V L M G |
+    | `NPR` | P I A V L F W M G |
+    | `PLR` | N C S T Y Q K H R D E |
+
+    `PCR`, `NCR` and `UFR` have three or two residue types and were not determined.
+  - *Residues of the same type:* the iteration order of a Java `Hashtable` with the keys letter + position from 0 (`A0`, `R1`, ...). This matters only when equal residues have different values, as with `ES`.
+  - *Custom range groups:* sequence order. A range group over the whole protein therefore gives another `K` than `PRT`, for the same residues.
+- **Consequence:** for an unmodified property in a built-in group, `K` depends only on the residue composition; assigning the same values to other residue types changes it, which no true moment does.
+- **Undefined (`-9999`):** n < 4 or V = 0.
+- **How it was found:** from output alone. (1) Solving the published formula for X4 returns the sum of squared running totals for 13 sizes from 4 to 150, never the sum of fourth powers. (2) With a property that is 1 for one residue type and 0 for the others, `K` identifies the position at which that type is visited. (3) The complete model reproduces the engine for 11 sequences of 7 to 3,000 residues, 4 groups, `NO` and `ES`. Confirmed in the bytecode; the hash table was found there and then tested. `[F]`
+- **Type:** implementation bug. **Impact:** all `K`. Models trained with `K` are reproducible only with this engine, and may use it as a proxy for length and composition.
+- **Resolution:** correct the statement above, under a new label or version, and warn users of existing `K` features. Existing values cannot be converted; they must be recalculated from the sequences. The help text for Kurtosis also starts with a description of surface area.
+
+### D027 - Integer overflow in `K` and `S` of large groups
+- **Source:** no size limit is stated.
+- **Engine:** the products of sizes are calculated as 32-bit integers. (n - 1)(n - 2)(n - 3) no longer fits from **n = 1,293**, so `K` changes sign or size at random: for a 1,293-residue test protein it is negative where the formula of D017 gives a positive value; 1,292 residues are correct. n(n - 2) in `S` overflows from n = 46,342 (sign reversed in one probe; 46,341 is correct).
+- **Evidence:** `[F]` for `K` at 1,292, 1,293 and 3,000 residues; bytecode; one manual probe for `S`.
+- **Type:** implementation bug. **Impact:** all `K` of groups with more than 1,292 residues, on top of D017. `S` only for unrealistically long sequences.
+- **Resolution:** calculate the products as `double`.
 
 ### D018 - GLN and GLU values are exchanged in the property table
 - **Source:** SI Table SM-4 (p. 7) and help *Property Based Indices* give GLN `IP` 3.22, `Pa` 1.44, `Pb` 0.75 and GLU `IP` 5.65, `Pa` 1.27, `Pb` 0.80.
@@ -174,7 +225,7 @@
 ### D022 - Residue-type groups accept few operators
 - **Source:** any index, group and operator can be combined (Paper pp. 5-6).
 - **Engine:** for an unmodified built-in index, residue-type groups give only `N1`-`N3`; other requests vanish without a message. Exceptions: `W(U)`, custom properties and `ES` accept every operator. `Gw(U)` additionally gives nothing for ALA, CYS, GLY, ILE, LEU, MET, PHE, PRO, VAL, `ALR` and `UFR`. `[X]` and test-native-plan.R, which checks all 26,496 combinations of 18 indices.
-- **Type:** undocumented (possibly a deliberate removal of constant columns).
+- **Type:** undocumented. Deliberate: the JAR contains explicit lists of restricted indices and operators (`Environment.restrictedIDX2DNames`, `restrictedProcInvNames`), presumably because the values are constant within one residue type.
 
 ### D023 - Hidden built-in names
 - **Source:** help *User properties* does not mention reserved names.
@@ -183,8 +234,10 @@
 ### D025 - Custom property names starting with a lowercase `w`
 - **Source:** help *User properties* mentions no such restriction.
 - **Engine:** an IDL run takes every index starting with `w` for a contact-weighted 3D index such as `wCO(...)`, looks for a parenthesis, and aborts at the first protein with `StringIndexOutOfBoundsException` (`WorkerSpecific.run2`, bytecode). The header is written, no row is, and the exit status is 0. The same property works in a project, and `W...` works in both modes. `[R]`
+- **Author:** Bruno Ruiz-Blanco confirmed on 2026-12-21 that this is the `w` defect known from before this project.
+- **Contact indices are concerned too (bytecode, not run):** for PDB input the IDL parser itself requires `wXX(weight)`, so a bare `wCO_NO_PRT_N1` must fail in the same way. The weight names in the JAR are `Mw`, `HP`, `IP`, `ECI`, `L1-9`, `Z1`-`Z3`, `ISA`, `Xi`, `NumAtoms`, `DHf`, `Ap`, `TopDist`, `Psi`, `Phi` and `None`; the code for `None` returns 1. `wCO(None)` is therefore the probable unweighted form, to be tested in C07. Names with a weight in parentheses pass this parser: the crash does not by itself protect against weighted indices.
 - **Type:** implementation bug. **Impact:** a descriptor selected in a project cannot be recalculated from its IDL file; no wrong numbers.
-- **Resolution:** test for `w...(` instead of `w`, or document the restriction. The package refuses such names in both modes.
+- **Resolution:** test for `w...(` instead of `w`, or document the restriction. The package refuses such names in both modes: what IDL cannot reproduce for inference must not enter an exploration project (author decision). Weighted contact indices are refused in both modes as well.
 
 ## Verified agreement
 

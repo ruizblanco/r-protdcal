@@ -177,3 +177,167 @@ test_that("a silently dropped tag mislabels later information-content columns (D
   real <- native_batch(env, c(">a", paste(si_residues, collapse = "")), list(a = c("Mw_NO_PRT_MI5", "Mw_NO_PRT_MI50")))$tables$a
   expect_false(any(real == first("clean")[[1L]]))
 })
+
+# D016, D017: recover S and K from the output alone. The engine's formulas are
+# compared with alternatives here, not assumed.
+si_codes <- c("ALA", "ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "GLY", "HIS", "ILE", "LEU", "LYS", "MET", "PHE", "PRO", "SER",
+              "THR", "TRP", "TYR", "VAL")
+moment_property <- function(values) stats::setNames(as.double(values), si_codes)  # in the order of si_residues
+moment_run <- function(sequences, tags, properties, groups = list()) {
+  env <- native_contract_environment()
+  pdc_run(sequences, tags = tags, engine = pdc_engine(env$jar), java = env$java, decimals = -1,
+          properties = properties, groups = groups)$data
+}
+# Irregular but reproducible sequences.
+pseudo_sequences <- function(sizes) {
+  stats::setNames(vapply(sizes, function(n) {
+    i <- seq_len(n)
+    paste(si_residues[(7 * i^2 + 3 * i + n + i %/% 7) %% 20 + 1], collapse = "")
+  }, character(1)), paste0("n", sizes))
+}
+# The engine multiplies sizes as 32-bit integers, which wrap around.
+int32 <- function(...) Reduce(function(a, b) (a * b + 2^31) %% 2^32 - 2^31, c(...))
+# K for deviations d in visiting order: published formula, except that the sum
+# of fourth powers is a sum of squared running totals.
+engine_kurtosis <- function(d, wrap = int32) {
+  n <- length(d)
+  running <- cumsum(d^2)
+  total <- running[[n]]
+  (wrap(n, n + 1) * sum(running^2) - 3 * total^2 * (n - 1)) / (wrap(n - 1, n - 2, n - 3) * (total / (n - 1))^2)
+}
+engine_skewness <- function(d, wrap = int32) {
+  n <- length(d)
+  n * sum(d^3) / (wrap(n, n - 2) * (sum(d^2) / (n - 1))^1.5)
+}
+published_kurtosis <- function(d) {
+  n <- length(d)
+  (n * (n + 1) * sum(d^4) - 3 * sum(d^2)^2 * (n - 1)) / ((n - 1) * (n - 2) * (n - 3) * stats::sd(d)^4)
+}
+# Fixed order of residue types in each group.
+visit_types <- c(PRT = "ARNDCQEGHILKMFPSTWYV", AHR = "ALMCQKHE", BSR = "IVFWTY", RTR = "PNGSD", UCR = "NCSTYQ", ARM = "FWYH",
+                 ALR = "PIAVLMG", NPR = "PIAVLFWMG", PLR = "NCSTYQKHRDE")
+# Equal residues are visited in the iteration order of a java.util.Hashtable with
+# the keys "", "M0", "K1", ... (Java string hashes; growth from 11 at 3/4 load).
+hashtable_order <- function(letters) {
+  size <- 11
+  slots <- vector("list", size)
+  put <- function(key) {
+    hash <- Reduce(function(h, code) (h * 31 + code) %% 2^32, utf8ToInt(key), 0) %% 2^31
+    slot <- hash %% size + 1
+    slots[[slot]] <<- c(key, slots[[slot]])
+  }
+  keys <- c("", paste0(letters, seq_along(letters) - 1L))
+  for (i in seq_along(keys)) {
+    if (i - 1 >= floor(size * 0.75)) {
+      old <- slots
+      size <- 2 * size + 1
+      slots <- vector("list", size)
+      for (slot in rev(seq_along(old))) for (key in old[[slot]]) put(key)
+    }
+    put(keys[[i]])
+  }
+  order <- match(unlist(rev(slots)), keys) - 1L
+  order[order > 0L]
+}
+visiting_order <- function(letters, group) {
+  types <- strsplit(visit_types[[group]], "")[[1L]]
+  first <- hashtable_order(letters)
+  first <- first[letters[first] %in% types]
+  first[order(match(letters[first], types))]
+}
+electrotopological <- function(x) {
+  i <- seq_along(x)
+  vapply(i, function(j) x[[j]] + sum((x[[j]] - x) / (abs(j - i) + 1)^2), numeric(1))
+}
+
+test_that("the skewness and kurtosis sums are recovered from the output (D016, D017)", {
+  sizes <- c(2:12, 20L, 40L, 78L, 150L)
+  sequences <- pseudo_sequences(sizes)
+  values <- stats::setNames(c(1.3, -0.7, 2.1, 0.4, -1.9, 0.8, -0.2, 3.3, -2.6, 0.1, 1.7, -1.1, 0.6, -0.4, 2.8, -3.1, 0.9, -1.4,
+                              1.1, -0.9), si_residues)
+  out <- moment_run(sequences, paste0("rnd_NO_PRT_", c("S", "K", "V")), list(rnd = moment_property(values)))
+  expect_identical(out$rnd_NO_PRT_S[[1L]], -9999)         # n = 2
+  expect_identical(out$rnd_NO_PRT_K[1:2], c(-9999, -9999)) # n = 2, 3
+  for (i in seq_along(sizes)[-1L]) {
+    n <- sizes[[i]]
+    x <- values[strsplit(sequences[[i]], "")[[1L]]]
+    d <- x - mean(x)
+    v <- out$rnd_NO_PRT_V[[i]]
+    # Skewness: the factor between the sum of cubes and the output is n - 2.
+    # The SI has (n - 1)(n - 2)/n.
+    expect_equal(sum(d^3) / (out$rnd_NO_PRT_S[[i]] * v^1.5), n - 2, tolerance = 1e-8, info = paste("S", n))
+    if (n < 4L) next
+    # Kurtosis: solve the published formula for X4 and see which sum it is.
+    x4 <- (out$rnd_NO_PRT_K[[i]] * (n - 1) * (n - 2) * (n - 3) * v^2 + 3 * (n - 1) * sum(d^2)^2) / (n * (n + 1))
+    by_type <- d[order(match(names(x), si_residues))]
+    expect_equal(x4, sum(cumsum(by_type^2)^2), tolerance = 1e-8, info = paste("X4", n))
+    expect_gt(abs(x4 / sum(d^4) - 1), 0.5)  # clearly not the published sum
+    expect_equal(out$rnd_NO_PRT_K[[i]], engine_kurtosis(unname(by_type)), tolerance = 1e-8, info = paste("K", n))
+  }
+  # A constant property has no variance: both are undefined.
+  flat <- moment_run(c(a = "ARNDC"), c("flat_NO_PRT_S", "flat_NO_PRT_K"), list(flat = moment_property(rep(2, 20))))
+  expect_identical(c(flat$flat_NO_PRT_S, flat$flat_NO_PRT_K), c(-9999, -9999))
+})
+
+test_that("kurtosis reveals the order in which residues are visited (D017)", {
+  spikes <- lapply(1:20, function(i) moment_property(as.numeric(1:20 == i)))
+  names(spikes) <- paste0("spike", 1:20)
+  sequences <- c(forward = paste(si_residues, collapse = ""), reverse = paste(rev(si_residues), collapse = ""),
+                 mixed = "CKEDIGLPTSWMHVRFYANQ")
+  members <- c(visit_types, whole = visit_types[["PRT"]])
+  spike <- function(group) {
+    paste0("spike", match(strsplit(members[[group]], "")[[1L]], si_residues), "_NO_", group, "_K")
+  }
+  out <- moment_run(sequences, unlist(lapply(names(members), spike)), spikes, list(whole = cbind(1, 20)))
+  visited <- function(row, group) {
+    types <- strsplit(members[[group]], "")[[1L]]
+    n <- length(types)
+    at_position <- vapply(seq_len(n), function(p) engine_kurtosis(replace(rep(-1 / n, n), p, 1 - 1 / n)), numeric(1))
+    k <- unlist(out[row, spike(group)])
+    position <- vapply(k, function(value) which.min(abs(at_position - value)), integer(1))
+    expect_equal(unname(k), at_position[position], tolerance = 1e-8)
+    paste(types[order(position)], collapse = "")
+  }
+  for (i in seq_along(sequences)) {
+    # Built-in groups: a fixed order of residue types. Range group: the sequence.
+    for (group in names(visit_types)) expect_identical(visited(i, group), visit_types[[group]], info = group)
+    expect_identical(visited(i, "whole"), sequences[[i]])
+  }
+})
+
+test_that("kurtosis and skewness are exact for real sequences, groups, ES and large sizes (D016, D017, D027)", {
+  sizes <- c(8L, 9L, 17L, 35L, 36L, 120L, 1292L, 1293L, 3000L)
+  sequences <- c(ends = "AWAGAGA", protein = "MKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQAPILSRVGDGTQDNLSGAEKAVQVKVKALPDAQFEVVHSLAKWKR",
+                 pseudo_sequences(sizes))
+  groups <- c("PRT", "NPR", "PLR", "UCR")
+  grid <- expand.grid(group = groups, modifier = c("NO", "ES"), stringsAsFactors = FALSE)
+  out <- moment_run(sequences, c(paste("Mw", grid$modifier, grid$group, "K", sep = "_"),
+                                 paste("Mw", grid$modifier, grid$group, "S", sep = "_")), list())
+  for (id in names(sequences)) {
+    letters <- strsplit(sequences[[id]], "")[[1L]]
+    mass <- unname(si_properties[letters, "Mw"])
+    values <- list(NO = mass, ES = electrotopological(mass))
+    for (i in seq_len(nrow(grid))) {
+      x <- values[[grid$modifier[[i]]]][visiting_order(letters, grid$group[[i]])]
+      if (length(x) < 4L || stats::var(x) == 0) next
+      column <- paste("Mw", grid$modifier[[i]], grid$group[[i]], sep = "_")
+      actual <- unlist(out[out$FASTA_NAME == id, paste0(column, c("_K", "_S"))], use.names = FALSE)
+      expect_equal(actual, c(engine_kurtosis(x - mean(x)), engine_skewness(x - mean(x))), tolerance = 1e-7,
+                   info = paste(id, column))
+    }
+  }
+  deviations <- function(id) {
+    letters <- strsplit(sequences[[id]], "")[[1L]]
+    mass <- unname(si_properties[letters, "Mw"])
+    mass[visiting_order(letters, "PRT")] - mean(mass)
+  }
+  # Sizes of the differences, for the register: 78 residues.
+  k <- stats::setNames(out$Mw_NO_PRT_K, out$FASTA_NAME)
+  expect_equal(k[["protein"]], 2710.3627, tolerance = 1e-7)
+  expect_equal(published_kurtosis(deviations("protein")), -0.2184057, tolerance = 1e-6)
+  # D027: (n - 1)(n - 2)(n - 3) no longer fits in 32 bits from n = 1293.
+  exact <- function(id) engine_kurtosis(deviations(id), wrap = prod)
+  expect_equal(k[["n1292"]], exact("n1292"), tolerance = 1e-7)
+  expect_gt(exact("n1293"), 0)
+  expect_lt(k[["n1293"]], 0)
+})

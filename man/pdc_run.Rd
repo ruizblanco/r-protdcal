@@ -57,11 +57,13 @@ and order, with a valid number in every cell. Harmless Java warnings also
 cause a refusal.
 
 \strong{Values are the engine's own.} Known defects are reproduced, not
-corrected. In particular the kurtosis \code{K} is not a kurtosis, the skewness
-\code{S} has an unusual factor, and glutamine and glutamate values are
+corrected. The kurtosis \code{K} is not a kurtosis: it grows with about the
+square of the group size, and is further corrupted by integer overflow in
+groups of more than 1292 residues. The skewness \code{S} is (n - 1)/n times the
+published value. In addition, glutamine and glutamate values are
 exchanged in at least three properties (\code{IP}, \code{Pa}, \code{Pb}). The
-file \file{ENGINE_DISCREPANCIES.md} in the source repository lists all known
-differences from the publication.
+file \file{ENGINE_DISCREPANCIES.md} in the source repository gives the formulas
+actually implemented and all other known differences from the publication.
 
 \strong{Undefined values.} The engine prints a calculated result of exactly
 -9999 in the same way as an undefined value; the two cannot be distinguished.

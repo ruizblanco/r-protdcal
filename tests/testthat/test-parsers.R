@@ -200,3 +200,36 @@ test_that("configuration files beginning with a byte order mark are rejected", {
   writeBin(charToRaw("Mw_NO_PRT_N1\r\nMw_NO_PRT_N2"), idl)
   expect_identical(read_pdc_idl(idl)$tags, c("Mw_NO_PRT_N1", "Mw_NO_PRT_N2"))
 })
+
+# The weight names compiled into the characterized JAR, plus forms it does not know.
+test_that("no weighted 3D form enters a project or an IDL list, for any index and weight", {
+  weights <- c("Mw", "HP", "IP", "ECI", "L1-9", "Z1", "Z2", "Z3", "ISA", "Xi", "NumAtoms", "DHf", "Ap", "TopDist", "Psi", "Phi",
+               "None", "custom", "")
+  indices <- pdc_catalog("index")
+  indices <- indices$id[indices$category == "topographic_contact"]
+  expect_length(indices, 18L)
+  base <- readLines(test_path("fixtures", "minimal.proj"), warn = FALSE)
+  path <- tempfile()
+  on.exit(unlink(path))
+  refused <- function(expression) inherits(tryCatch(expression, error = identity), "protdcal_error")
+  for (index in indices) {
+    results <- vapply(weights, function(weight) {
+      name <- paste0(index, "(", weight, ")")
+      project <- function(value, section = NULL) {
+        lines <- replace(base, 4L, paste0(value, ","))
+        writeLines(append(lines, section, 4L), path)
+        refused(read_pdc_project(path))
+      }
+      plan <- function(value) refused(pdc_plan_request(list(indices = c("Mw", value), groups = "PRT", invariants = "N1",
+                                                            modifier = "NO", bins = 5), list()))
+      c(project(index), project(name), project(index, c(paste0(index, ":"), paste0(weight, ","))),
+        project("Mw", c(paste0(index, ":"), paste0(weight, ","))), project("Mw", c("weighted index:", paste0(name, ","))),
+        plan(index), plan(name),
+        refused(pdc_plan_tags(paste0(name, "_NO_PRT_N1"), list())), refused(pdc_validate_idl_tags(paste0(name, "_NO_PRT_N1"))))
+    }, logical(9))
+    expect_true(all(results), info = index)
+  }
+  # The same helper accepts the unweighted sequence project it starts from.
+  writeLines(base, path)
+  expect_false(refused(read_pdc_project(path)))
+})

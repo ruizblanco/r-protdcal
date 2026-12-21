@@ -37,7 +37,7 @@
 
 ## Last verified test baseline
 
-At the C04 checkpoint: **146 test blocks, 5,337 passing assertions, 0 failures, 0 warnings, 0 skips**, with the local ProtDCal JAR and Conda Java enabled and native integration **required**. New in C04: `test-run.R` (7 blocks / 337 assertions, no engine needed) and `test-native-run.R` (8 / 59). The 73,416 semantic tag combinations remain grouped into assertions and are **not** 73,416 native runs.
+After the C04 follow-up on `K` and `S`: **150 test blocks, 5,556 passing assertions, 0 failures, 0 warnings, 0 skips**, with the local ProtDCal JAR and Conda Java enabled and native integration **required**. New in C04: `test-run.R` (7 blocks / 337 assertions, no engine needed) and `test-native-run.R` (8 / 59). The 73,416 semantic tag combinations remain grouped into assertions and are **not** 73,416 native runs.
 
 `R CMD check --no-manual` (built and run from a scratch directory inside the Conda environment, native tests included): **0 errors, 0 warnings, 1 NOTE** — the pre-existing `License stub is invalid DCF` NOTE. Inside the check one test is skipped, because `environment.yml` is not part of the package. Test files run in parallel (`Config/testthat/parallel`).
 
@@ -49,8 +49,9 @@ At the C04 checkpoint: **146 test blocks, 5,337 passing assertions, 0 failures, 
 
 ## Open blockers and evidence boundaries
 
-- **Scientific defects in the engine:** kurtosis (`K`) is miscalculated, skewness (`S`) has a wrong factor, and GLN/GLU values are exchanged for at least three properties, in the paper as well. The package reproduces them; whether to warn users or change the engine is the author's decision. See ENGINE_DISCREPANCIES.md D016-D018.
+- **Scientific defects in the engine:** the implemented formulas of kurtosis (`K`) and skewness (`S`) are now known exactly (D016, D017), `K` also overflows above 1,292 residues (D027), and GLN/GLU values are exchanged for at least three properties, in the paper as well (D018). The package reproduces them; whether to warn users at run time or change the engine is the author's decision.
 - **Silent engine failures:** the tested JAR exits 0 with a success banner on every failure mode, can drop or rewrite requested columns (an undefined index overwrites its neighbour's modifier), can omit cells or whole short proteins, aborts a run at the first invalid record, repeats the first record's numbers for duplicate ids, and leaves stale results in a reused output directory. The plan refuses every input known to cause this, and `pdc_run()` checks the output (NATIVE_CONTRACT.md §12). The semantic parser alone grants no execution approval and still accepts engine-undefined indices such as `Vm`.
+- **Exploration must be replayable:** projects accept only what IDL can calculate (author decision). For C07: `wCO(None)` is the probable unweighted IDL form; a bare `wCO` tag should crash (D025, bytecode only).
 - **3D safety and completeness:** exact unit-contact syntax and independent correctness for each topographic index remain unverified. Keep weighted 3D topographic requests forbidden and unknown forms fail-closed; do not treat all `w`-prefixed IDs as inherently weighted. Boolean `datasetType` values read FASTA in this JAR; their PDB meaning is unresolved.
 - **Undefined values:** a calculated result of exactly -9999 cannot be told from an undefined value (D026). `pdc_run()` keeps -9999 by default and converts it to `NA` on request.
 - **Runner strictness:** any text on stderr is a refusal; harmless warnings of newer Java versions are untested.
