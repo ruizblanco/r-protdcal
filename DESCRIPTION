@@ -19,6 +19,7 @@ Suggests:
     covr,
     devtools,
     testthat (>= 3.0.0),
+    yaml,
     zip
 Config/testthat/edition: 3
 SystemRequirements: Java (ProtDCal-compatible runtime), Perl (optional legacy parallel runner)

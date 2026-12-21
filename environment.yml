@@ -11,7 +11,7 @@ dependencies:
   - r-processx
   - r-jsonlite
   - r-yaml
-    - r-zip
+  - r-zip
   - r-cli
   - r-withr
   - r-covr

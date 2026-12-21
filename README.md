@@ -21,3 +21,19 @@ JAR manifest, its declared class-path files, configuration resources, SHA-256
 fingerprints, and the Java version. It does not execute the JAR. A successful
 diagnostic does not establish engine compatibility or numerical correctness;
 execution remains unverified.
+
+## Native integration tests
+
+The test suite includes small, synthetic FASTA calculations using both native
+project and IDL modes. Each test copies the external engine and its declared
+dependencies into a disposable workspace; the original installation is not
+used as a working directory. Expected values include hand-calculated sequence
+properties, and the same descriptor is compared between the two native modes.
+
+Set `PROTDCAL_TEST_JAR` to an external installation's JAR and
+`PROTDCAL_TEST_JAVA` to a Java executable to enable these tests. Set
+`PROTDCAL_TEST_REQUIRED=true` in engine-enabled CI to fail instead of skipping
+when either variable is missing. This validates only the exercised build and
+fixtures, not every descriptor or platform. The native output observed for a
+large value contains a thousands separator (for example `2,375.000`); a future
+production output parser must explicitly handle locale and ambiguity.
