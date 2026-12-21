@@ -185,8 +185,16 @@ si_codes <- c("ALA", "ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "GLY", "HIS", "IL
 moment_property <- function(values) stats::setNames(as.double(values), si_codes)  # in the order of si_residues
 moment_run <- function(sequences, tags, properties, groups = list()) {
   env <- native_contract_environment()
-  pdc_run(sequences, tags = tags, engine = pdc_engine(env$jar), java = env$java, decimals = -1,
-          properties = properties, groups = groups)$data
+  warned <- 0L
+  result <- withCallingHandlers(
+    pdc_run(sequences, tags = tags, engine = pdc_engine(env$jar), java = env$java, decimals = -1,
+            properties = properties, groups = groups),
+    protdcal_kurtosis_warning = function(w) {
+      warned <<- warned + 1L
+      invokeRestart("muffleWarning")
+    })
+  expect_identical(warned, as.integer(any(endsWith(tags, "_K"))))  # every real run with K warns once
+  result$data
 }
 # Irregular but reproducible sequences.
 pseudo_sequences <- function(sizes) {
@@ -194,24 +202,6 @@ pseudo_sequences <- function(sizes) {
     i <- seq_len(n)
     paste(si_residues[(7 * i^2 + 3 * i + n + i %/% 7) %% 20 + 1], collapse = "")
   }, character(1)), paste0("n", sizes))
-}
-# The engine multiplies sizes as 32-bit integers, which wrap around.
-int32 <- function(...) Reduce(function(a, b) (a * b + 2^31) %% 2^32 - 2^31, c(...))
-# K for deviations d in visiting order: published formula, except that the sum
-# of fourth powers is a sum of squared running totals.
-engine_kurtosis <- function(d, wrap = int32) {
-  n <- length(d)
-  running <- cumsum(d^2)
-  total <- running[[n]]
-  (wrap(n, n + 1) * sum(running^2) - 3 * total^2 * (n - 1)) / (wrap(n - 1, n - 2, n - 3) * (total / (n - 1))^2)
-}
-engine_skewness <- function(d, wrap = int32) {
-  n <- length(d)
-  n * sum(d^3) / (wrap(n, n - 2) * (sum(d^2) / (n - 1))^1.5)
-}
-published_kurtosis <- function(d) {
-  n <- length(d)
-  (n * (n + 1) * sum(d^4) - 3 * sum(d^2)^2 * (n - 1)) / ((n - 1) * (n - 2) * (n - 3) * stats::sd(d)^4)
 }
 # Fixed order of residue types in each group.
 visit_types <- c(PRT = "ARNDCQEGHILKMFPSTWYV", AHR = "ALMCQKHE", BSR = "IVFWTY", RTR = "PNGSD", UCR = "NCSTYQ", ARM = "FWYH",

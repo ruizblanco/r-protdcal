@@ -6,7 +6,7 @@
 
 **Sources.** *Paper*: Ruiz-Blanco et al. 2015, BMC Bioinformatics 16:162. *SI*: its supplement, tables SM-1 to SM-15 (formulas read from the rendered pages). *Tutorial*: PDC_Tutorial.pdf. *Help*: HTML pages and formula images shipped with v4.0.
 
-**Evidence.** `[C]` = tests/testthat/test-native-contract.R, `[P]` = test-native-parameters.R, `[F]` = test-native-formulas.R, `[X]` = test-native-execution.R, `[R]` = test-native-run.R. "Bytecode" means that the cause was also read in the disassembled class file.
+**Evidence.** `[C]` = tests/testthat/test-native-contract.R, `[P]` = test-native-parameters.R, `[F]` = test-native-formulas.R, `[X]` = test-native-execution.R, `[R]` = test-native-run.R, `[M]` = test-moments.R (mathematics only, no engine). "Bytecode" means that the cause was also read in the disassembled class file.
 
 **Status:** *confirmed* = source location and engine behavior both checked; *suspected* = one side still open.
 
@@ -108,6 +108,8 @@
 
 - **Relation:** S(engine) = S(published) * (n - 1)/n. The sign and the ranking within one group size are right; the value is 33% low for n = 3, 10% for n = 10, 1% for n = 100. For -3, -1, 0, 2, 5, -2: 0.7533 instead of 0.9040.
 - **Undefined (`-9999`):** n < 3 or V = 0.
+- **Is the published formula a skewness?** Yes. It is the standard sample skewness G1 = k3 / k2^(3/2), the ratio of unbiased cumulant estimators (Joanes and Gill 1998, type 2), also reported by SAS, SPSS and the spreadsheet function SKEW. It is 0 for symmetric values, changes sign for the mirror image, does not depend on location, scale or the order of the residues, and approaches the skewness of the distribution in large groups (2.00 for an exponential distribution). Its absolute value cannot exceed sqrt(n). It needs the standard deviation with n - 1, as in SM-8; with the n of the help page (D019) it would be G1 * (n/(n - 1))^(3/2). `[M]`
+- **Is the implemented formula a skewness?** Yes, but not a standard estimator. It has all the properties above and the same large-group limit, and lies between G1 and b1 = m3 / s^3. Within one group size it ranks proteins exactly as G1 does; between sizes it is smaller by (n - 1)/n. `[M]`
 - **How it was found:** from output alone, sum(d_i^3) / (S * V^(3/2)) equals n - 2 for 14 sizes from 3 to 150 (published: (n - 1)(n - 2)/n). Confirmed in the bytecode (`Statistics.S_Skewness`). `[F]`
 - **Type:** probable implementation bug (n in place of n - 1). **Impact:** all `S`.
 - **Resolution:** replace n by n - 1 in the denominator. Existing values can be corrected without the engine: multiply by n/(n - 1). See also D027 for very large sizes.
@@ -147,9 +149,12 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
   - *Custom range groups:* sequence order. A range group over the whole protein therefore gives another `K` than `PRT`, for the same residues.
 - **Consequence:** for an unmodified property in a built-in group, `K` depends only on the residue composition; assigning the same values to other residue types changes it, which no true moment does.
 - **Undefined (`-9999`):** n < 4 or V = 0.
+- **Is the published formula a kurtosis?** Yes, an **excess** kurtosis: the standard sample statistic G2 = k4 / k2^2 (Joanes and Gill 1998, type 2; SAS, SPSS, spreadsheet function KURT). It is 0 for a normal distribution (not 3), -1.2 for a uniform, 3 for a Laplace and 6 for an exponential distribution, and recovers these values in large groups. Its size factors make it unbiased for normal samples, where Fisher's uncorrected g2 averages -6/(n + 1). It lies between -2(n - 1)/(n - 3) and n. The SI and help call it "Kurtosis" without "excess", and it needs the standard deviation with n - 1, as for `S`. `[M]`
+- **Is the implemented formula a kurtosis?** No. A kurtosis is a property of the set of values; the engine's `K` changes when the same values are visited in another order. It does not depend on location, scale or the mirror image, but for 100,000 values from a uniform, normal, Laplace or exponential distribution (excess kurtosis -1.2 to 6) it is n^2/3 within 1% in all four cases. Typical values are far above n, the largest excess kurtosis that n values can have: 2,710 for 78 residues. `[M]`
+- **Note on both published statistics:** their size factors treat the residues of a group as a random sample from a larger population. For a whole protein the residues are the population, and the uncorrected g1 and g2 would describe them; the corrections multiply g1 by sqrt(n(n - 1))/(n - 2), that is 1.49 for n = 5, 1.19 for n = 10 and 1.02 for n = 78. This is a common convention, not an error, but it ties values of small groups to their size. Small groups also give imprecise values: for normal data the standard deviation of G2 is 1.3 at n = 10.
 - **How it was found:** from output alone. (1) Solving the published formula for X4 returns the sum of squared running totals for 13 sizes from 4 to 150, never the sum of fourth powers. (2) With a property that is 1 for one residue type and 0 for the others, `K` identifies the position at which that type is visited. (3) The complete model reproduces the engine for 11 sequences of 7 to 3,000 residues, 4 groups, `NO` and `ES`. Confirmed in the bytecode; the hash table was found there and then tested. `[F]`
 - **Type:** implementation bug. **Impact:** all `K`. Models trained with `K` are reproducible only with this engine, and may use it as a proxy for length and composition.
-- **Resolution:** correct the statement above, under a new label or version, and warn users of existing `K` features. Existing values cannot be converted; they must be recalculated from the sequences. The help text for Kurtosis also starts with a description of surface area.
+- **Resolution:** correct the statement above, under a new label or version, and warn users of existing `K` features. `pdc_run()` returns the engine's values with a warning of class `protdcal_kurtosis_warning`, once per call. Existing values cannot be converted; they must be recalculated from the sequences. The help text for Kurtosis also starts with a description of surface area.
 
 ### D027 - Integer overflow in `K` and `S` of large groups
 - **Source:** no size limit is stated.
@@ -209,7 +214,7 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - `-v 1`: help and Tutorial p. 28 say that it adds the project name to the labels; no effect was observed. `[C]` (*confirmed*)
 
 ### D019 - Other formula errors in the sources
-- Help images for variance and standard deviation divide by n; SI Table SM-8 and the engine use n - 1. `[F]`
+- Help images for variance and standard deviation divide by n; SI Table SM-8 and the engine use n - 1. `[F]` With n, the published `S` and `K` would no longer be the standard statistics G1 and G2 (D016, D017).
 - SI Table SM-8 prints the square of `DE` outside the sum of deviations; taken literally it is always 0.
 - Help calls `N2` and `N3` "the square" and "the cube" of the elements; they are roots of sums.
 

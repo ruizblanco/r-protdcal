@@ -37,7 +37,7 @@
 
 ## Last verified test baseline
 
-After the C04 follow-up on `K` and `S`: **150 test blocks, 5,556 passing assertions, 0 failures, 0 warnings, 0 skips**, with the local ProtDCal JAR and Conda Java enabled and native integration **required**. New in C04: `test-run.R` (7 blocks / 337 assertions, no engine needed) and `test-native-run.R` (8 / 59). The 73,416 semantic tag combinations remain grouped into assertions and are **not** 73,416 native runs.
+After the second C04 follow-up (`K` warning, validity of `S` and `K`): **156 test blocks, 5,670 passing assertions, 0 failures, 0 warnings, 0 skips**, with the local ProtDCal JAR and Conda Java enabled and native integration **required**. New in C04: `test-run.R` (8 blocks / 352 assertions, no engine needed), `test-native-run.R` (8 / 59) and `test-moments.R` (5 / 95, no engine needed). The 73,416 semantic tag combinations remain grouped into assertions and are **not** 73,416 native runs.
 
 `R CMD check --no-manual` (built and run from a scratch directory inside the Conda environment, native tests included): **0 errors, 0 warnings, 1 NOTE** — the pre-existing `License stub is invalid DCF` NOTE. Inside the check one test is skipped, because `environment.yml` is not part of the package. Test files run in parallel (`Config/testthat/parallel`).
 
@@ -45,11 +45,12 @@ After the C04 follow-up on `K` and `S`: **150 test blocks, 5,556 passing asserti
 
 - New exported function `pdc_run()` with help page, result class `protdcal_result` and its print method.
 - Custom property names starting with a lowercase `w` and the property value -9999 are refused.
+- Every verified result with a `K` column comes with one warning of class `protdcal_kurtosis_warning`; values are unchanged.
 - The strict reader and the internal plan and workspace functions are otherwise unchanged.
 
 ## Open blockers and evidence boundaries
 
-- **Scientific defects in the engine:** the implemented formulas of kurtosis (`K`) and skewness (`S`) are now known exactly (D016, D017), `K` also overflows above 1,292 residues (D027), and GLN/GLU values are exchanged for at least three properties, in the paper as well (D018). The package reproduces them; whether to warn users at run time or change the engine is the author's decision.
+- **Scientific defects in the engine:** the implemented formulas of kurtosis (`K`) and skewness (`S`) are now known exactly (D016, D017), `K` also overflows above 1,292 residues (D027), and GLN/GLU values are exchanged for at least three properties, in the paper as well (D018). The published `S` and `K` are the standard G1 and excess G2; the engine's `S` is still a skewness, its `K` is not a kurtosis. The package reproduces the values and warns at run time about `K` (author decision); whether to change the engine is open.
 - **Silent engine failures:** the tested JAR exits 0 with a success banner on every failure mode, can drop or rewrite requested columns (an undefined index overwrites its neighbour's modifier), can omit cells or whole short proteins, aborts a run at the first invalid record, repeats the first record's numbers for duplicate ids, and leaves stale results in a reused output directory. The plan refuses every input known to cause this, and `pdc_run()` checks the output (NATIVE_CONTRACT.md §12). The semantic parser alone grants no execution approval and still accepts engine-undefined indices such as `Vm`.
 - **Exploration must be replayable:** projects accept only what IDL can calculate (author decision). For C07: `wCO(None)` is the probable unweighted IDL form; a bare `wCO` tag should crash (D025, bytecode only).
 - **3D safety and completeness:** exact unit-contact syntax and independent correctness for each topographic index remain unverified. Keep weighted 3D topographic requests forbidden and unknown forms fail-closed; do not treat all `w`-prefixed IDs as inherently weighted. Boolean `datasetType` values read FASTA in this JAR; their PDB meaning is unresolved.

@@ -8,10 +8,10 @@ run_stdout <- c(" Log file has been created.", "Parameters configuration has bee
                 "3 proteins will be processed....",
                 " *** Calculations for these configurations concluded correctly ***", "..::Thanks for using ProtDCal::..")
 crlf <- function(lines) charToRaw(paste0(lines, "\r\n", collapse = ""))
-raw_run <- function(table = run_table, bytes = crlf(table), stdout = run_stdout, stderr = "", log = raw(), status = 0L,
+raw_run <- function(table = run_table, bytes = crlf(table), stdout = run_stdout, stderr = "", log = raw(), status = 0L, tags = run_tags,
                     files = NULL) {
   if (is.null(files)) files <- stats::setNames(list(log, bytes), c(pdc_run_log, pdc_run_table))
-  structure(list(plan = build_plan(c(a = "ACDE", "b c" = "A", d = "GG"), list(tags = run_tags)), status = status,
+  structure(list(plan = build_plan(c(a = "ACDE", "b c" = "A", d = "GG"), list(tags = tags)), status = status,
                  stdout = paste(stdout, collapse = "\r\n"), stderr = stderr, files = files, verified = FALSE),
             class = "protdcal_raw_run")
 }
@@ -158,4 +158,37 @@ test_that("an invalid sentinel policy is refused before anything runs", {
   for (sentinel in list("zero", NA_character_, c("na", "preserve"), NULL, 1)) {
     expect_error(pdc_run_plan(build_plan(), sentinel), class = "protdcal_invalid_argument")
   }
+})
+
+test_that("K is returned unchanged with one classed warning, and only with a verified table (D017, D027)", {
+  tags <- c("Mw_NO_PRT_N1", "Mw_NO_PRT_K", "HP_ES_PRT_K", "Mw_NO_PRT_S")
+  table <- c(paste(c("FASTA_NAME", tags), collapse = "\t"), "a\t1.000\t-9999\t2,710.363\t0.500",
+             "b c\t2.000\t-9999\t-9999\t-9999", "d\t3.000\t-9999\t-9999\t-9999")
+  run <- raw_run(table, tags = tags)
+  warning <- NULL
+  result <- withCallingHandlers(reconcile(run), warning = function(w) {
+    expect_null(warning)  # one warning per call, not one per column
+    warning <<- w
+    invokeRestart("muffleWarning")
+  })
+  expect_s3_class(warning, "protdcal_kurtosis_warning")
+  expect_s3_class(warning, "protdcal_warning")
+  expect_identical(warning$descriptors, c("Mw_NO_PRT_K", "HP_ES_PRT_K"))
+  expect_match(conditionMessage(warning), "not a kurtosis (Mw_NO_PRT_K, HP_ES_PRT_K)", fixed = TRUE)
+  expect_match(conditionMessage(warning), "1,292 residues", fixed = TRUE)
+  expect_identical(result$data$HP_ES_PRT_K, c(2710.363, -9999, -9999))
+  expect_identical(unname(result$raw_tokens[, "HP_ES_PRT_K"]), c("2,710.363", "-9999", "-9999"))
+  # The same table without K, and S alone, give no warning.
+  expect_no_warning(reconcile(raw_run()))
+  expect_no_warning(reconcile(raw_run(sub("\t[^\t]*\t[^\t]*(\t[^\t]*)$", "\\1", table), tags = tags[c(1, 4)])))
+  # Silencing it by class leaves the result identical.
+  expect_identical(suppressWarnings(reconcile(run), classes = "protdcal_kurtosis_warning")$data, result$data)
+  # A refused run is an error only.
+  expect_no_warning(expect_error(reconcile(raw_run(table, stderr = "ERROR: x", tags = tags)), class = "protdcal_run_error"))
+  # Projects are expanded first; long lists are shortened in the message.
+  project <- build_plan(request = list(indices = c("Mw", "HP", "Z1"), groups = c("PRT", "NPR"), invariants = c("K", "S"),
+                                       modifier = "NO", bins = 50))
+  expect_warning(pdc_warn_kurtosis(project$descriptors), "Mw_NO_PRT_K, Mw_NO_NPR_K, HP_NO_PRT_K and 3 more",
+                 fixed = TRUE, class = "protdcal_kurtosis_warning")
+  expect_no_warning(pdc_warn_kurtosis(c("Mw_NO_PRT_S", "K_NO_PRT_N1", "Mw_NO_PRT_MI5")))
 })

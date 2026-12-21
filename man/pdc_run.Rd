@@ -59,8 +59,11 @@ cause a refusal.
 \strong{Values are the engine's own.} Known defects are reproduced, not
 corrected. The kurtosis \code{K} is not a kurtosis: it grows with about the
 square of the group size, and is further corrupted by integer overflow in
-groups of more than 1292 residues. The skewness \code{S} is (n - 1)/n times the
-published value. In addition, glutamine and glutamate values are
+groups of more than 1292 residues. The published \code{K} is the standard
+sample excess kurtosis G2; the engine's value hardly reflects the shape of the
+distribution and changes with the order of residue types. The skewness
+\code{S} is (n - 1)/n times the published value, the standard sample skewness
+G1; it is still a valid measure of asymmetry. In addition, glutamine and glutamate values are
 exchanged in at least three properties (\code{IP}, \code{Pa}, \code{Pb}). The
 file \file{ENGINE_DISCREPANCIES.md} in the source repository gives the formulas
 actually implemented and all other known differences from the publication.
@@ -79,6 +82,14 @@ An object of class \code{protdcal_result}, a list with
   settings, custom resources, limits, SHA-256 of every generated input file and
   of the output table, start time and duration. Sequences are not included,
   only the hash of their file.}
+}
+\section{Warnings}{
+A result with at least one \code{K} column comes with one warning of class
+\code{protdcal_kurtosis_warning} (also \code{protdcal_warning}); its field
+\code{descriptors} names the columns. The values are not changed. To silence
+it, use \code{suppressWarnings(pdc_run(...), classes =
+"protdcal_kurtosis_warning")} (R 4.0 or later). A refused run gives the error
+only.
 }
 \section{Errors}{
 All errors inherit from \code{protdcal_error}. Invalid requests are refused

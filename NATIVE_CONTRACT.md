@@ -200,4 +200,6 @@ Checks, in order; the first failure raises an error that carries the raw run and
 3. no NUL bytes and a final `\r\n`, so a cut inside the last number is found;
 4. the strict reader: `FASTA_NAME`, exact columns, exact identifiers and order, a complete row for every protein, a valid finite number in every cell.
 
+A verified table that contains `K` columns is returned unchanged with one warning of class `protdcal_kurtosis_warning`, because the engine's `K` is not a kurtosis (ENGINE_DISCREPANCIES.md D017, D027). A refused run gives the error only.
+
 *Any* text on stderr is a refusal. Java 8 printed none; newer Java versions may print harmless warnings, which would then have to be examined.

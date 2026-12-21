@@ -89,6 +89,24 @@ pdc_check_table <- function(run, sentinel) {
   })
 }
 
+# D017 and D027 in ENGINE_DISCREPANCIES.md. The values are returned unchanged;
+# the warning only says that they are not what their name promises. It comes
+# once per call, and only with a verified table.
+pdc_warn_kurtosis <- function(descriptors) {
+  kurtosis <- descriptors[sub(".*_", "", descriptors) == "K"]
+  if (!length(kurtosis)) return(invisible(NULL))
+  shown <- paste(utils::head(kurtosis, 3L), collapse = ", ")
+  if (length(kurtosis) > 3L) shown <- sprintf("%s and %d more", shown, length(kurtosis) - 3L)
+  message <- paste0(
+    "The kurtosis `K` of ProtDCal 4.0 is not a kurtosis (", shown, "). The engine sums squared running totals ",
+    "instead of fourth powers, so the value grows with about the square of the group size, depends on the order ",
+    "of residue types, and hardly reflects the shape of the distribution; groups of more than 1,292 residues are further ",
+    "corrupted by integer overflow. The values are returned as the engine calculated them. See ?pdc_run.")
+  warning(structure(class = c("protdcal_kurtosis_warning", "protdcal_warning", "warning", "condition"),
+                    list(message = message, call = NULL, descriptors = kurtosis)))
+  invisible(NULL)
+}
+
 pdc_provenance <- function(run, started, elapsed) {
   plan <- run$plan
   sha <- function(x) digest::digest(x, algo = "sha256", serialize = FALSE)
@@ -109,6 +127,7 @@ pdc_run_plan <- function(plan, sentinel = "preserve", ...) {
   elapsed <- as.numeric(difftime(Sys.time(), started, units = "secs"))
   pdc_check_engine_messages(run)
   table <- pdc_check_table(run, sentinel)
+  pdc_warn_kurtosis(run$plan$descriptors)
   structure(list(data = table$data, raw_tokens = table$raw_tokens, sentinel_mask = table$sentinel_mask,
                  sentinel = sentinel, provenance = pdc_provenance(run, started, elapsed)),
             class = "protdcal_result")

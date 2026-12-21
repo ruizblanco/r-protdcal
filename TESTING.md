@@ -4,8 +4,8 @@
 
 On the isolated Windows environment (R 4.4.3, the Conda OpenJDK 8 runtime, and the locally supplied ProtDCal 4.0 JAR), the complete suite last reported:
 
-- **150 test blocks**
-- **5,556 passing expectations**
+- **156 test blocks**
+- **5,670 passing expectations**
 - **0 failures, warnings, or skips** (native integration required)
 - Run as eleven parallel parts
 - `R CMD check --no-manual`: 0 errors, 0 warnings, 1 NOTE (license stub)
@@ -23,9 +23,11 @@ The real-engine matrix executes 18 sequence indices across all 32 FASTA-compatib
 - `test-native-parameters.R` (13 blocks, 175 expectations): the C02 parameter and context characterization. One-key-at-a-time `parameter.cfg` changes, positional and malformed parameter files, project overrides, mean zero policies, bin suffixes, all modifiers against independent formulas, malformed tags (including one that makes the engine loop forever, stopped by a 10-second limit), short proteins, exact project-to-IDL replay, and custom properties and groups. Pinned to the same JAR SHA-256.
 - `test-plan.R` (13 blocks, 410 expectations): the C03 execution plan without an engine. Forbidden 3D, weighted, undefined and silently dropped tags; malformed sequences, settings, resources and fingerprints; generated file contents; serialization; tampered plans that must never launch; changed engine, Java or workspace files; cleanup after success, launch error, timeout and simulated interrupt. Uses a dummy engine directory and never starts Java.
 - `test-native-plan.R` (4 blocks, 46 expectations): real runs of plans in both modes, including a workspace path with accents, custom resources and byte-identical project/IDL replay; all 26,496 index x modifier x group x invariant combinations (19,623 accepted and returned exactly, 6,873 refused); a really hung engine stopped at its limit; hostile Java environment variables.
-- `test-run.R` (7 blocks, 337 expectations): the C04 output checks without an engine. One complete raw run with a single defect at a time: messages on stderr or in the log, statuses, missing success lines, missing and additional files, missing proteins, columns and cells, cuts at every byte of the last row, renamed or reordered columns, invalid numbers. Also the arguments of `pdc_run()`.
+- `test-run.R` (8 blocks, 352 expectations): the C04 output checks without an engine. One complete raw run with a single defect at a time: messages on stderr or in the log, statuses, missing success lines, missing and additional files, missing proteins, columns and cells, cuts at every byte of the last row, renamed or reordered columns, invalid numbers. Also the arguments of `pdc_run()`, and the single classed warning that accompanies every verified result with `K` columns.
 - `test-native-run.R` (8 blocks, 59 expectations): `pdc_run()` in both modes against hand-entered residue values; custom resources; damage to real output; a real out-of-memory failure; an engine really killed while writing; a Java machine that cannot start; and engine evidence for D025 and D026.
-- `test-native-formulas.R` (7 blocks, 240 expectations): recovery of the implemented `S` and `K` formulas from the output, the visiting order of residues, and the overflow limit (D016, D017, D027); engine values against SI Tables SM-4, SM-6 to SM-9 and SM-11, with the differences listed in [ENGINE_DISCREPANCIES.md](ENGINE_DISCREPANCIES.md), and the bin-edge rule for information content.
+- `test-native-formulas.R` (7 blocks, 244 expectations): recovery of the implemented `S` and `K` formulas from the output, the visiting order of residues, and the overflow limit (D016, D017, D027); engine values against SI Tables SM-4, SM-6 to SM-9 and SM-11, with the differences listed in [ENGINE_DISCREPANCIES.md](ENGINE_DISCREPANCIES.md), and the bin-edge rule for information content.
+- `test-moments.R` (5 blocks, 95 expectations, no engine): whether the published `S` and `K` are a skewness and a kurtosis. Their equality with the standard estimators G1 and G2 (k-statistics and Fisher's g1, g2), invariances, the bounds |G1| <= sqrt(n) and -2(n - 1)/(n - 3) <= G2 <= n, recovery of four known distributions, unbiasedness of G2 for normal samples; and the same checks failing for the engine's `K` (D016, D017).
+- `helper-moments.R`: the published and the implemented `S` and `K`.
 - `helper-plan.R`: plans on a dummy engine, for tests that never start Java.
 - `helper-native.R`: shared real-engine helpers (disposable workspaces, isolated runs, output readers); test-only, not the package API.
 - `test-parsers.R` additionally covers the engine-form restrictions for `read_pdc_idl()`/`write_pdc_idl()` and BOM rejection, and refuses every contact index with every weight name of the JAR in projects, plans and IDL lists.
@@ -50,7 +52,7 @@ If either path is not configured, native integration tests are skipped unless th
 
 The numeric test values use elementary residue properties and are independently calculated in the fixture tests. Successful execution proves only that the tested JAR produced the expected output for those cases. It does not prove the correctness of every ProtDCal formula, all supported JAR versions, every OS, or the scientific validity of descriptors.
 
-The bin-edge rule for `MI`, `SI` and `TI` was read in the class file and is asserted for 11 properties, 15 bin counts and 4 sequences. The kurtosis model reproduces an engine defect; it is not a correct kurtosis. It is asserted for sizes up to 3,000. Modifier formulas are verified for `Mw` (positive values) only.
+The bin-edge rule for `MI`, `SI` and `TI` was read in the class file and is asserted for 11 properties, 15 bin counts and 4 sequences. The kurtosis model reproduces an engine defect; it is not a correct kurtosis, as `test-moments.R` shows. It is asserted for sizes up to 3,000. Modifier formulas are verified for `Mw` (positive values) only.
 
 `processx` timeouts are in seconds. Before C02 the native helpers passed 120000, which gave no practical limit; they now stop a run after 120 seconds.
 
