@@ -58,10 +58,12 @@ pdc_plan_custom_names <- function(resources) {
   if (length(names) != sum(sizes)) pdc_plan_error("Custom properties and groups must be named.")
   known <- tolower(c(pdc_registry()$id, names))
   if (any(!grepl("^[A-Za-z0-9]{1,32}\\z", names, perl = TRUE)) ||
-      any(grepl("^[0-9]", base::names(resources$properties))) ||
+      # An IDL run takes any index starting with a lowercase w for a weighted 3D
+      # contact index and aborts at the first protein.
+      any(grepl("^[0-9w]", base::names(resources$properties))) ||
       anyDuplicated(known[known %in% tolower(names)]) || any(grepl(pdc_reserved_names, tolower(names)))) {
     pdc_plan_error(paste("Custom names must be unique, contain only ASCII letters and digits, and differ from",
-                         "every built-in name; property names cannot start with a digit."),
+                         "every built-in name; property names cannot start with a digit or a lowercase w."),
                    class = "protdcal_invalid_resource", names = names)
   }
   invisible(NULL)
@@ -71,6 +73,11 @@ pdc_plan_property <- function(value) {
   if (!is.numeric(value) || length(value) != 20L || any(!is.finite(value)) ||
       !setequal(names(value), pdc_property_order)) {
     pdc_plan_error("A custom property needs 20 finite values named by three-letter residue code.",
+                   class = "protdcal_invalid_resource")
+  }
+  # The engine drops residues with this value from every calculation.
+  if (any(value == -9999)) {
+    pdc_plan_error("A custom property cannot contain -9999, the engine's code for an undefined value.",
                    class = "protdcal_invalid_resource")
   }
   value <- value[pdc_property_order]

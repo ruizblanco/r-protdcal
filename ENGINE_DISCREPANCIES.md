@@ -6,7 +6,7 @@
 
 **Sources.** *Paper*: Ruiz-Blanco et al. 2015, BMC Bioinformatics 16:162. *SI*: its supplement, tables SM-1 to SM-15 (formulas read from the rendered pages). *Tutorial*: PDC_Tutorial.pdf. *Help*: HTML pages and formula images shipped with v4.0.
 
-**Evidence.** `[C]` = tests/testthat/test-native-contract.R, `[P]` = test-native-parameters.R, `[F]` = test-native-formulas.R, `[X]` = test-native-execution.R. "Bytecode" means that the cause was also read in the disassembled class file.
+**Evidence.** `[C]` = tests/testthat/test-native-contract.R, `[P]` = test-native-parameters.R, `[F]` = test-native-formulas.R, `[X]` = test-native-execution.R, `[R]` = test-native-run.R. "Bytecode" means that the cause was also read in the disassembled class file.
 
 **Status:** *confirmed* = source location and engine behavior both checked; *suspected* = one side still open.
 
@@ -38,6 +38,8 @@
 | D022 | Residue groups accept few operators | undocumented | missing descriptors | confirmed |
 | D023 | Custom properties shadowed by hidden names | undocumented | custom properties | suspected |
 | D024 | `G` of negative values | ambiguous source | `G` of signed indices | confirmed |
+| D025 | Custom property names starting with `w` | implementation bug | IDL runs abort | confirmed |
+| D026 | -9999 is both a value and a code | undocumented | custom properties; results equal to -9999 | confirmed |
 
 ## Entries that change numbers
 
@@ -117,6 +119,12 @@
 - **Engine:** the Nth root of the absolute product with the sign of the product: -1.98 for -3, -1, 0, 2, 5, -2 with the zero skipped but counted (N = 6). Observed in one probe, not pinned by a test.
 - **Type:** ambiguous source. **Impact:** `G` of signed indices.
 
+### D026 - `-9999` is both a number and the code for undefined
+- **Source:** help *User properties* gives no restriction on residue values; help *Basic environment* mentions -9999 only as the output for a missing mean.
+- **Engine:** a residue whose custom property value is -9999 is left out of the sums but still counted in the mean: `AC` with A = 1 and C = -9999 gives `N1` = 1.000 and `Ar` = 0.500. In the other direction, a calculated result of exactly -9999 (three residues of -3333, `N1`) is printed as `-9999`, like an undefined value, although other large numbers get decimals and separators (`-3,333.000`). `[R]`
+- **Type:** undocumented. **Impact:** wrong values without a message for such custom properties; built-in properties are not affected by the first part.
+- **Resolution:** document it, or use a separate code such as `NaN`. The package refuses -9999 as a property value and documents the ambiguity of results.
+
 ## Entries about labels, options and failures
 
 ### D009 - Failures end with exit status 0 and a success message
@@ -171,6 +179,12 @@
 ### D023 - Hidden built-in names
 - **Source:** help *User properties* does not mention reserved names.
 - **Engine:** a custom property named like a built-in one is ignored without a message `[P]`. The JAR also defines about 140 TAE names (`Energy`, `EP1`, `SIK`, ...) that the help does not list by name. That these also shadow custom properties is assumed, not tested; the package refuses such names.
+
+### D025 - Custom property names starting with a lowercase `w`
+- **Source:** help *User properties* mentions no such restriction.
+- **Engine:** an IDL run takes every index starting with `w` for a contact-weighted 3D index such as `wCO(...)`, looks for a parenthesis, and aborts at the first protein with `StringIndexOutOfBoundsException` (`WorkerSpecific.run2`, bytecode). The header is written, no row is, and the exit status is 0. The same property works in a project, and `W...` works in both modes. `[R]`
+- **Type:** implementation bug. **Impact:** a descriptor selected in a project cannot be recalculated from its IDL file; no wrong numbers.
+- **Resolution:** test for `w...(` instead of `w`, or document the restriction. The package refuses such names in both modes.
 
 ## Verified agreement
 

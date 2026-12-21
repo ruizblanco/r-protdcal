@@ -1,0 +1,148 @@
+# Public sequence-only runner (checkpoint C04): a table is returned only after
+# the output has been reconciled with the plan (NATIVE_CONTRACT.md section 12).
+
+pdc_run_table <- "request/request_Prot.txt"
+pdc_run_log <- "request/request.log"
+
+# Every failure carries the raw run, so that nothing has to be repeated to
+# diagnose it. No failure returns a table.
+pdc_run_error <- function(run, message, class, ...) {
+  pdc_abort(paste(message, "No table is returned; the raw run is in the `run` field of this condition."),
+            class = c(class, "protdcal_run_error"), run = run, ...)
+}
+
+# Nonblank lines of engine text, whatever bytes it holds.
+pdc_text_lines <- function(text, trim = TRUE) {
+  if (is.raw(text)) text <- rawToChar(text[text != as.raw(0L)])
+  text <- iconv(paste(text, collapse = "\n"), "UTF-8", "UTF-8", sub = "byte")
+  lines <- strsplit(text, "[\r\n]+")[[1L]]
+  lines <- lines[nzchar(trimws(lines))]
+  if (trim) trimws(lines) else lines
+}
+
+# A success message proves nothing, but its absence, a nonzero status or any
+# message on stderr or in the run log always means failure.
+pdc_check_engine_messages <- function(run) {
+  out <- pdc_text_lines(run$stdout)
+  messages <- c(pdc_text_lines(run$stderr), pdc_text_lines(run$files[[pdc_run_log]]))
+  expected <- c("Parameters configuration has been loaded correctly.",
+                sprintf("%d proteins will be processed....", length(run$plan$sequences)),
+                "*** Calculations for these configurations concluded correctly ***")
+  missing <- setdiff(expected, out)
+  if (isTRUE(run$status == 0L) && !length(messages) && !length(missing)) return(invisible(NULL))
+  if (any(grepl("OutOfMemoryError", messages, fixed = TRUE))) {
+    pdc_run_error(run, sprintf("The engine ran out of memory (limit %d MB). Increase `memory_mb` or run fewer sequences.",
+                               run$plan$limits$memory_mb),
+                  class = c("protdcal_out_of_memory", "protdcal_engine_failure"), messages = messages)
+  }
+  reason <- if (length(messages)) {
+    paste("it reported:", messages[[1L]])
+  } else if (!isTRUE(run$status == 0L)) {
+    sprintf("it ended with status %s without a message, as when it is stopped from outside.", format(run$status))
+  } else {
+    paste("its messages lack the line:", missing[[1L]])
+  }
+  pdc_run_error(run, paste("The engine failed:", reason), class = "protdcal_engine_failure", messages = messages)
+}
+
+# Compare the table with the plan to explain a refusal by the strict reader.
+pdc_output_differences <- function(plan, bytes) {
+  rows <- lapply(pdc_text_lines(bytes, trim = FALSE), pdc_split_tsv)
+  header <- if (length(rows)) rows[[1L]][-1L] else character()
+  ids <- vapply(rows[-1L], `[[`, character(1), 1L)
+  list(missing_descriptors = setdiff(plan$descriptors, header),
+       unexpected_descriptors = setdiff(header, plan$descriptors),
+       missing_ids = setdiff(names(plan$sequences), ids),
+       unexpected_ids = setdiff(ids, names(plan$sequences)),
+       malformed_ids = ids[lengths(rows[-1L]) != length(header) + 1L])
+}
+
+pdc_check_table <- function(run, sentinel) {
+  if (!setequal(names(run$files), c(pdc_run_table, pdc_run_log))) {
+    pdc_run_error(run, sprintf("The engine did not write exactly the expected files (found: %s).",
+                               if (length(run$files)) paste(names(run$files), collapse = ", ") else "none"),
+                  class = "protdcal_output_files")
+  }
+  bytes <- run$files[[pdc_run_table]]
+  path <- tempfile("pdc-table-")
+  on.exit(unlink(path), add = TRUE)
+  writeBin(bytes, path)
+  tryCatch({
+    # Rows are written one by one: a cut inside the last number of the last row
+    # would otherwise look like a complete table.
+    if (any(bytes == as.raw(0L)) || !identical(utils::tail(bytes, 2L), charToRaw("\r\n"))) {
+      pdc_output_error("The output table is cut or damaged.")
+    }
+    read_pdc_protein_output(path, "us", expected_descriptors = run$plan$descriptors,
+                            expected_ids = names(run$plan$sequences), expected_id_column = "FASTA_NAME",
+                            sentinel = sentinel)
+  }, protdcal_output_error = function(e) {
+    found <- pdc_output_differences(run$plan, bytes)
+    found <- found[lengths(found) > 0L]
+    detail <- vapply(names(found), function(name) {
+      sprintf(" %s: %s.", gsub("_", " ", name), paste(utils::head(found[[name]], 5L), collapse = ", "))
+    }, character(1))
+    incomplete <- any(c("missing_descriptors", "missing_ids", "malformed_ids") %in% names(found))
+    pdc_run_error(run, paste0(conditionMessage(e), paste(detail, collapse = "")),
+                  class = c(if (incomplete) "protdcal_incomplete_output", "protdcal_output_error"),
+                  differences = found, parent = e)
+  })
+}
+
+pdc_provenance <- function(run, started, elapsed) {
+  plan <- run$plan
+  sha <- function(x) digest::digest(x, algo = "sha256", serialize = FALSE)
+  list(package_version = as.character(utils::packageVersion("protdcal")), catalog_version = plan$catalog,
+       engine = plan$engine, request = plan$request, descriptors = plan$descriptors, settings = plan$settings,
+       resources = plan$resources, limits = plan$limits,
+       input_sha256 = vapply(pdc_render_inputs(plan), sha, character(1)),
+       output_sha256 = sha(run$files[[pdc_run_table]]), started = started, elapsed_seconds = elapsed)
+}
+
+# `...` reaches pdc_execute_plan() and exists for tests only.
+pdc_run_plan <- function(plan, sentinel = "preserve", ...) {
+  if (!is.character(sentinel) || length(sentinel) != 1L || !sentinel %in% c("preserve", "na")) {
+    pdc_abort("`sentinel` must be `preserve` or `na`.", class = "protdcal_invalid_argument", argument = "sentinel")
+  }
+  started <- Sys.time()
+  run <- pdc_execute_plan(plan, ...)
+  elapsed <- as.numeric(difftime(Sys.time(), started, units = "secs"))
+  pdc_check_engine_messages(run)
+  table <- pdc_check_table(run, sentinel)
+  structure(list(data = table$data, raw_tokens = table$raw_tokens, sentinel_mask = table$sentinel_mask,
+                 sentinel = sentinel, provenance = pdc_provenance(run, started, elapsed)),
+            class = "protdcal_result")
+}
+
+pdc_run_request <- function(tags, project) {
+  if (is.null(tags) == is.null(project)) {
+    pdc_plan_error("Supply either `tags` or `project`, not both.", argument = "tags")
+  }
+  if (is.null(project)) return(list(tags = tags))
+  if (!is.list(project) || is.null(names(project))) {
+    pdc_plan_error("`project` must be a named list.", argument = "project")
+  }
+  defaults <- list(modifier = "NO", bins = 50L)
+  c(project, defaults[setdiff(names(defaults), names(project))])
+}
+
+#' Calculate sequence descriptors with an external ProtDCal engine
+#'
+#' The help page is maintained by hand in man/pdc_run.Rd.
+#' @export
+pdc_run <- function(sequences, tags = NULL, project = NULL, engine, java = NULL, decimals = 3,
+                    geometric_zero = 0, harmonic_zero = 0, properties = list(), groups = list(),
+                    sentinel = "preserve", timeout = 600, memory_mb = 1024) {
+  plan <- pdc_plan(sequences, pdc_run_request(tags, project), engine, java = java, decimals = decimals,
+                   geometric_zero = geometric_zero, harmonic_zero = harmonic_zero, properties = properties,
+                   groups = groups, timeout = timeout, memory_mb = memory_mb)
+  pdc_run_plan(plan, sentinel)
+}
+
+#' @export
+print.protdcal_result <- function(x, ...) {
+  cat(sprintf("<ProtDCal result: %d proteins x %d descriptors>\n", nrow(x$raw_tokens), ncol(x$raw_tokens)))
+  cat(sprintf("Undefined values (-9999): %d%s\n", sum(x$sentinel_mask), if (x$sentinel == "na") ", shown as NA" else ""))
+  cat("Table in $data; engine, settings and file fingerprints in $provenance.\n")
+  invisible(x)
+}

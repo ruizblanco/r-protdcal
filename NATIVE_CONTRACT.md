@@ -1,8 +1,8 @@
-# Native sequence execution contract (checkpoints C01-C03)
+# Native sequence execution contract (checkpoints C01-C04)
 
 **Scope.** Observed behavior of one ProtDCal 4.0 JAR (SHA-256 `3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446`) on Windows, OpenJDK 8, running **sequence-only FASTA** fixtures in `.proj` and `.idl` modes. Nothing here is a guarantee about other builds, platforms, structure (PDB) input, or scientific correctness. Statements in sections 1-5 are pinned by assertions in [tests/testthat/test-native-contract.R](tests/testthat/test-native-contract.R) and those in sections 7-8 by [tests/testthat/test-native-parameters.R](tests/testthat/test-native-parameters.R), except where marked untested or unknown; both files refuse to run (or are skipped if native integration is not *required*) when the JAR fingerprint differs. Re-characterize after any engine change.
 
-The internal plan and workspace (section 11) enforce the input side of this contract. No public runner exists yet; checking the output is C04. Differences from the paper and help are collected in [ENGINE_DISCREPANCIES.md](ENGINE_DISCREPANCIES.md).
+The internal plan and workspace (section 11) enforce the input side of this contract. The public runner `pdc_run()` checks the output (section 12). Differences from the paper and help are collected in [ENGINE_DISCREPANCIES.md](ENGINE_DISCREPANCIES.md).
 
 ## 1. How the engine is invoked
 
@@ -26,9 +26,9 @@ The internal plan and workspace (section 11) enforce the input side of this cont
 | none | stdout "parameter file is not found … default configuration"; stderr `The group definition file is missing` / `The PropertyIndices file is missing`; numbers become raw doubles (`118.75`, `64.0`); **exit 0, success banner** |
 | only `parameter.cfg` (`decimalNumbers=1`) with a different copy beside the JAR (`=5`) | the working-directory copy wins (`118.8`) |
 
-## 3. Exit status and the success banner carry no information
+## 3. Exit status 0 and the success banner carry no information
 
-Every scenario below exits **0** and prints ` *** Calculations for these configurations concluded correctly ***`:
+Their *absence* does mean failure (section 12). Every scenario below exits **0** and prints ` *** Calculations for these configurations concluded correctly ***`:
 
 | Situation | What actually happens | How a caller can tell |
 |---|---|---|
@@ -161,7 +161,7 @@ C02: `pdc_doctor(timeout = )` is documented in milliseconds but was passed to a 
 
 - **C05:** `KH`/`IB` with zero or negative values; independent formulas for `Gw(U)`, `Gs(U)`, `W(U)`, `Ap`, `L1-9`, `DHf`, `Xi`; `X/U/B` residues (refused for now); `PropertyIndices.idx` and `groups.gdm` edge cases, including chains.
 - **C06:** project behavior for short proteins with `KH` plus information content and with `IB`.
-- **C04:** behavior under out-of-memory and externally killed processes, and large inputs; whether the engine ever emits `NaN/Infinity`; non-Windows identifier encoding and file-listing order; `-v`.
+- **C09/C10:** large inputs; whether the engine ever emits `NaN/Infinity`; non-Windows identifier encoding and file-listing order; `-v`.
 - **C07:** meaning of boolean `datasetType` for PDB, structural input rules, 3D tags (all still blocked).
 - **Licensing/distribution:** unchanged (see the status document).
 
@@ -175,6 +175,29 @@ Implemented in [R/plan.R](R/plan.R) and [R/workspace.R](R/workspace.R); internal
 - **Workspace.** A new private directory with generated files only and relative paths, so that its location (including accents and spaces) does not matter. The engine is copied and the *copies* are hashed. Immediately before launch the directory must hold exactly the planned files and bytes and an empty output directory.
 - **Launch.** Fixed argument list without extra-argument option, enforced time limit, `-Xmx`, and an environment without `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS`, `JDK_JAVA_OPTIONS` and `CLASSPATH`.
 - **Cleanup.** After success, error, timeout and interrupt. The interrupt is tested with a simulated signal, not a real Ctrl+C; a forced kill of R itself leaves the directory in the session's temporary folder.
-- **Result.** Raw files, status and messages with `verified = FALSE`. Requirement 3 of section 6 is C04 work.
+- **Result.** Raw files, status and messages with `verified = FALSE`; section 12 describes the checks that follow.
 
 Further engine facts used: a header-only `PropertyIndices.idx` and a `groups.gdm` with only `FINISH` are valid; projects list built-in indices first, then custom ones, and keep the given order of indices, groups and invariants; custom values may use exponents; up to 15 decimals are accepted by the package.
+
+## 12. Output reconciliation (checkpoint C04)
+
+Implemented in [R/run.R](R/run.R), exported as `pdc_run()`. Tested by [test-run.R](tests/testthat/test-run.R) (no engine needed) and [test-native-run.R](tests/testthat/test-native-run.R).
+
+New engine facts:
+
+- **Out of memory:** exit status 1, `OutOfMemoryError` on stderr, no success banner, empty run log. With a 64 MB heap one protein of 100,000 residues is enough.
+- **Killed from outside (Windows):** exit status 1, no message at all, no banner.
+- **In both cases the table keeps a clean beginning.** Rows are written one at a time, so the table alone looks valid.
+- **JVM that cannot start:** nonzero status, no output files.
+- **A successful run** writes exactly `<name>.log` (0 bytes) and `<name>_Prot.txt`, nothing on stderr, and on stdout the configuration line, `N proteins will be processed....` and the banner. The table ends with `\r\n`.
+- Custom property names starting with a lowercase `w` abort IDL runs, and `-9999` as a property value is left out of the sums (ENGINE_DISCREPANCIES.md D025, D026). The plan of C03 accepted both; it now refuses them.
+- A calculated result of exactly -9999 cannot be told from an undefined value.
+
+Checks, in order; the first failure raises an error that carries the raw run and never a table:
+
+1. status 0, blank stderr and run log, and the three stdout lines with the submitted number of proteins;
+2. exactly the two expected files;
+3. no NUL bytes and a final `\r\n`, so a cut inside the last number is found;
+4. the strict reader: `FASTA_NAME`, exact columns, exact identifiers and order, a complete row for every protein, a valid finite number in every cell.
+
+*Any* text on stderr is a refusal. Java 8 printed none; newer Java versions may print harmless warnings, which would then have to be examined.

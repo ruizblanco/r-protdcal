@@ -4,9 +4,9 @@
 
 ## Current position
 
-- **Current checkpoint:** C04 — minimal public sequence-only runner. **Not started.** C01 to C03 are complete for the sequence-only scope (see below).
-- **Latest code checkpoint:** the commit that introduced [R/plan.R](R/plan.R) and [R/workspace.R](R/workspace.R) (C03), on `dev`. Recheck Git status and remote history at the start of each session.
-- **Overall stage:** initial R package. Validated plans can be run in isolation through **internal** functions; there is no exported calculation runner, no output reconciliation and no inference replay.
+- **Current checkpoint:** C05 — sequence and grouping parity. **Not started.** C01 to C04 are complete for the sequence-only scope (see below).
+- **Latest code checkpoint:** the commit that introduced [R/run.R](R/run.R) (C04), on `dev`. Recheck Git status and remote history at the start of each session.
+- **Overall stage:** initial R package with a first public runner, `pdc_run()`: sequences only, one process, one characterized JAR, modifiers `NO` and `ES`. There is no inference replay, no 3D support and no batch execution.
 - **Execution safety:** residue-property weighting of 3D topographic indices is forbidden. Unverified 3D topographic syntax currently fails closed; exposing verified unweighted forms remains a required deliverable.
 
 ## Checkpoint dashboard
@@ -17,8 +17,8 @@
 | C01 | Done (sequence-only, one JAR, Windows) | Output layout/headers/order, numeric and sentinel tokens, resource lookup, locale behavior, input handling, and the failure catalogue are pinned by 25 native contract tests ([NATIVE_CONTRACT.md](NATIVE_CONTRACT.md)). Key result: **exit status and the success banner carry no information**; the runner must reconcile headers, identifiers and rows. Gaps carried to C02/C03/C07 are listed in that document. |
 | C02 | Done (sequence-only, one JAR, Windows) | For IDL runs of sequence tags only `decimalNumbers`, `geometricMeanOption` and `armonicMeanOption` matter; projects ignore `parameter.cfg`. Modifier parameters and bin counts live in the tags. Modifier formulas, bin rule, custom resources and short-protein failures are recorded in [NATIVE_CONTRACT.md](NATIVE_CONTRACT.md) sections 7-8, with replay requirements and blockers. |
 | C03 | Done (sequence-only, one JAR, Windows; internal API) | Typed plan with an allowlist checked against all 26,496 index/modifier/group/invariant combinations, generated-only workspace, revalidation before launch, enforced limits, cleanup ([NATIVE_CONTRACT.md](NATIVE_CONTRACT.md) section 11). Tampered plans never reach Java in the tests. Bin-edge rule resolved; discrepancy register created. |
-| C04 | Next | Implement minimal safe, single-process sequence execution for both modes, with output reconciliation. |
-| C05 | Pending | Complete sequence indices, modification operators, applicable groups/invariants and customization. |
+| C04 | Done (sequence-only, one JAR, Windows) | `pdc_run()` runs exact tags or a project and returns a table only after full reconciliation; every failure carries the raw run. Tested with single-defect output, real out-of-memory and a really killed engine ([NATIVE_CONTRACT.md](NATIVE_CONTRACT.md) section 12). Two unsafe custom-resource inputs accepted by C03 are now refused (D025, D026). |
+| C05 | Next | Complete sequence indices, modification operators, applicable groups/invariants and customization. |
 | C06 | Pending | Freeze/replay exact inference features with full context. |
 | C07 | Pending | Independently characterize all unit-contact/unweighted 3D forms and safety. |
 | C08 | Pending | Expose all verified unweighted 3D functionality. |
@@ -26,31 +26,34 @@
 | C10 | Pending | Scientific, cross-platform, documentation and licensing release gates. |
 | C11 | Pending | Assess PPI, HPC and other extended capabilities after core parity. |
 
-## Exact next action: C04
+## Exact next action: C05
 
-1. Recheck `dev`, the working tree and remote history; read [NATIVE_CONTRACT.md](NATIVE_CONTRACT.md) §3, §5, §6 and §11 and the C04 row of the roadmap.
-2. Export one small function that builds a plan, runs it with the internal `pdc_execute_plan()`, and returns data only after reconciliation: exact header, exact protein ids, complete rows, strict tokens, and no `ERROR` or exception in stderr or the run log.
-3. Raise specific errors for partial output with the raw run attached; never return a partial table as complete.
-4. Record provenance with the result (engine and Java fingerprints, settings, resources), document the function and its limited scope.
-5. Test corrupted output (short rows, missing protein, renamed column, extra files, `ERROR` lines), out-of-memory and an externally killed process, plus independently checked examples in both modes.
-6. Run the entire suite with native integration **required**, run `R CMD check`, update this status, [TESTING.md](TESTING.md), [ENGINE_DISCREPANCIES.md](ENGINE_DISCREPANCIES.md) and NATIVE_CONTRACT.md if evidence changed, commit/push to `dev`, then ask whether to continue or stop.
+1. Recheck `dev`, the working tree and remote history; read [NATIVE_CONTRACT.md](NATIVE_CONTRACT.md) sections 7, 10 and 12 and the C05 row of the roadmap.
+2. Establish how `KH<m>` and `IB` treat zero and negative values, by engine runs and class files, before exposing them.
+3. Add `AC<k>`, `GR<k>`, `KH<m>` and `IB` to the tag parser, the plan allowlist and `pdc_run()`, in both modes. Refuse `KH<m>` with any protein shorter than m, `IB` with two-residue proteins, and malformed parameters. Extend the exhaustive combination check to the new modifiers.
+4. Compare the remaining built-in indices with independent formulas or tables (`Gw(U)`, `Gs(U)`, `W(U)`, `Ap`, `L1-9`, `DHf`, `Xi`), pin D024 and test D023.
+5. Decide on `X`, `U`, `B` residues and test `groups.gdm` and `PropertyIndices.idx` edge cases, including chains. Track every remaining omission explicitly.
+6. Run the entire suite with native integration **required** and `R CMD check`, update the documents, commit/push to `dev`, then ask whether to continue or stop.
 
 ## Last verified test baseline
 
-At the C03 checkpoint: **131 test blocks, 4,940 passing assertions, 0 failures, 0 warnings, 0 skips**, with the local ProtDCal JAR and Conda Java enabled and native integration **required**. New in C03: `test-plan.R` (13 blocks / 409 assertions, no engine needed), `test-native-plan.R` (4 / 46) and `test-native-formulas.R` (4 / 41). The 73,416 semantic tag combinations remain grouped into assertions and are **not** 73,416 native runs. The suite runs as eight parallel parts.
+At the C04 checkpoint: **146 test blocks, 5,337 passing assertions, 0 failures, 0 warnings, 0 skips**, with the local ProtDCal JAR and Conda Java enabled and native integration **required**. New in C04: `test-run.R` (7 blocks / 337 assertions, no engine needed) and `test-native-run.R` (8 / 59). The 73,416 semantic tag combinations remain grouped into assertions and are **not** 73,416 native runs.
 
-`R CMD check --no-manual` (built and run from a scratch directory inside the Conda environment): **0 errors, 0 warnings, 1 NOTE** — the pre-existing `License stub is invalid DCF` NOTE.
+`R CMD check --no-manual` (built and run from a scratch directory inside the Conda environment, native tests included): **0 errors, 0 warnings, 1 NOTE** — the pre-existing `License stub is invalid DCF` NOTE. Inside the check one test is skipped, because `environment.yml` is not part of the package. Test files run in parallel (`Config/testthat/parallel`).
 
-## Changes made to package behavior in C03
+## Changes made to package behavior in C04
 
-- No exported function changed. New internal functions: `pdc_plan()`, `pdc_validate_plan()`, `pdc_execute_plan()` and helpers.
-- The Java version probe used by `pdc_doctor()` ignores `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS`, `JDK_JAVA_OPTIONS` and `CLASSPATH`.
+- New exported function `pdc_run()` with help page, result class `protdcal_result` and its print method.
+- Custom property names starting with a lowercase `w` and the property value -9999 are refused.
+- The strict reader and the internal plan and workspace functions are otherwise unchanged.
 
 ## Open blockers and evidence boundaries
 
 - **Scientific defects in the engine:** kurtosis (`K`) is miscalculated, skewness (`S`) has a wrong factor, and GLN/GLU values are exchanged for at least three properties, in the paper as well. The package reproduces them; whether to warn users or change the engine is the author's decision. See ENGINE_DISCREPANCIES.md D016-D018.
-- **Silent engine failures:** the tested JAR exits 0 with a success banner on every failure mode, can drop or rewrite requested columns (an undefined index overwrites its neighbour's modifier), can omit cells or whole short proteins, aborts a run at the first invalid record, repeats the first record's numbers for duplicate ids, and leaves stale results in a reused output directory. The plan refuses every input known to cause this; checking the output (NATIVE_CONTRACT.md §6) is C04. The semantic parser alone grants no execution approval and still accepts engine-undefined indices such as `Vm`.
+- **Silent engine failures:** the tested JAR exits 0 with a success banner on every failure mode, can drop or rewrite requested columns (an undefined index overwrites its neighbour's modifier), can omit cells or whole short proteins, aborts a run at the first invalid record, repeats the first record's numbers for duplicate ids, and leaves stale results in a reused output directory. The plan refuses every input known to cause this, and `pdc_run()` checks the output (NATIVE_CONTRACT.md §12). The semantic parser alone grants no execution approval and still accepts engine-undefined indices such as `Vm`.
 - **3D safety and completeness:** exact unit-contact syntax and independent correctness for each topographic index remain unverified. Keep weighted 3D topographic requests forbidden and unknown forms fail-closed; do not treat all `w`-prefixed IDs as inherently weighted. Boolean `datasetType` values read FASTA in this JAR; their PDB meaning is unresolved.
+- **Undefined values:** a calculated result of exactly -9999 cannot be told from an undefined value (D026). `pdc_run()` keeps -9999 by default and converts it to `NA` on request.
+- **Runner strictness:** any text on stderr is a refusal; harmless warnings of newer Java versions are untested.
 - **Inference:** replay needs tags, `parameter.cfg` values, exact resource files and engine fingerprint together (NATIVE_CONTRACT.md §8). `KH<m>` on proteins shorter than m differs between project and IDL and must be refused. The 3D parameters are not visible in tags (C07).
 - **Cleanup limits:** interrupt cleanup is tested with a simulated signal only; a forced kill of R leaves the workspace in its temporary folder.
 - **Modifiers not yet exposed:** the tag parser accepts only `NO` and `ES`; `AC<k>`, `GR<k>`, `KH<m>` and `IB` were verified for positive values and are to be exposed in C05.

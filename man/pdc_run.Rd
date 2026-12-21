@@ -1,0 +1,118 @@
+\name{pdc_run}
+\alias{pdc_run}
+\alias{print.protdcal_result}
+\title{Calculate sequence descriptors with an external ProtDCal engine}
+\description{
+Runs one isolated ProtDCal calculation on protein sequences and returns the
+table only if it is complete and exactly the one requested.
+}
+\usage{
+pdc_run(sequences, tags = NULL, project = NULL, engine, java = NULL,
+        decimals = 3, geometric_zero = 0, harmonic_zero = 0,
+        properties = list(), groups = list(), sentinel = "preserve",
+        timeout = 600, memory_mb = 1024)
+}
+\arguments{
+\item{sequences}{Named character vector. Names are the unique protein
+  identifiers (printable ASCII); values contain only the 20 standard
+  uppercase residue letters.}
+\item{tags}{Exact descriptor tags such as \code{"Mw_NO_PRT_N1"}, in the wanted
+  order. Supply either \code{tags} or \code{project}.}
+\item{project}{A named list with \code{indices}, \code{groups} and
+  \code{invariants}, whose combinations are calculated. Optional elements are
+  \code{modifier} (\code{"NO"} or \code{"ES"}; default \code{"NO"}) and
+  \code{bins}, the bin count of \code{MI}, \code{SI} and \code{TI} (default
+  50). Custom properties are listed after built-in indices.}
+\item{engine}{A \code{\link{pdc_engine}} object.}
+\item{java}{Optional Java executable; by default \code{java} on the
+  \code{PATH}.}
+\item{decimals}{Decimals of the output, 0 to 15, or -1 for unrounded values.}
+\item{geometric_zero, harmonic_zero}{Treatment of zeros in the geometric
+  (\code{G}) and harmonic (\code{M}) means: 0, 1 or 2, as in the engine. With
+  0, zeros are skipped but counted; with 2, they are removed. With 1,
+  \code{G} is 0 and \code{M} is as with 0.}
+\item{properties}{Named list of custom residue properties, each 20 finite
+  values named by three-letter residue code. Names cannot start with a digit
+  or a lowercase w, and values cannot be -9999.}
+\item{groups}{Named list of custom groups, each a two-column matrix of
+  sequence positions (from, to).}
+\item{sentinel}{\code{"preserve"} keeps the engine's code -9999 for undefined
+  values; \code{"na"} converts it to \code{NA}.}
+\item{timeout}{Time limit in seconds.}
+\item{memory_mb}{Java heap limit in megabytes.}
+}
+\details{
+\strong{Scope.} This first runner is deliberately limited: protein sequences
+only, one engine process, the characterized ProtDCal 4.0 JAR only (other files
+are refused by fingerprint), and the modifiers \code{NO} and \code{ES}. It was
+tested on Windows with OpenJDK 8. Structures, 3D descriptors, other modifiers,
+parallel execution and saved feature sets are not available. Weighting 3D
+topographic indices with residue properties is forbidden and always refused.
+
+\strong{Checks.} ProtDCal can report success after it dropped, renamed or
+truncated results. A table is therefore returned only if the engine ended
+normally without any message on its error stream or in its log, wrote exactly
+the expected files, and the table has exactly the requested columns, proteins
+and order, with a valid number in every cell. Harmless Java warnings also
+cause a refusal.
+
+\strong{Values are the engine's own.} Known defects are reproduced, not
+corrected. In particular the kurtosis \code{K} is not a kurtosis, the skewness
+\code{S} has an unusual factor, and glutamine and glutamate values are
+exchanged in at least three properties (\code{IP}, \code{Pa}, \code{Pb}). The
+file \file{ENGINE_DISCREPANCIES.md} in the source repository lists all known
+differences from the publication.
+
+\strong{Undefined values.} The engine prints a calculated result of exactly
+-9999 in the same way as an undefined value; the two cannot be distinguished.
+}
+\value{
+An object of class \code{protdcal_result}, a list with
+\item{data}{Data frame with the column \code{FASTA_NAME} and one numeric
+  column per descriptor.}
+\item{raw_tokens}{Character matrix with the numbers as printed by the engine.}
+\item{sentinel_mask}{Logical matrix marking the cells with -9999.}
+\item{sentinel}{The policy used.}
+\item{provenance}{Package version, engine and Java fingerprints, request,
+  settings, custom resources, limits, SHA-256 of every generated input file and
+  of the output table, start time and duration. Sequences are not included,
+  only the hash of their file.}
+}
+\section{Errors}{
+All errors inherit from \code{protdcal_error}. Invalid requests are refused
+before Java starts (\code{protdcal_invalid_plan} and more specific classes).
+Exceeding the time limit gives \code{protdcal_timeout}. Every refusal of a
+finished run has the class \code{protdcal_run_error} and the unverified files
+and messages in its field \code{run}, together with one of:
+\describe{
+\item{\code{protdcal_engine_failure}}{the engine failed or was stopped; also
+  \code{protdcal_out_of_memory} if the memory limit was the cause}
+\item{\code{protdcal_output_files}}{missing or additional output files}
+\item{\code{protdcal_output_error}}{the table is not the requested one; also
+  \code{protdcal_incomplete_output} if proteins, columns or cells are missing.
+  The field \code{differences} names them.}
+}
+}
+\seealso{\code{\link{pdc_engine}}, \code{\link{pdc_doctor}},
+\code{\link{pdc_catalog}}}
+\examples{
+\dontrun{
+engine <- pdc_engine("path/to/ProtDCal.jar")
+sequences <- c(protein1 = "ACDEFGHIK", protein2 = "MKWVTF")
+
+# Exact descriptors
+result <- pdc_run(sequences, tags = c("Mw_NO_PRT_N1", "HP_ES_PRT_Ar"),
+                  engine = engine)
+result$data
+
+# All combinations of indices, groups and invariants
+result <- pdc_run(sequences, engine = engine, sentinel = "na",
+                  project = list(indices = c("Mw", "HP"), groups = "PRT",
+                                 invariants = c("Ar", "V", "MI"), bins = 10))
+
+# Inspect a failed run
+failure <- tryCatch(
+  pdc_run(sequences, tags = "Mw_NO_PRT_N1", engine = engine, memory_mb = 64),
+  protdcal_run_error = identity)
+}
+}

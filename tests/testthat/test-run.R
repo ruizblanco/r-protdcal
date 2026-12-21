@@ -1,0 +1,161 @@
+# Output reconciliation without a real engine (checkpoint C04). Each case takes
+# one complete, valid raw run and introduces a single defect.
+
+run_tags <- c("Mw_NO_PRT_N1", "HP_NO_PRT_N1", "Mw_NO_PRT_V")
+run_table <- c("FASTA_NAME\tMw_NO_PRT_N1\tHP_NO_PRT_N1\tMw_NO_PRT_V", "a\t2,418.000\t-2.700\t500.750", "b c\t71.000\t1.800\t-9999",
+               "d\t0.000\t-0.000\t1.000")
+run_stdout <- c(" Log file has been created.", "Parameters configuration has been loaded correctly.", "",
+                "3 proteins will be processed....",
+                " *** Calculations for these configurations concluded correctly ***", "..::Thanks for using ProtDCal::..")
+crlf <- function(lines) charToRaw(paste0(lines, "\r\n", collapse = ""))
+raw_run <- function(table = run_table, bytes = crlf(table), stdout = run_stdout, stderr = "", log = raw(), status = 0L,
+                    files = NULL) {
+  if (is.null(files)) files <- stats::setNames(list(log, bytes), c(pdc_run_log, pdc_run_table))
+  structure(list(plan = build_plan(c(a = "ACDE", "b c" = "A", d = "GG"), list(tags = run_tags)), status = status,
+                 stdout = paste(stdout, collapse = "\r\n"), stderr = stderr, files = files, verified = FALSE),
+            class = "protdcal_raw_run")
+}
+# Reconcile a stored raw run through the same path as a real one.
+reconcile <- function(run, ...) {
+  testthat::with_mocked_bindings(pdc_run_plan(run$plan, ...), pdc_execute_plan = function(plan) run)
+}
+# Every refusal has the general class and carries the raw run, never a table.
+expect_refused <- function(run, class, pattern = NULL) {
+  error <- tryCatch(reconcile(run), error = identity)
+  expect_s3_class(error, class)
+  expect_s3_class(error, "protdcal_run_error")
+  expect_identical(error$run, run)
+  expect_false(any(c("data", "table") %in% names(error)))
+  if (!is.null(pattern)) expect_match(conditionMessage(error), pattern, fixed = TRUE)
+  invisible(error)
+}
+
+test_that("a complete run returns the exact table with sentinels and provenance", {
+  run <- raw_run()
+  result <- reconcile(run)
+  expect_s3_class(result, "protdcal_result")
+  expect_identical(result$data, data.frame(FASTA_NAME = c("a", "b c", "d"), Mw_NO_PRT_N1 = c(2418, 71, 0),
+                                           HP_NO_PRT_N1 = c(-2.7, 1.8, 0), Mw_NO_PRT_V = c(500.75, -9999, 1)))
+  expect_identical(result$raw_tokens[1L, ], c(Mw_NO_PRT_N1 = "2,418.000", HP_NO_PRT_N1 = "-2.700", Mw_NO_PRT_V = "500.750"))
+  expect_identical(which(result$sentinel_mask), 8L)
+  expect_output(print(result), "3 proteins x 3 descriptors.*Undefined values \\(-9999\\): 1")
+  missing <- reconcile(run, sentinel = "na")
+  expect_identical(missing$data$Mw_NO_PRT_V, c(500.75, NA, 1))
+  expect_identical(missing$sentinel_mask, result$sentinel_mask)
+
+  provenance <- result$provenance
+  for (field in c("engine", "request", "descriptors", "settings", "resources", "limits")) {
+    expect_identical(provenance[[field]], run$plan[[field]], info = field)
+  }
+  expect_identical(provenance$output_sha256, digest::digest(crlf(run_table), "sha256", serialize = FALSE))
+  expect_setequal(names(provenance$input_sha256),
+                  c("input/sequences.fasta", "parameter.cfg", "PropertyIndices.idx", "groups.gdm", "request/request.idl"))
+})
+
+test_that("engine messages, status and missing success lines are failures even with a complete table", {
+  expect_refused(raw_run(stderr = "ERROR: Vm is not defined"), "protdcal_engine_failure", "Vm is not defined")
+  expect_refused(raw_run(stderr = "java.lang.NullPointerException\n\tat x"), "protdcal_engine_failure", "NullPointer")
+  expect_refused(raw_run(log = charToRaw("ERROR: something\r\n")), "protdcal_engine_failure", "something")
+  expect_refused(raw_run(log = as.raw(c(0L, 0xf3, 0x41))), "protdcal_engine_failure", "<f3>A")
+  for (status in list(1L, 137L, -9L, NA_integer_)) {
+    expect_refused(raw_run(status = status), "protdcal_engine_failure", "stopped from outside")
+  }
+  for (line in c(2L, 4L, 5L)) {
+    expect_refused(raw_run(stdout = run_stdout[-line]), "protdcal_engine_failure", trimws(run_stdout[[line]]))
+  }
+  expect_refused(raw_run(stdout = sub("^3 ", "2 ", run_stdout)), "protdcal_engine_failure", "3 proteins")
+  expect_refused(raw_run(stdout = ""), "protdcal_engine_failure")
+  error <- expect_refused(raw_run(stderr = "Exception in thread \"main\" java.lang.OutOfMemoryError: Java heap space",
+                                  status = 1L), "protdcal_out_of_memory", "limit 512 MB")
+  expect_s3_class(error, "protdcal_engine_failure")
+  # Blank output is not a message.
+  expect_s3_class(reconcile(raw_run(stderr = " \r\n", log = charToRaw("\r\n"))), "protdcal_result")
+})
+
+test_that("missing and additional output files are refused", {
+  files <- raw_run()$files
+  expect_refused(raw_run(files = list()), "protdcal_output_files", "found: none")
+  expect_refused(raw_run(files = files[pdc_run_log]), "protdcal_output_files")
+  expect_refused(raw_run(files = files[pdc_run_table]), "protdcal_output_files")
+  expect_refused(raw_run(files = c(files, list("request/request_AA.txt" = raw()))), "protdcal_output_files", "request_AA.txt")
+  expect_refused(raw_run(files = stats::setNames(files, c(pdc_run_log, "other/other_Prot.txt"))), "protdcal_output_files")
+})
+
+test_that("incomplete tables are refused with the missing parts named", {
+  edit <- function(row, value) replace(run_table, row, value)
+  incomplete <- "protdcal_incomplete_output"
+  expect_identical(expect_refused(raw_run(run_table[-3L]), incomplete, "missing ids: b c")$differences, list(missing_ids = "b c"))
+  expect_refused(raw_run(run_table[-4L]), incomplete, "missing ids: d")
+  expect_refused(raw_run(run_table[1L]), incomplete, "missing ids: a, b c, d")
+  expect_identical(expect_refused(raw_run(edit(3L, "b c\t71.000\t1.800")), incomplete)$differences, list(malformed_ids = "b c"))
+  expect_refused(raw_run(edit(3L, "b c\t71.000\t1.800\t")), "protdcal_output_error")
+  expect_refused(raw_run(edit(3L, "b c")), incomplete)
+  expect_refused(raw_run(edit(2L, paste0(run_table[[2L]], "\t1.000"))), incomplete, "malformed ids: a")
+  expect_refused(raw_run(sub("\t[^\t]*$", "", run_table)), incomplete, "missing descriptors: Mw_NO_PRT_V")
+  expect_refused(raw_run(bytes = raw()), incomplete)
+  expect_refused(raw_run(bytes = charToRaw("\r\n")), incomplete)
+  # Cut at every byte of the last row, including inside its last number.
+  complete <- crlf(run_table)
+  for (cut in seq_len(nchar(run_table[[4L]]) + 1L)) {
+    expect_refused(raw_run(bytes = utils::head(complete, -cut)), "protdcal_output_error")
+  }
+})
+
+test_that("tables that are complete but not the planned ones are refused", {
+  edit <- function(from, to, row) replace(run_table, row, sub(from, to, run_table[[row]], fixed = TRUE))
+  mismatch <- "protdcal_output_error"
+  error <- expect_refused(raw_run(edit("Mw_NO_PRT_V", "Mw_ES_PRT_V", 1L)), mismatch, "unexpected descriptors: Mw_ES_PRT_V")
+  expect_identical(error$differences$missing_descriptors, "Mw_NO_PRT_V")
+  expect_refused(raw_run(edit("Mw_NO_PRT_N1\tHP_NO_PRT_N1", "HP_NO_PRT_N1\tMw_NO_PRT_N1", 1L)), mismatch, "schema")
+  expect_refused(raw_run(edit("HP_NO_PRT_N1", "Mw_NO_PRT_N1", 1L)), mismatch)
+  expect_refused(raw_run(edit("FASTA_NAME", "PDB_NAME", 1L)), mismatch, "identifier column")
+  expect_refused(raw_run(run_table[c(1L, 3L, 2L, 4L)]), mismatch, "order")
+  expect_refused(raw_run(c(run_table, run_table[[4L]])), mismatch)
+  expect_refused(raw_run(c(run_table, "e\t1.000\t1.000\t1.000")), mismatch, "unexpected ids: e")
+  expect_refused(raw_run(append(run_table, "", 2L)), mismatch)
+  for (token in c("NaN", "Infinity", "NA", "", "500,75", "1.2.3", "0x1F", "1e999", " 1.0")) {
+    expect_refused(raw_run(edit("500.750", token, 2L)), mismatch)
+  }
+  damaged <- crlf(run_table)
+  damaged[[60L]] <- as.raw(0L)
+  expect_refused(raw_run(bytes = damaged), mismatch, "damaged")
+})
+
+test_that("pdc_run accepts exactly one request and passes every argument to the plan", {
+  sequences <- c(a = "ACDE")
+  seen <- NULL
+  local_mocked_bindings(
+    pdc_fingerprint_engine = function(engine, java) plan_engine(java = java),
+    pdc_run_plan = function(plan, sentinel) { seen <<- list(plan = plan, sentinel = sentinel); "result" })
+  expect_error(pdc_run(sequences, engine = "e", java = "j"), class = "protdcal_invalid_plan")
+  expect_error(pdc_run(sequences, tags = run_tags, project = list(indices = "Mw"), engine = "e", java = "j"),
+               class = "protdcal_invalid_plan")
+  for (project in list("Mw", list("Mw"), list(indices = "Mw"),
+                       list(indices = "Mw", groups = "PRT", invariants = "N1", extra = 1))) {
+    expect_error(pdc_run(sequences, project = project, engine = "e", java = "j"), class = "protdcal_invalid_plan")
+  }
+  for (tag in c("wCO_NO_PRT_N1", "wCO(Mw)_NO_PRT_N1", "A_NO_PRT_N1", "Vm_NO_PRT_N1")) {
+    expect_error(pdc_run(sequences, tags = tag, engine = "e", java = "j"), class = "protdcal_error", info = tag)
+  }
+  expect_null(seen)
+
+  expect_identical(pdc_run(sequences, project = list(indices = "Mw", groups = "PRT", invariants = c("N1", "MI")),
+                           engine = "e", java = "/j"), "result")
+  expect_identical(seen$plan, build_plan(request = list(indices = "Mw", groups = "PRT", invariants = c("N1", "MI"),
+                                                        modifier = "NO", bins = 50), engine = plan_engine(java = "/j"),
+                                         timeout = 600, memory_mb = 1024))
+  z <- list(z = custom_property())
+  g <- list(g1 = cbind(1, 2))
+  pdc_run(sequences, tags = "z_ES_g1_MI7", engine = "e", java = "/j", decimals = 5, geometric_zero = 1, harmonic_zero = 2,
+          properties = z, groups = g, sentinel = "na", timeout = 9, memory_mb = 99)
+  expect_identical(seen, list(plan = build_plan(request = list(tags = "z_ES_g1_MI7"), engine = plan_engine(java = "/j"),
+                                                decimals = 5, geometric_zero = 1, harmonic_zero = 2, properties = z,
+                                                groups = g, timeout = 9, memory_mb = 99), sentinel = "na"))
+})
+
+test_that("an invalid sentinel policy is refused before anything runs", {
+  local_mocked_bindings(pdc_execute_plan = function(...) stop("must not run"))
+  for (sentinel in list("zero", NA_character_, c("na", "preserve"), NULL, 1)) {
+    expect_error(pdc_run_plan(build_plan(), sentinel), class = "protdcal_invalid_argument")
+  }
+})

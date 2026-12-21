@@ -19,8 +19,8 @@ configurations, and parsing a limited subset of native project and IDL files.
 The catalog records identifiers found in v4 documentation and examples; it is
 not an exhaustive, runtime-verified capability registry. Parsed IDL and project
 objects are marked as not verified for execution. An IDL file does not record
-all parameters or resources needed for inference. Descriptor computation is
-not yet implemented.
+all parameters or resources needed for inference. Sequence descriptors are
+calculated with \code{\link{pdc_run}}.
 
 \code{pdc_doctor()} reads and fingerprints the JAR, manifest class-path files,
 and expected resources, and probes the Java version. Passing those diagnostics

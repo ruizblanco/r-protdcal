@@ -1,8 +1,20 @@
 # r-protdcal
 
-Experimental R interface to ProtDCal. Development is in progress; descriptor
-execution, a complete capability catalog, and inference-ready replay are not
-yet implemented.
+Experimental R interface to ProtDCal. Development is in progress. A first,
+deliberately limited runner calculates sequence descriptors; 3D descriptors, a
+complete capability catalog, and inference-ready replay are not yet
+implemented.
+
+```r
+engine <- pdc_engine("path/to/ProtDCal.jar")
+result <- pdc_run(c(protein1 = "ACDEFGHIK"), tags = "Mw_NO_PRT_N1", engine = engine)
+result$data
+```
+
+`pdc_run()` accepts exact tags or a combination of indices, groups and
+invariants. It works with the characterized ProtDCal 4.0 JAR only, was tested
+on Windows only, and returns a table only if it is complete and exactly the one
+requested. See `?pdc_run` for its scope, checks and errors.
 
 The current catalog and native configuration readers cover a limited set of
 documented identifiers. They retain unverified status and reject unknown or
@@ -24,8 +36,7 @@ help, including defects in some published descriptors.
 `pdc_engine()` records an external JAR location; `pdc_doctor()` checks the
 JAR manifest, its declared class-path files, configuration resources, SHA-256
 fingerprints, and the Java version. It does not execute the JAR. A successful
-diagnostic does not establish engine compatibility or numerical correctness;
-execution remains unverified.
+diagnostic does not establish engine compatibility or numerical correctness.
 
 ## Native integration tests
 

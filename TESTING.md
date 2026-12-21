@@ -4,10 +4,10 @@
 
 On the isolated Windows environment (R 4.4.3, the Conda OpenJDK 8 runtime, and the locally supplied ProtDCal 4.0 JAR), the complete suite last reported:
 
-- **131 test blocks**
-- **4,940 passing expectations**
+- **146 test blocks**
+- **5,337 passing expectations**
 - **0 failures, warnings, or skips** (native integration required)
-- Run as eight parallel parts
+- Run as eleven parallel parts
 - `R CMD check --no-manual`: 0 errors, 0 warnings, 1 NOTE (license stub)
 
 The count is useful as a regression signal, but coverage is also recorded by dimensions and actual engine runs. The semantic tag matrix checks **73,416 combinations**: 21 documented sequence index IDs × 38 groups × 2 documented tag modifiers × 23 invariants × 2 tag orders. Parsing is chunked into assertions to keep diagnostics manageable.
@@ -21,9 +21,12 @@ The real-engine matrix executes 18 sequence indices across all 32 FASTA-compatib
 - `test-native-execution.R`: isolated real Java runs in project and IDL modes; independent numeric examples; pre-launch rejection checks; catalog-wide native matrices.
 - `test-native-contract.R` (25 blocks, 271 expectations): the C01 native contract — exit status/banner versus real failures, IDL tag forms and file formats, FASTA defects and discovery, duplicate ids, resource lookup from the working directory, project label order and failure modes, sentinel/`-0`/grouped-digit tokens, locale-independent formatting, stale-output behavior, and the ES→NO rewrite. Each test is pinned to the characterized JAR SHA-256 and fails (when native tests are required) or skips if the JAR differs. See [NATIVE_CONTRACT.md](NATIVE_CONTRACT.md).
 - `test-native-parameters.R` (13 blocks, 175 expectations): the C02 parameter and context characterization. One-key-at-a-time `parameter.cfg` changes, positional and malformed parameter files, project overrides, mean zero policies, bin suffixes, all modifiers against independent formulas, malformed tags (including one that makes the engine loop forever, stopped by a 10-second limit), short proteins, exact project-to-IDL replay, and custom properties and groups. Pinned to the same JAR SHA-256.
-- `test-plan.R` (13 blocks, 409 expectations): the C03 execution plan without an engine. Forbidden 3D, weighted, undefined and silently dropped tags; malformed sequences, settings, resources and fingerprints; generated file contents; serialization; tampered plans that must never launch; changed engine, Java or workspace files; cleanup after success, launch error, timeout and simulated interrupt. Uses a dummy engine directory and never starts Java.
+- `test-plan.R` (13 blocks, 410 expectations): the C03 execution plan without an engine. Forbidden 3D, weighted, undefined and silently dropped tags; malformed sequences, settings, resources and fingerprints; generated file contents; serialization; tampered plans that must never launch; changed engine, Java or workspace files; cleanup after success, launch error, timeout and simulated interrupt. Uses a dummy engine directory and never starts Java.
 - `test-native-plan.R` (4 blocks, 46 expectations): real runs of plans in both modes, including a workspace path with accents, custom resources and byte-identical project/IDL replay; all 26,496 index x modifier x group x invariant combinations (19,623 accepted and returned exactly, 6,873 refused); a really hung engine stopped at its limit; hostile Java environment variables.
+- `test-run.R` (7 blocks, 337 expectations): the C04 output checks without an engine. One complete raw run with a single defect at a time: messages on stderr or in the log, statuses, missing success lines, missing and additional files, missing proteins, columns and cells, cuts at every byte of the last row, renamed or reordered columns, invalid numbers. Also the arguments of `pdc_run()`.
+- `test-native-run.R` (8 blocks, 59 expectations): `pdc_run()` in both modes against hand-entered residue values; custom resources; damage to real output; a real out-of-memory failure; an engine really killed while writing; a Java machine that cannot start; and engine evidence for D025 and D026.
 - `test-native-formulas.R` (4 blocks, 41 expectations): engine values against SI Tables SM-4, SM-6 to SM-9 and SM-11, with the differences listed in [ENGINE_DISCREPANCIES.md](ENGINE_DISCREPANCIES.md), and the bin-edge rule for information content.
+- `helper-plan.R`: plans on a dummy engine, for tests that never start Java.
 - `helper-native.R`: shared real-engine helpers (disposable workspaces, isolated runs, output readers); test-only, not the package API.
 - `test-parsers.R` additionally covers the engine-form restrictions for `read_pdc_idl()`/`write_pdc_idl()` and BOM rejection.
 - `test-engine.R`: JAR manifest parsing, safe Java version probing, path/resource checks, fingerprints, malformed engine fixtures, and optional real installation diagnostics.
