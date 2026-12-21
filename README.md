@@ -36,4 +36,8 @@ Set `PROTDCAL_TEST_JAR` to an external installation's JAR and
 when either variable is missing. This validates only the exercised build and
 fixtures, not every descriptor or platform. The native output observed for a
 large value contains a thousands separator (for example `2,375.000`); a future
-production output parser must explicitly handle locale and ambiguity.
+reader must explicitly handle locale and ambiguity. `read_pdc_protein_output()`
+now supports explicit `us` and `plain` numeric styles, exact ordered schema
+checks, and raw-token preservation. It preserves `-9999` by default; optional
+conversion to `NA` also retains a sentinel mask. Parsing an output file is not
+approval to execute its descriptors.

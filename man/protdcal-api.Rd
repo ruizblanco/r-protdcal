@@ -9,6 +9,7 @@
 \alias{read_pdc_idl}
 \alias{write_pdc_idl}
 \alias{read_pdc_project}
+\alias{read_pdc_protein_output}
 \title{ProtDCal specification and configuration interfaces}
 \description{
 Experimental helpers for inspecting a preliminary ProtDCal catalog, describing
@@ -31,6 +32,11 @@ Until the engine's unit-contact syntax has been verified, topographic contact
 indices and 3D IDL tags are rejected rather than inferred from their names.
 Unknown identifiers, unsupported project sections and ambiguous tags fail
 closed. Sequence modification operators and contact weights are distinct.
+
+\code{read_pdc_protein_output()} reads tab-separated protein-level outputs
+using an explicitly selected numeric style and optional exact schema checks.
+It preserves original numerical tokens and a sentinel mask; conversion of
+-9999 to NA is opt-in. Parsing does not establish descriptor safety.
 }
 \value{
 Catalog and tag helpers return data frames. Constructors and readers return

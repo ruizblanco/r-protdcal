@@ -91,6 +91,16 @@ test_that("fixed FASTA fixtures execute through project and IDL modes", {
   }
   project <- read_native_protein_output(stage, "project")
   idl <- read_native_protein_output(stage, "idl")
+  project_file <- list.files(file.path(stage$root, "project-output"), pattern = "_Prot\\.txt$", full.names = TRUE, recursive = TRUE)
+  idl_file <- list.files(file.path(stage$root, "idl-output"), pattern = "_Prot\\.txt$", full.names = TRUE, recursive = TRUE)
+  project_result <- read_pdc_protein_output(project_file, "us", expected_descriptors = "Mw_NO_PRT_N1", expected_id_column = "FASTA_NAME")
+  idl_result <- read_pdc_protein_output(idl_file, "us", expected_descriptors = c("Mw_NO_ALA_N1", "HP_NO_PRT_Ar", "Mw_NO_PRT_N1"), expected_id_column = "FASTA_NAME")
+  expect_setequal(project_result$data$FASTA_NAME, c("protein_alpha", "protein_beta"))
+  expect_setequal(idl_result$data$FASTA_NAME, c("protein_alpha", "protein_beta"))
+  expect_equal(project_result$data$Mw_NO_PRT_N1[match("protein_beta", project_result$data$FASTA_NAME)], 640)
+  expect_equal(idl_result$data$Mw_NO_ALA_N1[match("protein_beta", idl_result$data$FASTA_NAME)], 355)
+  expect_false(project_result$metadata$execution_approved)
+  expect_false(idl_result$metadata$execution_approved)
   if (identical(Sys.getenv("PROTDCAL_TEST_DEBUG"), "true")) {
     print(project)
     print(idl)
