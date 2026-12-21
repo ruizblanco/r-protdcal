@@ -34,24 +34,25 @@ pdc_window_sum <- function(x, chain, width) {
   out
 }
 
+# -RT ln(W! / (W - N)!) per residue, as the sum of ln k for k = W - N + 1 ...
+# W in increasing order: this reproduces ProtDCal 4.0 to the last bit. 0 when
+# the residue binds no water or has fewer than N waters around it.
+pdc_water_free_energy <- function(w, n) {
+  log_ratio <- vapply(seq_along(w), function(i) {
+    if (n[[i]] == 0 || w[[i]] < n[[i]]) return(0)
+    total <- 0
+    for (k in seq.int(w[[i]] - n[[i]] + 1, w[[i]])) total <- total + log(k)
+    total
+  }, numeric(1))
+  -pdc_rt * log_ratio
+}
+
 pdc_sequence_thermo <- function(protein, index) {
   aa <- protein$residues
   water <- stats::setNames(pdc_water_count, pdc_aa1)[aa]
   switch(index,
     "W(U)" = pdc_window_sum(unname(water), protein$chain, 2L),
-    "Gw(U)" = {
-      w <- pdc_window_sum(unname(water), protein$chain, 2L)
-      n <- unname(water)
-      # -RT ln(W! / (W - N)!) as the sum of ln k for k = W - N + 1 ... W, in
-      # increasing order: this reproduces ProtDCal 4.0 to the last bit.
-      log_ratio <- vapply(seq_along(w), function(i) {
-        if (n[[i]] == 0) return(0)
-        total <- 0
-        for (k in seq.int(w[[i]] - n[[i]] + 1, w[[i]])) total <- total + log(k)
-        total
-      }, numeric(1))
-      ifelse(n > 0, -pdc_rt * log_ratio, 0)
-    },
+    "Gw(U)" = pdc_water_free_energy(pdc_window_sum(unname(water), protein$chain, 2L), unname(water)),
     "Gs(U)" = unname(stats::setNames(pdc_gs_unfolded, pdc_aa1)[aa]))
 }
 

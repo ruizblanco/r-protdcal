@@ -65,3 +65,21 @@ test_that("surface groups and indices on 1UBQ", {
   # The JAR gives 5224.16 for A (about 9 % more, D038).
   expect_equal(x$A_NO_PRT_N1, 5224.161, tolerance = 0.12)
 })
+
+test_that("water and interfacial indices of the folded state (1UBQ, JAR values)", {
+  path <- testthat::test_path("fixtures", "1UBQ.pdb")
+  tags <- c("W(F)_NO_PRT_N1", "W(F)_NO_PRT_N2", "W(F)_NO_PRT_V", "Gw(F)_NO_PRT_N1", "Gw(F)_NO_PRT_MN",
+            "DGw_NO_PRT_N1", "DGw_NO_PRT_MX", "Gs(F)_NO_PRT_N1", "DGs_NO_PRT_N1", "Gw(U)_NO_PRT_N1")
+  x <- unlist(pdc_calculate(path, tags, mode = "legacy")[1, tags])
+  # Exact: waters of surface residues whose C-alpha lies within dHSG, the
+  # residue itself included, 0 for internal residues (D043); kw = 0.295857 (D042).
+  expect_equal(unname(x[1:7]), c(1479, 201.561404637, 157.931754386, -1152.880832, -44.744997, -88.65619, 8.032601),
+               tolerance = 1e-8)
+  expect_equal(x[["DGw_NO_PRT_N1"]], 0.295857 * (x[["Gw(F)_NO_PRT_N1"]] - x[["Gw(U)_NO_PRT_N1"]]))
+  # Gs(F) = HP * A inherits the area difference (D038): JAR -9565.70.
+  expect_equal(x[["Gs(F)_NO_PRT_N1"]], -9565.696518, tolerance = 0.15)
+  expect_equal(x[["DGs_NO_PRT_N1"]] - x[["Gs(F)_NO_PRT_N1"]], 7289.559334, tolerance = 1e-9)
+  # dHSG and percent_area are settings.
+  wide <- pdc_calculate(path, "W(F)_NO_PRT_N1", settings = list(dHSG = 12))$`W(F)_NO_PRT_N1`
+  expect_gt(wide, 1479)
+})

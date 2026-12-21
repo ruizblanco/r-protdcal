@@ -23,13 +23,28 @@ pdc_structure_index <- function(protein, index, weight, ctx) {
       (pdc_residue_areas(protein)$total - pdc_area_unfolded[match(protein$residues[seq_len(n)], pdc_aa1)]),
     DAnp = (if (ctx$fix[["D039"]]) -1 else 1) *
       (pdc_residue_areas(protein)$nonpolar - pdc_area_unfolded_np[match(protein$residues[seq_len(n)], pdc_aa1)]),
+    "W(F)" = pdc_folded_waters(protein, ctx)$W,
+    "Gw(F)" = with(pdc_folded_waters(protein, ctx), pdc_water_free_energy(W, N)),
+    "Gs(F)" = pdc_property_table("HP", ctx)[protein$residues[seq_len(n)]] * pdc_residue_areas(protein)$total,
+    DGs = pdc_property_table("HP", ctx)[protein$residues[seq_len(n)]] * pdc_residue_areas(protein)$total -
+      pdc_gs_unfolded[match(protein$residues[seq_len(n)], pdc_aa1)],
+    DGw = pdc_kw * (with(pdc_folded_waters(protein, ctx), pdc_water_free_energy(W, N)) -
+      pdc_sequence_thermo(list(residues = protein$residues[seq_len(n)], chain = protein$chain[seq_len(n)]), "Gw(U)")),
+    HBd = , wDHBd = , DGtor = , DGel = , DGLJ = , lnFD = , "Gc(F)" = pdc_energy_index(protein, index, weight, ctx),
     wSp = as.numeric(pdc_surface_residues(protein, ctx$percent_area)) * pdc_weight_values(protein, weight, ctx)[seq_len(n)],
     pdc_abort(sprintf("The structure index `%s` is not implemented in the R engine yet.", index),
               class = c("protdcal_not_implemented", "protdcal_descriptor_error"), index = index))
-  # D032: a doubled protein repeats the values of the structure.
-  if (!is.null(s$residue_count)) values <- c(values, values)
+  values <- unname(as.numeric(values))
+  # D032: a doubled protein repeats the values of the structure; pairwise
+  # sums over residues count each partner twice (both copies coincide).
+  if (!is.null(s$residue_count)) {
+    if (index %in% pdc_doubled_pair_indices) values <- 2 * values
+    values <- c(values, values)
+  }
   values
 }
+
+pdc_doubled_pair_indices <- c("HBd", "DGel", "DGLJ")
 
 pdc_structure_cache <- function(protein, key, compute) pdc_protein_cache(protein, paste0("structure_", key), compute)
 

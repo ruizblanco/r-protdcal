@@ -124,7 +124,7 @@ pdc_residue_areas <- function(protein) {
     nonpolar <- as.vector(tapply(area[!polar], factor(residue[!polar], levels = seq_len(n)), sum))
     total[is.na(total)] <- 0
     nonpolar[is.na(nonpolar)] <- 0
-    list(total = total, nonpolar = nonpolar)
+    list(total = total, nonpolar = nonpolar, atoms = area[seq_len(nrow(at))])
   })
 }
 
@@ -135,4 +135,26 @@ pdc_surface_residues <- function(protein, percent) {
   areas <- pdc_residue_areas(protein)$total
   unfolded <- pdc_area_unfolded[match(protein$residues[seq_len(n)], pdc_aa1)]
   areas > percent / 100 * unfolded
+}
+
+# kw of DGw in ProtDCal 4.0, recovered as DGw / (Gw(F) - Gw(U)); the help's
+# table of parameters gives 0.459179 (D042).
+pdc_kw <- 0.295857
+
+# Water molecules near each residue in the folded state: the waters N^w of
+# the residues whose C-alpha lies within dHSG of the residue's C-alpha (the
+# residue included), counting only surface residues; an internal residue gets
+# 0 (ProtDCal 4.0; the help gates only the neighbours, D043).
+pdc_folded_waters <- function(protein, ctx) {
+  pdc_structure_cache(protein, paste0("waters_", ctx$dHSG, "_", ctx$percent_area), function() {
+    n <- nrow(protein$structure$backbone$CA)
+    nw <- pdc_water_count[match(protein$residues[seq_len(n)], pdc_aa1)]
+    surface <- pdc_surface_residues(protein, ctx$percent_area)
+    near <- as.matrix(stats::dist(protein$structure$backbone$CA)) <= ctx$dHSG
+    near[is.na(near)] <- FALSE
+    w <- surface * as.vector(near %*% (surface * nw))
+    # D032: in a doubled protein both copies of each neighbour count.
+    if (!is.null(protein$structure$residue_count)) w <- 2 * w
+    list(W = w, N = nw)
+  })
 }

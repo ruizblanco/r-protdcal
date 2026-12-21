@@ -55,6 +55,13 @@
 | D039 | Sign of `DA` and `DAnp`; hydrogens in the non-polar area | documentation differs | `DA`, `DAnp` | confirmed |
 | D040 | `SUP<p>` holds the internal residues | implementation bug | `SUP` | confirmed |
 | D041 | Several `INT`/`SUP` tags in one IDL run share one group | implementation bug | `INT`, `SUP` in IDL | confirmed |
+| D042 | `kw` of `DGw` is 0.295857, not 0.459179 | documentation differs | `DGw` | confirmed |
+| D043 | `W(F)` and `Gw(F)` are 0 for internal residues | undocumented | `W(F)`, `Gw(F)`, `DGw` | confirmed |
+| D044 | `Gc(F)` is not calculated | implementation gap | `Gc(F)` | confirmed |
+| D045 | `DGel`: kel = 7.607573 and the radius of gyration | documentation differs | `DGel` | confirmed |
+| D046 | `DGLJ`: kLJ = 63.9809 | documentation differs | `DGLJ` | confirmed |
+| D047 | `lnFD` divides by N - 1 - x | documentation differs | `lnFD` | confirmed |
+| D048 | `wDHBd`: more buried backbone atoms than a standard surface gives | undocumented, follows D038 | `wDHBd` | measured |
 
 ## Entries that change numbers
 
@@ -339,6 +346,41 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Engine:** an IDL with `one_NO_SUP5.0_N1`, `one_NO_SUP25.0_N1`, ... `one_NO_INT95.0_N1` gives one and the same value in every column (65 for 1UBQ, a count that none of the tags gives alone). Each tag alone gives the counts in D040. `[S]`
 - **Type:** implementation bug (group cache keyed without the parameter, presumably). **R engine:** each tag is computed on its own in both modes; legacy runs with several thresholds therefore differ from 4.0.
 
+### D042 - `kw` of `DGw` is 0.295857, not 0.459179
+- **Source:** help *Table of parameters of thermodynamics indices*: kw = 0.459179 for the index `DGw`.
+- **Engine:** `DGw` / (`Gw(F)` − `Gw(U)`) = 0.295857 to 15 digits for the `N1` of 1UBQ, 1CSP and 1SHG; DGw_i = 0.295857 (Gw(F)_i − Gw(U)_i) reproduces every invariant. `[S]`
+- **Type:** documentation differs (either value may be the intended one). **R engine:** 0.295857 in both modes. Pending author decision.
+
+### D043 - `W(F)` and `Gw(F)` are 0 for internal residues
+- **Source:** help *W(F)*: W(F)_i = Σ_j δ^ng_ij δ^s_j N^w_j, with δ^ng_ij = 1 if residue j lies within 9.4 A of residue i and δ^s_j = 1 if j is superficial, "its accessible surface area is different than cero".
+- **Engine:** the distance is between C-alpha atoms, at most `dHSG` (between 9.3 and 9.5 A for the default 9.4), the residue itself included; "superficial" means an area above `area` % of the unfolded area (the complement of `INT`), and the factor applies to i as well: an internal residue gets W(F) = 0 and Gw(F) = 0. These rules reproduce `W(F)` (`N1`, `N2`, `MX`, `MN`, `V`) of 1UBQ, 1CSP and 1SHG exactly; synthetic two-residue structures fix the distance and the atom. `[S]`
+- **Type:** undocumented (δ^s_i, the threshold, the atom). **R engine:** the 4.0 rules in both modes.
+
+### D044 - `Gc(F)` is not calculated
+- **Source:** help *Gc(F)*: Gc(F)_i = RT (N − 1) p_i ln p_i with the random-walk probability p_i of the C-alpha of residue i around the N-terminal one; 0 for the first residue.
+- **Engine:** a project refuses the index ("the index Gc(F) is not defined in this ProtDCal version"); in IDL every invariant on every non-empty group is printed as 0.0 with "Error-> Gc(F) PRT N1" in the log. `[S]`
+- **Type:** implementation gap. **R engine:** legacy gives 0 for every residue, as the IDL output; corrected (default) computes the help formula (p ln p = 0 where p underflows).
+
+### D045 - `DGel`: kel = 7.607573 and the radius of gyration
+- **Source:** help *DGel*: ΔGel_i = −kel/(2 r̄²) Σ_j q_i q_j r_i r_j / r_ij, q the electronic charge index, r_i the distance of the C-alpha to the centre, r̄ "the averaged radius of the protein", pairs closer than 4 A left out; kel = 0.167777 in the table of parameters.
+- **Engine:** q = `ECI`, the centre is the centroid of the C-alpha atoms, r̄² is the mean of r_i² (radius of gyration of the C-alpha atoms, not the mean radius) and kel = 7.607573 (45.343 times the table's value): this reproduces every invariant of 1UBQ, 1CSP, 1SHG, 1N88 and 1BNI to 1e-14. `[S]`
+- **Type:** documentation differs. **R engine:** the 4.0 rules in both modes. Pending author decision on the intended constant.
+
+### D046 - `DGLJ`: kLJ = 63.9809
+- **Source:** help *DGLJ*: ΔGLJ_i = kLJ/2 Σ_{|j−i|>1} [(3.965/r_ij)^12 − (3.965/r_ij)^6], C-alpha distances, pairs beyond 10 A left out; kLJ = 23.043617.
+- **Engine:** the same sum with kLJ = 63.9809 (2.7765 times the table's value) reproduces every invariant of five proteins to 1e-14. `[S]`
+- **Type:** documentation differs. **R engine:** 63.9809 in both modes. Pending author decision.
+
+### D047 - `lnFD` divides by N - 1 - x
+- **Source:** help *lnFD*: lnFD_i = −Σ_{|j−i|>1} |j−i| / d_ij³ / (N − x), x = 1 for the terminal residues and 2 for the others.
+- **Engine:** the denominator is N − 1 − x; d_ij is the C-alpha distance (the help calls it topological). Exact for five proteins. `[S]`
+- **Type:** documentation differs. **R engine:** N − 1 − x in both modes; the opt-in correction `D047` gives the help's N − x. Pending author decision.
+
+### D048 - `wDHBd`: more buried backbone atoms than a standard surface gives
+- **Source:** help *wDHBd*: ΔHbd_i = ω_i (δ_N + δ_O), δ_X = 0.5 when the backbone atom X has no accessible area and no hydrogen bond.
+- **Engine:** `wDHBd(None)` `N1` is 19.5, 20, 15.5 and 30.5 for 1UBQ, 1CSP, 1SHG and 1N88; the help's rule with the hydrogen bonds of `HBd` (exact) and a standard numerical surface gives 10, 12.5, 10.5 and 25.5, although the JAR's areas are larger overall (D038). No variant tried (area threshold, bonds of either kind) fits. `HBd` places the amide hydrogen 1 A from N, whereas the surface calculation places it at the full C=O vector (D038). `[S]`
+- **Type:** undocumented, follows D038. **R engine:** the help's rule with its own areas in both modes; approximate.
+
 ### D022 - Residue-type groups accept few operators
 - **Source:** any index, group and operator can be combined (Paper pp. 5-6).
 - **Engine:** for an unmodified built-in index, residue-type groups give only `N1`-`N3`; other requests vanish without a message. Exceptions: `W(U)`, custom properties and `ES` accept every operator. `Gw(U)` additionally gives nothing for ALA, CYS, GLY, ILE, LEU, MET, PHE, PRO, VAL, `ALR` and `UFR`. `[X]` and test-native-plan.R, which checks all 26,496 combinations of 18 indices.
@@ -368,4 +410,6 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - `Gw(U)` (window sum of logarithms), `Gs(U)`, `W(U)` (window of two residues on each side), `Ap`, `L1-9`, `DHf`, `Xi` and the 146 TAE properties agree with the R engine to 1e-9 for every modifier, group and invariant in `[Q]`, apart from D001 ties and D029.
 - Phi, Psi and the six torsion-class indices agree exactly on nine structures; secondary-structure groups agree for chain-A and blank-chain structures (D032-D034 aside). `[S]`
 - Areas of isolated atoms and residues, `DA`/`DAnp` of isolated residues and `INT`/`wSp` at 5 % agree exactly; areas of proteins do not (D038). `[S]`
-- Not yet compared: thermodynamic and contact indices.
+- `W(F)`, `Gw(F)`, `DGw` agree exactly where the surface classification agrees (1UBQ, 1CSP, 1SHG, 1N88 except `W(F)` of one non-polar residue); `Gs(F)` and `DGs` follow the areas (D038). `[S]`
+- `HBd`, `DGel`, `DGLJ`, `DGtor` and `lnFD` agree to 1e-14 on five chain-A proteins (D045-D047 constants) and on doubled chains (2CI2, 1UBQ as chain B), where pairwise sums count both copies of each partner. `[S]`
+- Not yet compared: the project functions and the contact indices.
