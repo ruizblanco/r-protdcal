@@ -17,6 +17,13 @@ pdc_structure_index <- function(protein, index, weight, ctx) {
       pair <- if (startsWith(index, "wPhi")) w * c(0, w[-n]) else w * c(w[-1L], 0)
       pdc_angle_class(protein, index) * pair
     },
+    A = pdc_residue_areas(protein)$total,
+    # D039: DA = A - A(unfolded) in ProtDCal 4.0; the help describes A(unfolded) - A.
+    DA = (if (ctx$fix[["D039"]]) -1 else 1) *
+      (pdc_residue_areas(protein)$total - pdc_area_unfolded[match(protein$residues[seq_len(n)], pdc_aa1)]),
+    DAnp = (if (ctx$fix[["D039"]]) -1 else 1) *
+      (pdc_residue_areas(protein)$nonpolar - pdc_area_unfolded_np[match(protein$residues[seq_len(n)], pdc_aa1)]),
+    wSp = as.numeric(pdc_surface_residues(protein, ctx$percent_area)) * pdc_weight_values(protein, weight, ctx)[seq_len(n)],
     pdc_abort(sprintf("The structure index `%s` is not implemented in the R engine yet.", index),
               class = c("protdcal_not_implemented", "protdcal_descriptor_error"), index = index))
   # D032: a doubled protein repeats the values of the structure.
@@ -85,6 +92,12 @@ pdc_structure_group_rows <- function(protein, group, parameter, ctx) {
     # D034: a residue listed in several records counts several times in 4.0.
     if (ctx$fix[["D034"]]) rows <- sort(unique(rows))
     return(rows)
+  }
+  if (group %in% c("INT", "SUP")) {
+    # INT<p>: area at most p % of the unfolded area. D040: SUP<p> is the same
+    # set in ProtDCal 4.0; corrected, it is the rest (area above p %).
+    surface <- pdc_surface_residues(protein, parameter)
+    return(which(if (group == "SUP" && ctx$fix[["D040"]]) surface else !surface))
   }
   pdc_abort(sprintf("The structure group `%s` is not implemented in the R engine yet.", group),
             class = c("protdcal_not_implemented", "protdcal_descriptor_error"), group = group)

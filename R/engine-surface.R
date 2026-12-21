@@ -1,0 +1,138 @@
+# Solvent accessible surface of the R engine (checkpoint R06).
+#
+# ProtDCal 4.0 uses a numerical surface in the manner of the CDK class
+# NumericalSurface: test points are the vertices of the triangles of an
+# icosahedron subdivided `level - 1` times (each vertex once per triangle),
+# placed on the sphere of radius r + probe around each atom; a point is
+# buried when it lies inside the sphere of a neighbour. The area of an atom
+# is 4 pi (r + probe)^2 times its fraction of exposed points.
+#
+# Radii (r + probe, probe 1.4) were measured on isolated atoms with the JAR:
+# O 2.8, N 3.1, S 3.2, C 3.3; carbonyl and guanidino carbons 3.1; TYR CZ 3.2;
+# the amide hydrogen the JAR adds 2.6.
+
+pdc_surface_probe <- 1.4
+
+pdc_atom_radius <- function(res_name, name, element) {
+  r <- c(C = 1.9, N = 1.7, O = 1.4, S = 1.8, H = 1.2)[element]
+  r[is.na(r)] <- 1.9
+  special <- paste(res_name, name)
+  r[name == "C" | special %in% c("ARG CZ", "ASN CG", "ASP CG", "GLN CD", "GLU CD")] <- 1.7
+  r[special == "TYR CZ"] <- 1.8
+  unname(r)
+}
+
+# Tessellation points of the unit sphere with their multiplicities.
+pdc_tessellation <- function(level = 4L) {
+  tau <- 0.8506508
+  one <- 0.5257311
+  v <- rbind(c(tau, one, 0), c(-tau, one, 0), c(-tau, -one, 0), c(tau, -one, 0),
+             c(one, 0, tau), c(one, 0, -tau), c(-one, 0, -tau), c(-one, 0, tau),
+             c(0, tau, one), c(0, -tau, one), c(0, -tau, -one), c(0, tau, -one))
+  d <- as.matrix(stats::dist(v))
+  edge <- min(d[d > 0])
+  adjacent <- abs(d - edge) < 1e-6
+  faces <- t(utils::combn(12, 3))
+  faces <- faces[adjacent[faces[, 1:2]] & adjacent[faces[, c(1, 3)]] & adjacent[faces[, 2:3]], , drop = FALSE]
+  tri <- lapply(seq_len(nrow(faces)), function(f) v[faces[f, ], , drop = FALSE])
+  mid <- function(a, b) {
+    m <- (a + b) / 2
+    m / sqrt(sum(m^2))
+  }
+  for (l in seq_len(level - 1L)) {
+    tri <- unlist(lapply(tri, function(t) {
+      p1 <- mid(t[1, ], t[2, ])
+      p2 <- mid(t[1, ], t[3, ])
+      p3 <- mid(t[2, ], t[3, ])
+      list(rbind(t[1, ], p1, p2), rbind(p1, t[2, ], p3), rbind(p1, p3, p2), rbind(p2, p3, t[3, ]))
+    }), recursive = FALSE)
+  }
+  points <- do.call(rbind, tri)
+  key <- apply(round(points, 9), 1L, paste, collapse = " ")
+  first <- !duplicated(key)
+  list(points = unname(points[first, , drop = FALSE]), weight = as.vector(table(factor(key, levels = key[first]))),
+       total = nrow(points))
+}
+
+# Accessible area of every atom. `xyz` is an n x 3 matrix, `radius` = r + probe.
+pdc_atom_areas <- function(xyz, radius, tess = pdc_tessellation()) {
+  n <- nrow(xyz)
+  area <- numeric(n)
+  maxr <- max(radius)
+  # Cell list for neighbour search.
+  cell <- floor(sweep(xyz, 2L, apply(xyz, 2L, min)) / (2 * maxr))
+  key <- paste(cell[, 1L], cell[, 2L], cell[, 3L])
+  cells <- split(seq_len(n), key)
+  offsets <- as.matrix(expand.grid(-1:1, -1:1, -1:1))
+  for (i in seq_len(n)) {
+    near <- unlist(cells[paste(cell[i, 1L] + offsets[, 1L], cell[i, 2L] + offsets[, 2L], cell[i, 3L] + offsets[, 3L])],
+                   use.names = FALSE)
+    near <- near[near != i]
+    d <- sweep(xyz[near, , drop = FALSE], 2L, xyz[i, ])
+    d2 <- rowSums(d^2)
+    keep <- d2 < (radius[i] + radius[near])^2
+    near <- near[keep]
+    d <- d[keep, , drop = FALSE]
+    d2 <- d2[keep]
+    exposed <- tess$weight
+    if (length(near)) {
+      thresh <- (d2 + radius[i]^2 - radius[near]^2) / (2 * radius[i])
+      buried <- (tess$points %*% t(d)) > rep(thresh, each = nrow(tess$points))
+      exposed <- exposed[rowSums(buried) == 0L]
+    }
+    area[i] <- 4 * pi * radius[i]^2 * sum(exposed) / tess$total
+  }
+  area
+}
+
+# Non-polar accessible area of each residue type in the unfolded state
+# (ARNDCQEGHILKMFPSTWYV), derived from ProtDCal 4.0: DAnp of a residue whose
+# atoms are 50 A apart, subtracted from its non-polar area (atoms other than N,
+# O and the added amide hydrogen). The total unfolded areas are
+# `pdc_area_unfolded` (A - DA of the same residues).
+pdc_area_unfolded_np <- c(78.67995, 84.99787, 46.50951, 53.84705, 113.05063, 70.58375, 79.03364, 44.38494, 114.13775,
+                          152.43252, 156.02627, 127.50676, 180.75808, 181.53631, 107.89198, 57.36433, 83.81898, 187.28151,
+                          157.64872, 124.30501)
+
+# Amide hydrogens as ProtDCal 4.0 adds them: one per residue near N,
+# opposite the carbonyl of the previous residue (the residue's own carbonyl
+# for the first one). The construction is a reconstruction (D038).
+pdc_amide_hydrogens <- function(protein) {
+  bb <- protein$structure$backbone
+  n <- nrow(bb$N)
+  prev_c <- rbind(bb$C[1L, ], bb$C[-n, , drop = FALSE])
+  prev_o <- rbind(bb$O[1L, ], bb$O[-n, , drop = FALSE])
+  # The C=O vector is not normalized (about 1.23 A in proteins): with atoms
+  # 50 A apart the JAR's hydrogen is fully exposed and does not touch N.
+  h <- bb$N + (prev_c - prev_o)
+  ok <- stats::complete.cases(h)
+  list(xyz = h[ok, , drop = FALSE], residue = which(ok))
+}
+
+# Accessible area per residue: total and non-polar (C, S and other atoms).
+pdc_residue_areas <- function(protein) {
+  pdc_structure_cache(protein, "areas", function() {
+    at <- protein$structure$atoms
+    h <- pdc_amide_hydrogens(protein)
+    xyz <- rbind(as.matrix(at[, c("x", "y", "z")]), h$xyz)
+    radius <- c(pdc_atom_radius(at$res_name, at$name, at$element), rep(1.2, nrow(h$xyz))) + pdc_surface_probe
+    area <- pdc_atom_areas(xyz, radius)
+    residue <- c(at$residue, h$residue)
+    polar <- c(at$element %in% c("N", "O"), rep(TRUE, nrow(h$xyz)))
+    n <- nrow(protein$structure$backbone$CA)
+    total <- as.vector(tapply(area, factor(residue, levels = seq_len(n)), sum))
+    nonpolar <- as.vector(tapply(area[!polar], factor(residue[!polar], levels = seq_len(n)), sum))
+    total[is.na(total)] <- 0
+    nonpolar[is.na(nonpolar)] <- 0
+    list(total = total, nonpolar = nonpolar)
+  })
+}
+
+# Residues whose area is at least `percent` % of their unfolded area are on
+# the surface (SUP); the others are internal (INT).
+pdc_surface_residues <- function(protein, percent) {
+  n <- nrow(protein$structure$backbone$CA)
+  areas <- pdc_residue_areas(protein)$total
+  unfolded <- pdc_area_unfolded[match(protein$residues[seq_len(n)], pdc_aa1)]
+  areas > percent / 100 * unfolded
+}

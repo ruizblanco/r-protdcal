@@ -6,7 +6,7 @@
 
 **Sources.** *Paper*: Ruiz-Blanco et al. 2015, BMC Bioinformatics 16:162. *SI*: its supplement, tables SM-1 to SM-15 (formulas read from the rendered pages). *Tutorial*: PDC_Tutorial.pdf. *Help*: HTML pages and formula images shipped with v4.0.
 
-**Evidence.** `[C]` = tests/testthat/test-native-contract.R, `[P]` = test-native-parameters.R, `[F]` = test-native-formulas.R, `[X]` = test-native-execution.R, `[R]` = test-native-run.R, `[M]` = test-moments.R (mathematics only, no engine), `[E]` = test-r-engine.R (R engine, values read from the JAR), `[Q]` = test-r-engine-parity.R (R engine against the JAR), `[S]` = test-r-structure.R (structures). "Bytecode" means that the cause was also read in the disassembled class file.
+**Evidence.** `[C]` = tests/testthat/test-native-contract.R, `[P]` = test-native-parameters.R, `[F]` = test-native-formulas.R, `[X]` = test-native-execution.R, `[R]` = test-native-run.R, `[M]` = test-moments.R (mathematics only, no engine), `[E]` = test-r-engine.R (R engine, values read from the JAR), `[Q]` = test-r-engine-parity.R (R engine against the JAR), `[S]` = test-r-structure.R and test-r-surface.R (structures). "Bytecode" means that the cause was also read in the disassembled class file.
 
 **Status:** *confirmed* = source location and engine behavior both checked; *suspected* = one side still open.
 
@@ -51,6 +51,10 @@
 | D035 | Torsion-angle classes and their weights | documentation differs | `wPhiH`...`wPsiI` | confirmed |
 | D036 | `wCO` without sequence separation; project and IDL disagree | implementation bug or documentation error | `wCO` | confirmed |
 | D037 | Weights and modifiers of 3D indices | undocumented restrictions, failures | weighted 3D indices | confirmed |
+| D038 | Accessible areas about 7-12 % larger than a numerical surface with the same radii | undocumented, cause unknown | `A`, `DA`, `DAnp`, `INT`, `SUP`, `wSp` and the energies built on areas | measured |
+| D039 | Sign of `DA` and `DAnp`; hydrogens in the non-polar area | documentation differs | `DA`, `DAnp` | confirmed |
+| D040 | `SUP<p>` holds the internal residues | implementation bug | `SUP` | confirmed |
+| D041 | Several `INT`/`SUP` tags in one IDL run share one group | implementation bug | `INT`, `SUP` in IDL | confirmed |
 
 ## Entries that change numbers
 
@@ -316,6 +320,25 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Engine:** the accepted weights are `Mw`, `HP`, `IP`, `ECI`, `L1-9`, `Z1`-`Z3`, `ISA`, `Xi`, `DHf`, `Ap`, `NumAtoms`, `TopDist`, `Psi`, `Phi`, `None`; `Pa`, `Pb`, `Pt`, TAE and custom properties are refused ("The weight ... is not defined in this ProtDCal version"). The weight `Ap` is not the property `Ap`: `wNc(Ap)` of 1UBQ is 158,744,715 for 151 contacts. A contact-type index with a modifier (`wNc(None)_AC2_PRT_N1`) throws `NullPointerException` and the protein is lost; per-residue 3D indices (`A`, `HBd`, `Phi`, `DGel`) accept modifiers. In IDL runs, `INT`/`SUP` fail ("Error creating the groups", empty row) unless a tag with an area index or a secondary-structure group precedes them; `INT5` is relabelled `INT5.0`.
 - **Type:** undocumented restrictions and implementation bugs. **R engine:** accepts every property as weight and every modifier on every index (no 4.0 counterpart, so no legacy behavior to reproduce); the meaning of `Ap`, `NumAtoms` and `TopDist` as weights is being established (R08).
 
+### D038 - Accessible areas larger than a numerical surface with the same radii
+- **Source:** help *A*: solvent accessible surface area of each residue; no algorithm, radii or probe given.
+- **Engine:** on atoms 50 A apart (each fully exposed) the area is exactly 4 pi (r + 1.4)^2 with r = 1.9 for carbon, 1.7 for N and for the carbonyl-type carbons (backbone `C`, `ARG CZ`, `ASN CG`, `ASP CG`, `GLN CD`, `GLU CD`), 1.8 for S and `TYR CZ`, 1.4 for O, plus one hydrogen of radius 1.2 per residue placed from N along the C=O vector of the previous residue (not normalized). In folded proteins the totals are larger than a numerical surface (icosahedral tessellation, 642 points) with the same atoms: 1UBQ 5224.2 against 4795, 1CSP 4714.9 against 4398, 1SHG 4286.9 against 3883, 1N88 6847.2 against 6356. The excess is concentrated in exposed residues; no tested variant (hydrogen position, burial radius, neighbour cut-off, exclusions within a residue or between neighbours, tessellation level) reproduces it. `[S]`
+- **Type:** undocumented. **R engine:** uses the standard numerical surface in both modes; legacy values agree exactly for isolated atoms and residues and approximately (−7 to −10 % in `A`) for proteins. Groups `INT`/`SUP` and `wSp` follow from the relative area and agree when no residue lies close to the threshold (1UBQ, 1CSP, 1SHG at 5 %).
+
+### D039 - Sign of `DA` and `DAnp`; hydrogens in the non-polar area
+- **Source:** help *DA*: "the difference between the parametric area of a residue in a fully exposed protein state and the area of this residue in a folded state", i.e. A(U) − A(F); *DAnp*: the same for the non-polar area, "area of all atoms but nitrogen and oxygen".
+- **Engine:** `DA` = A(F) − A(U) and `DAnp` = Anp(F) − Anp(U): negative for buried residues, positive for isolated ones. A(U) is the table of 20 residue areas (`pdc_area_unfolded`, exact for G, A, S, C, K). The added amide hydrogen counts as polar: with the hydrogen among the non-polar atoms, the polar area implied by the JAR's `DA` − `DAnp` of 1CSP would be negative. The non-polar unfolded areas, derived from isolated residues, are in `pdc_area_unfolded_np`. `[S]`
+- **Type:** documentation differs (sign; definition of non-polar). **R engine:** the 4.0 sign in both modes; the opt-in correction `D039` gives the documented sign. Pending author decision.
+
+### D040 - `SUP<p>` holds the internal residues
+- **Source:** help *Topographic groups*: `INT` "all internal residues", `SUP` "all superficial residues"; parameter `area` "cutoff of surface area percent".
+- **Engine:** `INT<p>` holds the residues whose area is at most p % of their unfolded area (1UBQ: 15 residues at 5 %, 24 at 25 %, 45 at 50 %, 61 at 75 %). `SUP<p>`, run alone, gives the same counts. `wSp(None)` counts the residues above `area` % (61 for 1UBQ), the complement of `INT`. `[S]`
+- **Type:** implementation bug. **R engine:** legacy `SUP` = `INT`; corrected (default) `SUP<p>` = the residues above p %, consistent with `wSp`.
+
+### D041 - Several `INT`/`SUP` tags in one IDL run share one group
+- **Engine:** an IDL with `one_NO_SUP5.0_N1`, `one_NO_SUP25.0_N1`, ... `one_NO_INT95.0_N1` gives one and the same value in every column (65 for 1UBQ, a count that none of the tags gives alone). Each tag alone gives the counts in D040. `[S]`
+- **Type:** implementation bug (group cache keyed without the parameter, presumably). **R engine:** each tag is computed on its own in both modes; legacy runs with several thresholds therefore differ from 4.0.
+
 ### D022 - Residue-type groups accept few operators
 - **Source:** any index, group and operator can be combined (Paper pp. 5-6).
 - **Engine:** for an unmodified built-in index, residue-type groups give only `N1`-`N3`; other requests vanish without a message. Exceptions: `W(U)`, custom properties and `ES` accept every operator. `Gw(U)` additionally gives nothing for ALA, CYS, GLY, ILE, LEU, MET, PHE, PRO, VAL, `ALR` and `UFR`. `[X]` and test-native-plan.R, which checks all 26,496 combinations of 18 indices.
@@ -343,4 +366,6 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - `TI` = N * `MI` and `SI` = `TI`/(N log2 N), as in SM-9. `[F]`, `[P]`
 - `ES` equals SM-10. `[P]`
 - `Gw(U)` (window sum of logarithms), `Gs(U)`, `W(U)` (window of two residues on each side), `Ap`, `L1-9`, `DHf`, `Xi` and the 146 TAE properties agree with the R engine to 1e-9 for every modifier, group and invariant in `[Q]`, apart from D001 ties and D029.
-- Not yet compared: everything 3D.
+- Phi, Psi and the six torsion-class indices agree exactly on nine structures; secondary-structure groups agree for chain-A and blank-chain structures (D032-D034 aside). `[S]`
+- Areas of isolated atoms and residues, `DA`/`DAnp` of isolated residues and `INT`/`wSp` at 5 % agree exactly; areas of proteins do not (D038). `[S]`
+- Not yet compared: thermodynamic and contact indices.

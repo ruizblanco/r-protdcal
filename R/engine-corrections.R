@@ -5,8 +5,8 @@
 # decides; they can be switched on one by one.
 
 pdc_correction_registry <- data.frame(
-  id = c("D018", "D016", "D017", "D027", "D026", "D032", "D033", "D034",
-         "D001", "D004", "D005", "D006", "D015", "D024", "D030"),
+  id = c("D018", "D016", "D017", "D027", "D026", "D032", "D033", "D034", "D040",
+         "D001", "D004", "D005", "D006", "D015", "D024", "D030", "D039"),
   subject = c(
     "GLN and GLU values exchanged in IP, Pa, Pb, Z1, Z2, Z3",
     "Skewness S divides by n(n - 2) instead of (n - 1)(n - 2)",
@@ -16,17 +16,17 @@ pdc_correction_registry <- data.frame(
     "Structures whose chain is not A: every residue counted twice in PRT, residue and property groups",
     "Structures with a blank chain identifier lose their secondary structure (HEX, SHT, TRN empty)",
     "A residue listed in several HELIX, SHEET or TURN records counts several times in its group",
+    "SUP<p> holds the internal residues (the same set as INT<p>)",
     "Information content uses k + 1 bins (the maximum gets its own bin)",
     "AC and GR keep the unmodified value of residues without a neighbour at distance k",
     "KH: each segment contributes product^(1/(2L)) instead of the square root of the product",
     "IB: factor (N - 1)/2 instead of N - 1",
     "N1 and N3 sum signed values instead of absolute values",
     "Geometric mean of a negative product: signed root instead of undefined",
-    "A custom range that ends after the last residue is ignored instead of truncated"),
-  corrected = c(TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE,
-                FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE),
-  status = c("confirmed", "confirmed", "confirmed", "confirmed", "confirmed", "confirmed", "confirmed", "confirmed",
-             "pending", "pending", "pending", "pending", "pending", "pending", "pending"),
+    "A custom range that ends after the last residue is ignored instead of truncated",
+    "DA and DAnp are A - A(unfolded); the help describes A(unfolded) - A"),
+  corrected = c(rep(TRUE, 9), rep(FALSE, 8)),
+  status = c(rep("confirmed", 9), rep("pending", 8)),
   stringsAsFactors = FALSE)
 
 #' Known errors of ProtDCal 4.0 and the corrections of the R engine
