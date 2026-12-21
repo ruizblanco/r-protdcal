@@ -1,5 +1,13 @@
 # ProtDCal R package: implementation plan
 
+**Navigation:** this document is the authoritative roadmap and design rationale.
+[IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) records the current step,
+evidence, blockers and next action; [TESTING.md](TESTING.md) records test coverage.
+Read the status first, then only the relevant checkpoint and design sections.
+Update the status and test evidence at every checkpoint rather than appending
+session histories to this plan. The phases in section 9 provide detailed
+context; the dependency-ordered checkpoints below define the immediate sequence.
+
 ## 1. Objective and decisions
 
 Build an R package, tentatively `protdcal`, that orchestrates the existing ProtDCal Java engine rather than reimplementing its scientific calculations. It must support two first-class, interoperable workflows:
@@ -13,6 +21,36 @@ Expose all engine-supported sequence indices, all engine-supported **unweighted*
 
 Deliver a documented, testable package and an independently reviewable engine-compatibility and scientific-validation record. Initial releases should not claim support for functionality until the actual bundled engine has passed the acceptance tests below.
 
+## 1.1. Stepwise checkpoint roadmap
+
+Checkpoints are intentionally small enough to validate and commit separately.
+States live in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md); the numbers
+below identify the planned order, not claims that work is complete. A later
+checkpoint may begin earlier if its prerequisites are met; mandatory safety and
+the final coverage requirements are never deferred or dropped.
+
+| ID | Checkpoint and dependency | Required deliverable / exit condition |
+|---|---|---|
+| C00 | Baseline: environment, skeleton and evidence | Installed isolated R/Java toolchain, initial parsers and real-JAR smoke tests. Partial: licensing, platform coverage and parser parity are still unresolved. |
+| C01 | Native sequence execution contract; follows C00 | Controlled isolated `.proj` and `.idl` runs establish output IDs/headers/order, numeric and missing tokens, resource lookup, and error/log behavior. Check missing output and misleading exit codes with fixtures. Record fingerprint, observations and unresolved gaps; no public runner yet. |
+| C02 | Parameter and IDL-context characterization; follows C01 | Vary IDL settings/resources one at a time: precision, bin suffix vs. configuration, modifiers and custom definitions. Record what can be controlled or mark a replay blocker; do not infer equivalence from matching labels. |
+| C03 | Safe typed plan and isolated workspace; follows C01 | Input/spec models, strict revalidation, engine/resource fingerprints, deterministic staging and cleanup, bounded subprocess invocation; adversarial/failure-injection tests prove no forbidden 3D weights or raw unchecked configuration reach Java. |
+| C04 | Minimal sequence-only runner; follows C01 and C03 | A deliberately limited public single-process calculation runs both native modes for independently verified FASTA fixtures; validates logs, exit status, exact output schema/IDs and partial failures. Document its limited scope. |
+| C05 | Sequence and grouping parity; follows C02–C04 | Inventory and expose all sequence indices, sequence modifiers, groups and applicable aggregation operators, including custom property/group definitions. Resolve or explicitly track engine-specific omissions; no silent loss. Tests cover each supported family and boundary. |
+| C06 | Exact feature freeze and replay; follows C02, C04–C05 | Export ordered IDL plus complete versioned parameters/resources/fingerprints, validate engine match and schema on replay, and prove selected project-to-IDL equivalence where supported. Explicitly block non-reproducible cases. |
+| C07 | Unweighted 3D characterization; can proceed independently after C01 | For every structural/topographic index determine verified unit-contact syntax, dependencies and 3D grouping/aggregation compatibility; use tiny PDBs, cutoff boundaries and independent calculations. Property-weighted 3D topographic requests remain forbidden; unknown cases remain blocked. |
+| C08 | Safe unweighted 3D execution; follows C03–C04 and C07 | Expose all verified unweighted 3D indices and structural/custom groups through both applicable workflows; test pre-launch safety, exact schemas and independent numerical examples. Unresolved required indices remain release blockers. |
+| C09 | Performance and batch resilience; follows C04–C06 | Deterministic chunking/merging, bounded resources, failure handling and reproducible benchmarks; serial vs parallel equivalence, including supported 3D when available. |
+| C10 | Scientific, cross-platform and release gates; follows C05–C09 | Independent numerical review, model-safe examples, complete docs and support matrix, clean documented package checks and Windows/Linux/macOS evidence. Resolve engine/source and dependency licensing before distribution. |
+| C11 | Extended capabilities; follows core parity | Assess PPI, HPC, visualization and RMSD against the native engine, with separate tests and explicit limitations. |
+
+**Checkpoint protocol:** before starting, verify branch/worktree and read the
+status's next action; after each checkpoint, run targeted and full tests including
+real engine runs where relevant, fix failures, run package checks, record test
+blocks/assertions/skips and scope, update status, commit and push to `dev`, then
+ask whether to continue or stop. If stopping, refresh the local handoff. The
+interface cannot autonomously resume after five minutes of silence.
+
 ## 2. Evidence and important caveats
 
 ### 2.1 Sources reviewed
@@ -22,7 +60,7 @@ Deliver a documented, testable package and an independently reviewable engine-co
 - The paper reports that cliquishness materially altered scaling with protein length (pp. 11–12). Use this as a benchmark hypothesis, not a current performance guarantee.
 - [Project structure and documented IDs](ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Help/pages/Projects.html), [example project](ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Projects/example_proj.proj), [direct feature selection](ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Help/pages/UserDescriptor.html), [example IDL](ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Projects/example_idl.idl), [CLI](ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Help/pages/CommandLine.html), and [parallel script](ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/ProtDCal-parallel.pl).
 - [Groups](ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Help/pages/groups/topographic.html), [custom groups](ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Help/pages/UserGroup.html), [custom properties](ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Help/pages/UserProperties.html), [parameter defaults](ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/parameter.cfg), and [output layout](ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Help/pages/OutputCalculation.html).
-- This repository has an engine distribution and documentation but no existing R package. The paper states Java 7+ and GNU GPL (p. 13); the repository has an [MIT license](LICENSE). These are not proof that the included engine and all its dependencies may be redistributed under MIT. Resolve separately before release.
+- The repository now has an experimental R package skeleton as well as a local, ignored engine distribution and documentation. The paper states Java 7+ and GNU GPL (p. 13); the repository has an [MIT license](LICENSE). These are not proof that the included engine and all its dependencies may be redistributed under MIT. Resolve separately before release.
 
 ### 2.2 Facts that must be established experimentally
 
@@ -37,9 +75,6 @@ Deliver a documented, testable package and an independently reviewable engine-co
 - **Observed group/invariant boundary in the two-sequence FASTA matrix:** residue-type groups emitted only `N1`, `N2`, and `N3`; property groups and `PRT` emitted all cataloged invariants, with information-theoretic labels using the configured bin suffix (e.g. `MI50`). The package records these as build/fixture-scoped results; it must not imply that every index × group × invariant combination is always supported.
 - **Observed FASTA index/group gaps:** `Gw(U)` was missing for `ALA`, `CYS`, `GLY`, `ILE`, `LEU`, `MET`, `PHE`, `PRO`, `VAL`, `ALR`, and `UFR` in the tested matrix. These 11 combinations are cataloged as observations. Their cause, dependence on input and behavior in other builds remain unverified; any execution layer must compare expected and actual output and must not silently drop requested columns.
 - Test coverage executes the 18 sequence indices accepted by the tested JAR across FASTA groups at `N1`, the observed group-category/invariant availability matrix for `Mw`, and crosses all 21 documented sequence tags × 38 groups × 2 documented modifier labels × 23 invariants in both tag orders (73,416 semantic combinations). These complementary matrices isolate observed omissions rather than implying universal support.
-- **Observed in the tested local v4.0 JAR:** project runs logged `Vm`, `Anp`, and `At` as undefined even though help material lists them. The package now retains those names in the catalog as engine-unavailable for this build and rejects them before execution. Do not generalize this result to a different JAR without testing.
-- **Observed group/invariant boundary in the two-sequence FASTA matrix:** residue-type groups (`ALA`–`VAL`) emitted only `N1`, `N2`, and `N3`; property groups and `PRT` emitted the cataloged invariants, with information operators labeled using the configured bin suffix (e.g. `MI50`). The package records this as tested fixture behavior and the tests assert it explicitly. It remains a build- and fixture-scoped observation; do not imply that every index/group/invariant Cartesian product is universally supported.
-- The tested sequence cross-product covers 18 indices × 32 FASTA-compatible groups at least for `N1`; the invariant coverage is tested separately by group class. The test corpus also crosses all cataloged sequence indices, groups, two native modifier labels and invariant IDs at the semantic-tag parsing layer. This large matrix is deliberately distinct from engine execution, which has higher startup and fixture costs.
 
 ## 3. Package scope and capability model
 
