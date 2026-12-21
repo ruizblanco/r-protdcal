@@ -38,9 +38,9 @@ pdc_parameters <- function(
     pdc_require_scalar_numeric(numeric_values[[name]], name)
   }
   if (t_cont < 0 || s_cont < 0 || n <= 0 || percent_area < 0 || percent_area > 100 ||
-      intervals < 1 || intervals != as.integer(intervals) || k < 0 ||
-      sub_graph_number < 1 || sub_graph_number != as.integer(sub_graph_number) ||
-      decimals < -1 || decimals != as.integer(decimals) ||
+      intervals < 1 || intervals %% 1 != 0 || k < 0 ||
+      sub_graph_number < 1 || sub_graph_number %% 1 != 0 ||
+      decimals < -1 || decimals %% 1 != 0 ||
       !geometric_mean_option %in% 0:2 || !harmonic_mean_option %in% 0:2 ||
       !output_order %in% 0:1) {
     pdc_abort("One or more ProtDCal parameters are outside the supported initial domain.",
@@ -112,6 +112,9 @@ validate_pdc_spec <- function(spec) {
     pdc_abort(sprintf("Specification is missing: %s.", paste(missing, collapse = ", ")),
               class = "protdcal_invalid_spec", fields = missing)
   }
+  if (anyDuplicated(names(spec)) || length(setdiff(names(spec), required))) {
+    pdc_abort("Specification contains duplicate or unsupported fields.", class = "protdcal_invalid_spec")
+  }
   if (!identical(spec$mode, "exploration") && !identical(spec$mode, "inference")) {
     pdc_abort("`mode` must be `exploration` or `inference`.", class = "protdcal_invalid_spec")
   }
@@ -134,6 +137,38 @@ validate_pdc_spec <- function(spec) {
   if (!inherits(spec$parameters, "protdcal_parameters")) {
     pdc_abort("`parameters` must be created by `pdc_parameters()`.",
               class = "protdcal_invalid_spec")
+  }
+  parameter_names <- names(formals(pdc_parameters))
+  if (!is.list(spec$parameters) || anyDuplicated(names(spec$parameters)) ||
+      !setequal(names(spec$parameters), parameter_names)) {
+    pdc_abort("Parameter object has missing, duplicated, or unsupported fields.",
+              class = "protdcal_invalid_spec")
+  }
+  do.call(pdc_parameters, unclass(spec$parameters)[parameter_names])
+  pdc_require_ids(spec$indices, "index")
+  pdc_require_ids(spec$groups, "group")
+  pdc_require_ids(spec$invariants, "invariant")
+  if (anyDuplicated(spec$indices) || anyDuplicated(spec$groups) || anyDuplicated(spec$invariants)) {
+    pdc_abort("Specification contains duplicate identifiers.", class = "protdcal_invalid_spec")
+  }
+  if (!spec$modification_operator %in% c("none", "NO", "ES")) {
+    pdc_abort("Modification operator is unknown or not yet supported.", class = "protdcal_unknown_identifier")
+  }
+  categories <- pdc_index_categories(spec$indices)
+  if (any(categories == "topographic_contact")) {
+    pdc_abort("Unit-contact encoding for topographic indices is not yet verified.",
+              class = "protdcal_unverified_descriptor")
+  }
+  if (spec$input_type == "fasta" && any(categories == "structure")) {
+    pdc_abort("3D indices require PDB input.", class = "protdcal_invalid_spec")
+  }
+  if (any(categories == "structure") && !spec$modification_operator %in% c("none", "NO")) {
+    pdc_abort("3D indices cannot use a modification operator.", class = "protdcal_forbidden_weighting")
+  }
+  structure_groups <- pdc_registry()
+  structure_groups <- structure_groups$id[structure_groups$type == "group" & structure_groups$category == "structure"]
+  if (spec$input_type == "fasta" && any(spec$groups %in% structure_groups)) {
+    pdc_abort("Structure-based groups require PDB input.", class = "protdcal_invalid_spec")
   }
   structure(spec, class = c("protdcal_spec", "list"))
 }

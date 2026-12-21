@@ -62,3 +62,38 @@ test_that("missing and malformed specifications are rejected", {
     class = "protdcal_invalid_spec"
   )
 })
+
+test_that("programmatic specs fail closed on unverified topographic indices", {
+  expect_error(pdc_spec(input_type = "pdb", indices = "wCO"),
+               class = "protdcal_unverified_descriptor")
+  expect_error(pdc_spec(input_type = "pdb", indices = "WCO"),
+               class = "protdcal_unknown_identifier")
+  expect_error(pdc_spec(indices = "unknown"), class = "protdcal_unknown_identifier")
+  expect_error(pdc_spec(groups = "unknown"), class = "protdcal_unknown_identifier")
+  expect_error(pdc_spec(invariants = "unknown"), class = "protdcal_unknown_identifier")
+})
+
+test_that("3D input and modifier constraints are distinct", {
+  expect_error(pdc_spec(input_type = "fasta", indices = "A"), class = "protdcal_invalid_spec")
+  expect_error(pdc_spec(input_type = "fasta", groups = "HEX"), class = "protdcal_invalid_spec")
+  expect_error(pdc_spec(input_type = "pdb", indices = "A", modification_operator = "ES"),
+               class = "protdcal_forbidden_weighting")
+  expect_s3_class(pdc_spec(input_type = "pdb", indices = "Mw", modification_operator = "ES"),
+                  "protdcal_spec")
+  expect_error(pdc_spec(modification_operator = "UNKNOWN"), class = "protdcal_unknown_identifier")
+})
+
+test_that("mutated specifications and parameters are revalidated", {
+  spec <- pdc_spec(indices = "Mw")
+  spec$indices <- "wCO"
+  expect_error(validate_pdc_spec(spec), class = "protdcal_unverified_descriptor")
+  spec <- pdc_spec()
+  spec$parameters$intervals <- -1
+  expect_error(validate_pdc_spec(spec), class = "protdcal_invalid_parameters")
+  spec <- pdc_spec()
+  spec$parameters$unknown <- TRUE
+  expect_error(validate_pdc_spec(spec), class = "protdcal_invalid_spec")
+  spec <- pdc_spec()
+  spec$unknown <- TRUE
+  expect_error(validate_pdc_spec(spec), class = "protdcal_invalid_spec")
+})

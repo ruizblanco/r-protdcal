@@ -3,6 +3,7 @@
 export(pdc_catalog)
 export(pdc_engine)
 export(pdc_parameters)
+export(pdc_parse_tag)
 export(pdc_spec)
 export(validate_pdc_spec)
 export(read_pdc_idl)
