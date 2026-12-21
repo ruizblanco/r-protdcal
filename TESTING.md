@@ -4,10 +4,10 @@
 
 On the isolated Windows environment (R 4.4.3, the Conda OpenJDK 8 runtime, and the locally supplied ProtDCal 4.0 JAR), the complete suite last reported:
 
-- **110 test blocks**
-- **4,444 passing expectations**
+- **131 test blocks**
+- **4,940 passing expectations**
 - **0 failures, warnings, or skips** (native integration required)
-- Full run time about 3 minutes (measured while the package check ran alongside) on the test workstation, run as six parallel parts
+- Run as eight parallel parts
 - `R CMD check --no-manual`: 0 errors, 0 warnings, 1 NOTE (license stub)
 
 The count is useful as a regression signal, but coverage is also recorded by dimensions and actual engine runs. The semantic tag matrix checks **73,416 combinations**: 21 documented sequence index IDs × 38 groups × 2 documented tag modifiers × 23 invariants × 2 tag orders. Parsing is chunked into assertions to keep diagnostics manageable.
@@ -21,6 +21,9 @@ The real-engine matrix executes 18 sequence indices across all 32 FASTA-compatib
 - `test-native-execution.R`: isolated real Java runs in project and IDL modes; independent numeric examples; pre-launch rejection checks; catalog-wide native matrices.
 - `test-native-contract.R` (25 blocks, 271 expectations): the C01 native contract — exit status/banner versus real failures, IDL tag forms and file formats, FASTA defects and discovery, duplicate ids, resource lookup from the working directory, project label order and failure modes, sentinel/`-0`/grouped-digit tokens, locale-independent formatting, stale-output behavior, and the ES→NO rewrite. Each test is pinned to the characterized JAR SHA-256 and fails (when native tests are required) or skips if the JAR differs. See [NATIVE_CONTRACT.md](NATIVE_CONTRACT.md).
 - `test-native-parameters.R` (13 blocks, 175 expectations): the C02 parameter and context characterization. One-key-at-a-time `parameter.cfg` changes, positional and malformed parameter files, project overrides, mean zero policies, bin suffixes, all modifiers against independent formulas, malformed tags (including one that makes the engine loop forever, stopped by a 10-second limit), short proteins, exact project-to-IDL replay, and custom properties and groups. Pinned to the same JAR SHA-256.
+- `test-plan.R` (13 blocks, 409 expectations): the C03 execution plan without an engine. Forbidden 3D, weighted, undefined and silently dropped tags; malformed sequences, settings, resources and fingerprints; generated file contents; serialization; tampered plans that must never launch; changed engine, Java or workspace files; cleanup after success, launch error, timeout and simulated interrupt. Uses a dummy engine directory and never starts Java.
+- `test-native-plan.R` (4 blocks, 46 expectations): real runs of plans in both modes, including a workspace path with accents, custom resources and byte-identical project/IDL replay; all 26,496 index x modifier x group x invariant combinations (19,623 accepted and returned exactly, 6,873 refused); a really hung engine stopped at its limit; hostile Java environment variables.
+- `test-native-formulas.R` (4 blocks, 41 expectations): engine values against SI Tables SM-4, SM-6 to SM-9 and SM-11, with the differences listed in [ENGINE_DISCREPANCIES.md](ENGINE_DISCREPANCIES.md), and the bin-edge rule for information content.
 - `helper-native.R`: shared real-engine helpers (disposable workspaces, isolated runs, output readers); test-only, not the package API.
 - `test-parsers.R` additionally covers the engine-form restrictions for `read_pdc_idl()`/`write_pdc_idl()` and BOM rejection.
 - `test-engine.R`: JAR manifest parsing, safe Java version probing, path/resource checks, fingerprints, malformed engine fixtures, and optional real installation diagnostics.
@@ -44,7 +47,7 @@ If either path is not configured, native integration tests are skipped unless th
 
 The numeric test values use elementary residue properties and are independently calculated in the fixture tests. Successful execution proves only that the tested JAR produced the expected output for those cases. It does not prove the correctness of every ProtDCal formula, all supported JAR versions, every OS, or the scientific validity of descriptors.
 
-Bin-count tests use property values whose bin edges are exact in binary. Values on inexact edges depend on floating-point rounding, and no formula tried reproduced all of them, so those cases are documented as unresolved rather than asserted. Modifier formulas are verified for `Mw` (positive values) only.
+The bin-edge rule for `MI`, `SI` and `TI` was read in the class file and is asserted for 11 properties, 15 bin counts and 4 sequences. The kurtosis model reproduces an engine defect; it is not a correct kurtosis. Modifier formulas are verified for `Mw` (positive values) only.
 
 `processx` timeouts are in seconds. Before C02 the native helpers passed 120000, which gave no practical limit; they now stop a run after 120 seconds.
 

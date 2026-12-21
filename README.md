@@ -18,6 +18,8 @@ the required scientific and engine verification work.
 
 For the current checkpoint, blockers and exact next action, start with
 `IMPLEMENTATION_STATUS.md`; consult `TESTING.md` for the test baseline.
+`ENGINE_DISCREPANCIES.md` lists where the engine differs from its paper and
+help, including defects in some published descriptors.
 
 `pdc_engine()` records an external JAR location; `pdc_doctor()` checks the
 JAR manifest, its declared class-path files, configuration resources, SHA-256

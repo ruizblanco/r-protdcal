@@ -1,8 +1,8 @@
-# Native sequence execution contract (checkpoints C01-C02)
+# Native sequence execution contract (checkpoints C01-C03)
 
 **Scope.** Observed behavior of one ProtDCal 4.0 JAR (SHA-256 `3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446`) on Windows, OpenJDK 8, running **sequence-only FASTA** fixtures in `.proj` and `.idl` modes. Nothing here is a guarantee about other builds, platforms, structure (PDB) input, or scientific correctness. Statements in sections 1-5 are pinned by assertions in [tests/testthat/test-native-contract.R](tests/testthat/test-native-contract.R) and those in sections 7-8 by [tests/testthat/test-native-parameters.R](tests/testthat/test-native-parameters.R), except where marked untested or unknown; both files refuse to run (or are skipped if native integration is not *required*) when the JAR fingerprint differs. Re-characterize after any engine change.
 
-No public runner exists yet. The facts below are the specification the C03/C04 runner must satisfy.
+The internal plan and workspace (section 11) enforce the input side of this contract. No public runner exists yet; checking the output is C04. Differences from the paper and help are collected in [ENGINE_DISCREPANCIES.md](ENGINE_DISCREPANCIES.md).
 
 ## 1. How the engine is invoked
 
@@ -34,6 +34,7 @@ Every scenario below exits **0** and prints ` *** Calculations for these configu
 |---|---|---|
 | unknown/unsupported tag, index, group, invariant | column silently **dropped**; `ERROR` on stderr and in the run log | header ≠ requested labels |
 | `Vm`, `Anp`, `At` (catalogued, undefined in this JAR) | dropped like any unknown index | same |
+| a tag dropped without a message (e.g. `Mw_NO_ALA_Ar`, `Gw(U)_NO_ALA_N1`) before an `MI`/`SI`/`TI` tag | the later column is **mislabelled** (`MI7` requested, `MI50` or a dropped tag's count returned); its value is that of the requested bins | header ≠ requested labels |
 | bare `MI`/`SI`/`TI` | **renamed** to the configured bins (`MI50`) after an `ERROR` | header ≠ requested labels |
 | undefined-index `…_NO_…` tag directly after an `ES` tag (e.g. `Mw_ES_ALA_N1`, `Vm_NO_PRT_N1`) | the ES column is **silently replaced by the NO column**: label *and values* change (46.29 → 71); general rule in section 7.3 | header ≠ requested labels |
 | lowercase / digit / `-` / `*` in a sequence | `NullPointerException`; the bad record **and every later record** are lost | row count < the "N proteins will be processed" line; ids ≠ expected |
@@ -93,9 +94,9 @@ Pinned by [tests/testthat/test-native-parameters.R](tests/testthat/test-native-p
 
 `MI<k>`, `SI<k>`, `TI<k>` really set the binning. With width `w = (max - min) / k`, values fall into left-closed bins `[min + i*w, min + (i+1)*w)`, so the **maximum occupies an extra bin (k + 1 bins)**, unlike the published k-bin formula. `TI = N * MI`, `SI = MI / log2(N)`.
 
-**Unresolved:** when a value lies on a bin edge (the maximum always does), floating-point rounding decides its bin. No single formula tried reproduced every such case; results were repeatable in this environment. Do not reimplement these invariants without solving this.
+**Bin edges (resolved in C03):** the lower and upper edges both advance by repeated addition of `w` until the lower edge exceeds the maximum, so accumulated rounding decides edge cases. This rule was read in the class file and reproduces 11 built-in properties x 15 bin counts x 4 sequences ([test-native-formulas.R](tests/testthat/test-native-formulas.R)).
 
-Malformed counts: `MI050` becomes `MI50`; `MIx` becomes `MIx50` with zeros; `MI0` is accepted; **`MI-5` never terminates**. The package rejects all of them.
+Large counts: `MI1000000` works, `MI3000000000` becomes `MI300000000050` with zeros; the package accepts 1 to 10,000. Malformed counts: `MI050` becomes `MI50`; `MIx` becomes `MIx50` with zeros; `MI0` is accepted; **`MI-5` never terminates**. The package rejects all of them.
 
 ### 7.3 Modifiers
 
@@ -112,7 +113,7 @@ The models were checked against `Mw` (all values positive). How `KH` and `IB` tr
 
 - `AC`, `GR`, `KH` without a parameter and `GV2` are dropped. `ES2`, `IB2`, `NO3`, `AC05`, `KH0` keep their label and return **zeros**; `GR0` returns `-9999`.
 - **Modifier overwrite.** An *undefined index* gives its modifier to the tag before it, whatever that tag was: `Mw_AC2_ALA_N1` then `Vm_NO_...` returns `Mw_NO_ALA_N1`; `Mw_NO_ALA_N1` then `Vm_ES_...` returns `Mw_ES_ALA_N1`. This generalizes the ES to NO case of section 3. Unknown groups, invariants and modifiers do not cause it. Why the engine does this is unknown.
-- Residue-type groups are limited to `N1`-`N3` only for built-in properties with `NO`; `Mw_ES_ALA_Ar` works. `Mw_NO_ALA_Ar` is dropped from an IDL **with no message at all**.
+- Residue-type groups are limited to `N1`-`N3` only for built-in indices other than `W(U)` with `NO`; `W(U)`, custom properties and `ES` accept every invariant. `Mw_NO_ALA_Ar` is dropped from an IDL **with no message at all**.
 
 ### 7.4 Short proteins
 
@@ -143,7 +144,7 @@ For the sequence descriptors tested, a project's column labels (`outputOrder=tru
 - `KH<m>` when any protein is shorter than m: project and IDL disagree.
 - `IB` on two-residue proteins, and any modifier parameter of 0 or with leading zeros.
 - Labels from `outputOrder=false`, which are not IDL tags.
-- Any engine, Java or platform other than the recorded one, until compared: bin-edge rounding is not specified.
+- Any engine, Java or platform other than the recorded one, until compared.
 - All 3D descriptors: `t_cont`, `s_cont`, `n`, `percentArea` and `dHSG` do not appear in tags and are uncharacterized there (C07).
 
 ### Additional runner requirements from C02
@@ -156,10 +157,24 @@ Enforce a hard timeout; generate `parameter.cfg`, `PropertyIndices.idx` and `gro
 
 C02: `pdc_doctor(timeout = )` is documented in milliseconds but was passed to a library expecting seconds; it is now converted. `read_pdc_project()` maps options fields 2 and 3 to the geometric and harmonic settings the engine actually uses. The tag parser still accepts only `NO` and `ES`; adding `AC<k>`, `GR<k>`, `KH<m>` and `IB` is C05 work.
 
-## 10. Unresolved after C02 (carried forward)
+## 10. Unresolved after C03 (carried forward)
 
-- **C05:** bin-edge rounding rule for `MI`/`SI`/`TI`; `KH`/`IB` with zero or negative values; independent formulas for the remaining invariants; `PropertyIndices.idx` and `groups.gdm` edge cases, including chains.
+- **C05:** `KH`/`IB` with zero or negative values; independent formulas for `Gw(U)`, `Gs(U)`, `W(U)`, `Ap`, `L1-9`, `DHf`, `Xi`; `X/U/B` residues (refused for now); `PropertyIndices.idx` and `groups.gdm` edge cases, including chains.
 - **C06:** project behavior for short proteins with `KH` plus information content and with `IB`.
-- **C03/C04:** behavior under JVM failures (out-of-memory, missing JAR, killed process), large inputs and timeouts; whether the engine ever emits `NaN/Infinity`; non-Windows identifier encoding and file-listing order; `-v`.
+- **C04:** behavior under out-of-memory and externally killed processes, and large inputs; whether the engine ever emits `NaN/Infinity`; non-Windows identifier encoding and file-listing order; `-v`.
 - **C07:** meaning of boolean `datasetType` for PDB, structural input rules, 3D tags (all still blocked).
 - **Licensing/distribution:** unchanged (see the status document).
+
+## 11. Internal plan and workspace (checkpoint C03)
+
+Implemented in [R/plan.R](R/plan.R) and [R/workspace.R](R/workspace.R); internal, not exported. Tested by [test-plan.R](tests/testthat/test-plan.R) (no engine needed) and [test-native-plan.R](tests/testthat/test-native-plan.R).
+
+- **Plan.** Named sequences, one request (exact tags, or indices x groups x invariants with one modifier and one bin count), the exact ordered columns, precision and zero policies, custom properties and range groups, engine and Java fingerprints, time and memory limits. Only the characterized JAR is accepted.
+- **Allowlist.** Sequence indices defined in this JAR, `NO` and `ES`, FASTA-compatible groups, and the invariants each combination really returns. All 26,496 combinations were checked: 6,873 are refused because the engine drops them, and the other 19,623 are returned exactly, in order.
+- **Revalidation.** At execution the plan is rebuilt from its own fields and must be identical. Edited, extended or re-typed plans are refused before anything is written.
+- **Workspace.** A new private directory with generated files only and relative paths, so that its location (including accents and spaces) does not matter. The engine is copied and the *copies* are hashed. Immediately before launch the directory must hold exactly the planned files and bytes and an empty output directory.
+- **Launch.** Fixed argument list without extra-argument option, enforced time limit, `-Xmx`, and an environment without `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS`, `JDK_JAVA_OPTIONS` and `CLASSPATH`.
+- **Cleanup.** After success, error, timeout and interrupt. The interrupt is tested with a simulated signal, not a real Ctrl+C; a forced kill of R itself leaves the directory in the session's temporary folder.
+- **Result.** Raw files, status and messages with `verified = FALSE`. Requirement 3 of section 6 is C04 work.
+
+Further engine facts used: a header-only `PropertyIndices.idx` and a `groups.gdm` with only `FINISH` are valid; projects list built-in indices first, then custom ones, and keep the given order of indices, groups and invariants; custom values may use exponents; up to 15 decimals are accepted by the package.
