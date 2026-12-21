@@ -5,7 +5,7 @@
 # decides; they can be switched on one by one.
 
 pdc_correction_registry <- data.frame(
-  id = c("D018", "D016", "D017", "D027", "D026",
+  id = c("D018", "D016", "D017", "D027", "D026", "D032", "D033", "D034",
          "D001", "D004", "D005", "D006", "D015", "D024", "D030"),
   subject = c(
     "GLN and GLU values exchanged in IP, Pa, Pb, Z1, Z2, Z3",
@@ -13,6 +13,9 @@ pdc_correction_registry <- data.frame(
     "Kurtosis K sums squared running totals; depends on the order of residues",
     "Sizes in S and K multiplied as 32-bit integers (overflow above 1,292 residues for K)",
     "-9999 used both as a value and as the code for an undefined result",
+    "Structures whose chain is not A: every residue counted twice in PRT, residue and property groups",
+    "Structures with a blank chain identifier lose their secondary structure (HEX, SHT, TRN empty)",
+    "A residue listed in several HELIX, SHEET or TURN records counts several times in its group",
     "Information content uses k + 1 bins (the maximum gets its own bin)",
     "AC and GR keep the unmodified value of residues without a neighbour at distance k",
     "KH: each segment contributes product^(1/(2L)) instead of the square root of the product",
@@ -20,9 +23,9 @@ pdc_correction_registry <- data.frame(
     "N1 and N3 sum signed values instead of absolute values",
     "Geometric mean of a negative product: signed root instead of undefined",
     "A custom range that ends after the last residue is ignored instead of truncated"),
-  corrected = c(TRUE, TRUE, TRUE, TRUE, TRUE,
+  corrected = c(TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE,
                 FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE),
-  status = c("confirmed", "confirmed", "confirmed", "confirmed", "confirmed",
+  status = c("confirmed", "confirmed", "confirmed", "confirmed", "confirmed", "confirmed", "confirmed", "confirmed",
              "pending", "pending", "pending", "pending", "pending", "pending", "pending"),
   stringsAsFactors = FALSE)
 

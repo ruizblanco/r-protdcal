@@ -110,6 +110,7 @@ pdc_evaluate_protein <- function(protein, req, ctx) {
     pdc_abort(sprintf("Protein `%s` has no structure, but structure descriptors or groups were requested.", protein$id),
               class = "protdcal_input_error", id = protein$id)
   }
+  if (pdc_chain_doubled(protein, ctx)) protein <- pdc_double_protein(protein)
   protein$cache <- new.env(parent = emptyenv())
   n <- length(protein$residues)
   base <- matrix(NA_real_, n, nrow(req$bases))
@@ -121,8 +122,12 @@ pdc_evaluate_protein <- function(protein, req, ctx) {
   for (key in unique(modifier_key)) {
     cols <- which(modifier_key == key)
     first <- cols[[1L]]
-    values[, cols] <- pdc_apply_modifier(base[, req$columns$base[cols], drop = FALSE], req$columns$modifier[[first]],
-                                         req$columns$modifier_parameter[[first]], ctx)
+    # A doubled protein (D032) is modified copy by copy, as in ProtDCal 4.0.
+    blocks <- if (is.null(protein$structure$residue_count)) list(seq_len(n)) else split(seq_len(n), rep(1:2, each = n / 2))
+    for (rows in blocks) {
+      values[rows, cols] <- pdc_apply_modifier(base[rows, req$columns$base[cols], drop = FALSE], req$columns$modifier[[first]],
+                                               req$columns$modifier_parameter[[first]], ctx)
+    }
   }
   out <- rep(NA_real_, length(req$tags))
   for (g in seq_len(nrow(req$groups))) {

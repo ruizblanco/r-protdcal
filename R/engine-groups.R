@@ -77,3 +77,19 @@ pdc_group_rows <- function(protein, group, parameter, ctx, legacy_order) {
   first <- first[aa[first] %in% types]
   first[order(match(aa[first], types))]
 }
+
+# D032: ProtDCal 4.0 lists every residue twice when the chain of a structure
+# is not A (or blank); indices are then calculated on the repeated residue
+# list (windows run across the junction) and PRT, residue and property groups
+# contain both copies. Secondary-structure groups refer to the first copy.
+pdc_chain_doubled <- function(protein, ctx) {
+  !is.null(protein$structure) && !ctx$fix[["D032"]] && !protein$chain[[1L]] %in% c("A", " ", "")
+}
+
+pdc_double_protein <- function(protein) {
+  n <- length(protein$residues)
+  protein$residues <- c(protein$residues, protein$residues)
+  protein$chain <- c(protein$chain, protein$chain)
+  protein$structure$residue_count <- n
+  protein
+}

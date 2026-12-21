@@ -6,7 +6,7 @@
 
 **Sources.** *Paper*: Ruiz-Blanco et al. 2015, BMC Bioinformatics 16:162. *SI*: its supplement, tables SM-1 to SM-15 (formulas read from the rendered pages). *Tutorial*: PDC_Tutorial.pdf. *Help*: HTML pages and formula images shipped with v4.0.
 
-**Evidence.** `[C]` = tests/testthat/test-native-contract.R, `[P]` = test-native-parameters.R, `[F]` = test-native-formulas.R, `[X]` = test-native-execution.R, `[R]` = test-native-run.R, `[M]` = test-moments.R (mathematics only, no engine), `[E]` = test-r-engine.R (R engine, values read from the JAR), `[Q]` = test-r-engine-parity.R (R engine against the JAR). "Bytecode" means that the cause was also read in the disassembled class file.
+**Evidence.** `[C]` = tests/testthat/test-native-contract.R, `[P]` = test-native-parameters.R, `[F]` = test-native-formulas.R, `[X]` = test-native-execution.R, `[R]` = test-native-run.R, `[M]` = test-moments.R (mathematics only, no engine), `[E]` = test-r-engine.R (R engine, values read from the JAR), `[Q]` = test-r-engine-parity.R (R engine against the JAR), `[S]` = test-r-structure.R (structures). "Bytecode" means that the cause was also read in the disassembled class file.
 
 **Status:** *confirmed* = source location and engine behavior both checked; *suspected* = one side still open.
 
@@ -48,6 +48,9 @@
 | D032 | Chains other than `A` counted twice | implementation bug | every descriptor of `PRT`, residue and property groups of such structures | confirmed |
 | D033 | Blank chain identifiers lose the secondary structure | implementation bug | `HEX`, `SHT`, `TRN`, `RCL` | confirmed |
 | D034 | Residues counted once per secondary-structure record | implementation bug | `SHT`, `TRN`, `HEX` with repeated or overlapping records | confirmed |
+| D035 | Torsion-angle classes and their weights | documentation differs | `wPhiH`...`wPsiI` | confirmed |
+| D036 | `wCO` without sequence separation; project and IDL disagree | implementation bug or documentation error | `wCO` | confirmed |
+| D037 | Weights and modifiers of 3D indices | undocumented restrictions, failures | weighted 3D indices | confirmed |
 
 ## Entries that change numbers
 
@@ -297,6 +300,21 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Source:** help *Topographic groups*: `SHT` holds "all residues in beta sheet conformation", and so on.
 - **Engine:** a group is the concatenation of the ranges of its records, so a strand listed in two sheets (closing strands of barrels) and overlapping turns count twice: 1UBQ has 36 `TRN` members for 19 residues, 1CSP 51 `SHT` members for 33 residues. A record whose first or last residue does not exist is skipped with an `ERROR`. A digit chain identifier is read as part of the residue number in HELIX records (1LMB_red: "not valid for the range 49 - 423").
 - **Type:** implementation bug (multiple counting); undocumented record handling. **R engine:** legacy reproduces the multiple counting; correction `D034` counts each residue once.
+
+### D035 - Torsion-angle classes and their weights
+- **Source:** help *Torsion angles*: helix phi -87 to -27, psi -77 to -17; sheet phi -159 to -99, psi 94 to 154; irregular phi below -159 or over -27, psi 15 to 94 or below -77. Each class index is delta_i * w_i.
+- **Engine:** the irregular class is every angle that is neither helix nor sheet, including the gaps the help leaves (phi -99 to -87; psi -17 to 15 and above 154). The residue without the angle (first residue for phi, last for psi; value 0) is in no class. The weight is the product over the two residues that define the angle: w_{i-1} w_i for phi, w_i w_{i+1} for psi. 1BNI: `wPsiS(Mw)` 519,418 and `wPhiH(HP)` -45.27 are reproduced exactly by these rules. `[S]` = test-r-structure.R
+- **Type:** documentation differs from the engine. **R engine:** follows the engine in both modes; the author decides which definition is intended.
+
+### D036 - `wCO` without sequence separation; project and IDL disagree
+- **Source:** help *wCO*: the image formula is w_ij delta_ij summed over j, divided by N times the number of contacts; the text and the original definition (Plaxco 1998) weight each contact with its sequence separation.
+- **Engine:** IDL runs follow the image: `wCO(None)_NO_PRT_N1` of 1UBQ is 1/76 exactly, i.e. 1/N for every protein, which carries no information. `wCO(Mw)` gives 176.2 in IDL but 0 in a project run, for every weight including `None`.
+- **Type:** implementation bug (project) and probable formula error. **R engine:** to be decided with the contact indices (R08).
+
+### D037 - Weights and modifiers of 3D indices
+- **Source:** help pages of the contact indices: the weight is the product of any property-based index of the two residues, or 1.
+- **Engine:** the accepted weights are `Mw`, `HP`, `IP`, `ECI`, `L1-9`, `Z1`-`Z3`, `ISA`, `Xi`, `DHf`, `Ap`, `NumAtoms`, `TopDist`, `Psi`, `Phi`, `None`; `Pa`, `Pb`, `Pt`, TAE and custom properties are refused ("The weight ... is not defined in this ProtDCal version"). The weight `Ap` is not the property `Ap`: `wNc(Ap)` of 1UBQ is 158,744,715 for 151 contacts. A contact-type index with a modifier (`wNc(None)_AC2_PRT_N1`) throws `NullPointerException` and the protein is lost; per-residue 3D indices (`A`, `HBd`, `Phi`, `DGel`) accept modifiers. In IDL runs, `INT`/`SUP` fail ("Error creating the groups", empty row) unless a tag with an area index or a secondary-structure group precedes them; `INT5` is relabelled `INT5.0`.
+- **Type:** undocumented restrictions and implementation bugs. **R engine:** accepts every property as weight and every modifier on every index (no 4.0 counterpart, so no legacy behavior to reproduce); the meaning of `Ap`, `NumAtoms` and `TopDist` as weights is being established (R08).
 
 ### D022 - Residue-type groups accept few operators
 - **Source:** any index, group and operator can be combined (Paper pp. 5-6).
