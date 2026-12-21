@@ -206,3 +206,13 @@ test_that("installed external engine and real Java can be diagnosed", {
   expect_true(length(report$manifest$classpath) > 0L)
   expect_true(all(grepl("^[0-9a-f]{64}$", report$files$sha256)))
 })
+
+test_that("the Java probe converts its millisecond timeout to processx seconds", {
+  seen <- NULL
+  local_mocked_bindings(run = function(..., timeout) {
+    seen <<- timeout
+    list(status = 0L, stdout = "", stderr = "", timeout = FALSE)
+  }, .package = "processx")
+  pdc_java_probe("fake-java", 10000)
+  expect_identical(seen, 10)
+})

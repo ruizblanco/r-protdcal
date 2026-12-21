@@ -1,6 +1,6 @@
-# Native sequence execution contract (checkpoint C01)
+# Native sequence execution contract (checkpoints C01-C02)
 
-**Scope.** Observed behavior of one ProtDCal 4.0 JAR (SHA-256 `3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446`) on Windows, OpenJDK 8, running **sequence-only FASTA** fixtures in `.proj` and `.idl` modes. Nothing here is a guarantee about other builds, platforms, structure (PDB) input, or scientific correctness. Each statement below is pinned by an assertion in [tests/testthat/test-native-contract.R](tests/testthat/test-native-contract.R), which refuses to run (or is skipped if native integration is not *required*) when the JAR fingerprint differs. Re-characterize after any engine change.
+**Scope.** Observed behavior of one ProtDCal 4.0 JAR (SHA-256 `3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446`) on Windows, OpenJDK 8, running **sequence-only FASTA** fixtures in `.proj` and `.idl` modes. Nothing here is a guarantee about other builds, platforms, structure (PDB) input, or scientific correctness. Statements in sections 1-5 are pinned by assertions in [tests/testthat/test-native-contract.R](tests/testthat/test-native-contract.R) and those in sections 7-8 by [tests/testthat/test-native-parameters.R](tests/testthat/test-native-parameters.R), except where marked untested or unknown; both files refuse to run (or are skipped if native integration is not *required*) when the JAR fingerprint differs. Re-characterize after any engine change.
 
 No public runner exists yet. The facts below are the specification the C03/C04 runner must satisfy.
 
@@ -35,7 +35,7 @@ Every scenario below exits **0** and prints ` *** Calculations for these configu
 | unknown/unsupported tag, index, group, invariant | column silently **dropped**; `ERROR` on stderr and in the run log | header ≠ requested labels |
 | `Vm`, `Anp`, `At` (catalogued, undefined in this JAR) | dropped like any unknown index | same |
 | bare `MI`/`SI`/`TI` | **renamed** to the configured bins (`MI50`) after an `ERROR` | header ≠ requested labels |
-| undefined-index `…_NO_…` tag directly after an `ES` tag (e.g. `Mw_ES_ALA_N1`, `Vm_NO_PRT_N1`) | the ES column is **silently replaced by the NO column**: label *and values* change (46.29 → 71) | header ≠ requested labels |
+| undefined-index `…_NO_…` tag directly after an `ES` tag (e.g. `Mw_ES_ALA_N1`, `Vm_NO_PRT_N1`) | the ES column is **silently replaced by the NO column**: label *and values* change (46.29 → 71); general rule in section 7.3 | header ≠ requested labels |
 | lowercase / digit / `-` / `*` in a sequence | `NullPointerException`; the bad record **and every later record** are lost | row count < the "N proteins will be processed" line; ids ≠ expected |
 | FASTA header with trailing space | same abort as above | same |
 | FASTA header containing a tab | row has one extra field | field count ≠ header |
@@ -50,7 +50,7 @@ Every scenario below exits **0** and prints ` *** Calculations for these configu
 
 ## 4. What the engine accepts as input
 
-**IDL tags** are exactly `INDEX_MODIFIER_GROUP_INVARIANT`, case-exact. Rejected (dropped): group-first order (`PRT_Mw_NO_N1`), the double-underscore labels of group-major project output (`PRT_Mw_NO__N1`), 3- or 5-field tags, lowercase index/modifier, unknown modifier, `N150`. `MI25`/`MI100` are accepted as labels (effect on binning is **not** yet verified; see C02). Tolerated: LF/CRLF, missing final newline, trailing space on a tag. Dropped with an `ERROR`: blank lines, leading space, UTF-8 BOM (folded into the first tag), `#` comments. Duplicate tags produce duplicate columns.
+**IDL tags** are exactly `INDEX_MODIFIER_GROUP_INVARIANT`, case-exact. Rejected (dropped): group-first order (`PRT_Mw_NO_N1`), the double-underscore labels of group-major project output (`PRT_Mw_NO__N1`), 3- or 5-field tags, lowercase index/modifier, unknown modifier, `N150`. `MI25`/`MI100` are accepted as labels (they set the binning; see section 7.2). Tolerated: LF/CRLF, missing final newline, trailing space on a tag. Dropped with an `ERROR`: blank lines, leading space, UTF-8 BOM (folded into the first tag), `#` comments. Duplicate tags produce duplicate columns.
 
 **Projects** accept CRLF and reject a UTF-8 BOM (`Format error in the project`). `outputOrder` selects labels: `true` → `INDEX_NO_GROUP_INV` (index-major), `false` → `GROUP_INDEX_NO__INV` (group-major, **double underscore**, not valid IDL tags). Unknown ids are dropped with a message. `datasetType` values `fasta`, `FASTA`, `true`, `false`, `1`, `0` all read FASTA files; only `pdb` switches (meaning of booleans for PDB data is unresolved).
 
@@ -65,16 +65,101 @@ Every scenario below exits **0** and prints ` *** Calculations for these configu
 1. Validate and **pre-normalize** all inputs: ASCII identifiers without tab/leading/trailing space, **globally unique**, uppercase `ACDEFGHIKLMNPQRSTVWY` (plus the verified `X/U/B` decision), `.fasta` extension, no subdirectories, at least one record.
 2. Run in a **fresh isolated working directory** with the three resources and a **fresh output directory**; write IDL/project files itself (LF, no BOM, index-first tags with explicit bin suffixes, ES tags never adjacent to engine-undefined tags).
 3. Treat exit status and banner as irrelevant. After the run require, in order: output file exists and is non-empty; header **exactly equals** the requested labels; ids equal the submitted ids (order-insensitive across files); every token passes the strict parser; stderr and the run log contain no `ERROR`/`Exception`; no stray resource-missing messages.
+   Every row must also have exactly as many fields as the header (section 7.4).
 4. Always pass `-Djava.awt.headless=true`, explicit `-p/-o` (or `-f/-i/-x/-o`), a bounded timeout and process-tree cleanup.
 5. Do not infer equivalence between project-order and IDL labels (`__` forms are not IDL tags).
 
-## 7. Package changes made in C01
+## 7. Parameters, modifiers and resources (checkpoint C02)
 
-`read_pdc_idl()`/`write_pdc_idl()` now reject group-first tags and bare `MI`/`SI`/`TI` (`protdcal_unsupported_tag_form`), and both configuration readers reject a leading UTF-8 BOM. The semantic helpers `pdc_parse_tag()`/`pdc_validate_idl_tags()` are unchanged and still parse those forms. The semantic parser also still accepts engine-undefined indices such as `Vm`; catching them is a runner (expected-versus-actual) responsibility.
+Pinned by [tests/testthat/test-native-parameters.R](tests/testthat/test-native-parameters.R). Same scope as above: sequence-only, one JAR, Windows.
 
-## 8. Unresolved after C01 (carried forward)
+### 7.1 What `parameter.cfg` controls
 
-- **C02:** whether `MI25`/`MI100`/`TI50` suffixes actually change binning and how that interacts with `parameter.cfg` `intervals`; effect of every other `parameter.cfg` key on IDL; `ES`/other modifier parameters; custom property/group resources; why the ES→NO rewrite happens and whether other modifier/error combinations trigger it.
+| Setting | IDL run | Project run |
+|---|---|---|
+| `decimalNumbers` | **used** (`-1` = raw doubles) | ignored; options field 1 is used |
+| `geometricMeanOption` | **used** (`G` only) | ignored; options field **2** |
+| `armonicMeanOption` | **used** (`M` only) | ignored; options field **3** |
+| `intervals` | only for a bare `MI`/`SI`/`TI` (refused by the package) | ignored; the project's `bins` value |
+| `k`, `subGraphNumber`, `windexID` | ignored: the tag carries them | ignored; the project's `K`, `SubG`, `windexID` |
+| `outputOrder` | ignored | ignored; options field 6 |
+| `t_cont`, `s_cont`, `n`, `percentArea`, `dHSG` | no effect on sequence tags (3D use untested, C07) | `parameter.cfg` ignored; effect of the project values untested |
+
+- The project header calls options fields 2 and 3 `harmonicMeanType,geometricMeanType`, but the engine applies field 2 to the **geometric** and field 3 to the **harmonic** mean.
+- Zero policies: `0` skips zeros but still counts them; `1` gives `G = 0` and leaves `M` as in option 0 (the help says `-9999`); `2` removes zeros. An all-zero group gives `G = 0`, `M = -9999`. Out-of-range options are accepted silently and give 0.
+- The file is **positional**: key names are ignored. An extra line shifts all later values **without any message**. A missing line or missing `[Parameter]` line discards the whole file, and a malformed value resets that key; both print an `ERROR` on stderr and exit 0. The engine's built-in default precision is raw doubles, not 3 decimals.
+
+### 7.2 Bin suffixes
+
+`MI<k>`, `SI<k>`, `TI<k>` really set the binning. With width `w = (max - min) / k`, values fall into left-closed bins `[min + i*w, min + (i+1)*w)`, so the **maximum occupies an extra bin (k + 1 bins)**, unlike the published k-bin formula. `TI = N * MI`, `SI = MI / log2(N)`.
+
+**Unresolved:** when a value lies on a bin edge (the maximum always does), floating-point rounding decides its bin. No single formula tried reproduced every such case; results were repeatable in this environment. Do not reimplement these invariants without solving this.
+
+Malformed counts: `MI050` becomes `MI50`; `MIx` becomes `MIx50` with zeros; `MI0` is accepted; **`MI-5` never terminates**. The package rejects all of them.
+
+### 7.3 Modifiers
+
+| Project `windexID` | IDL tag | Modified value of residue i (verified) |
+|---|---|---|
+| -1 | `NO` | x_i |
+| 0 | `AC<k>` (k = project `K`) | x_i * (x_{i-k} + x_{i+k}); **only at distance exactly k**; x_i if neither exists |
+| 1 | `GR<k>` | as `AC<k>`, divided by k*N; x_i (undivided) if neither neighbour exists |
+| 2 | `KH<m>` (m = project `SubG`) | sum over all segments of 1..m residues containing i of (product of x)^(1/(2 * length)) |
+| 3 | `IB` | (N-1)/2 * sum over adjacent j of (S_i S_j)^(-1/2), with S_i = x_i + adjacent values |
+| 4 | `ES` | x_i + sum over j of (x_i - x_j) / (\|i-j\| + 1)^2; no parameter |
+
+The models were checked against `Mw` (all values positive). How `KH` and `IB` treat zero or negative values was **not** established (C05).
+
+- `AC`, `GR`, `KH` without a parameter and `GV2` are dropped. `ES2`, `IB2`, `NO3`, `AC05`, `KH0` keep their label and return **zeros**; `GR0` returns `-9999`.
+- **Modifier overwrite.** An *undefined index* gives its modifier to the tag before it, whatever that tag was: `Mw_AC2_ALA_N1` then `Vm_NO_...` returns `Mw_NO_ALA_N1`; `Mw_NO_ALA_N1` then `Vm_ES_...` returns `Mw_ES_ALA_N1`. This generalizes the ES to NO case of section 3. Unknown groups, invariants and modifiers do not cause it. Why the engine does this is unknown.
+- Residue-type groups are limited to `N1`-`N3` only for built-in properties with `NO`; `Mw_ES_ALA_Ar` works. `Mw_NO_ALA_Ar` is dropped from an IDL **with no message at all**.
+
+### 7.4 Short proteins
+
+| Case | IDL | Project |
+|---|---|---|
+| `KH<m>`, protein shorter than m | `0.000` plus `ERROR` | the **unmodified** value under the `KH<m>` label |
+| same, with an `MI`/`SI`/`TI` column (length > 1) | the cell is **omitted**: the row is short and later values shift left | not tested |
+| `IB`, two-residue protein | exception; the **protein is missing** from the table | not tested |
+
+### 7.5 Custom properties and groups
+
+- `PropertyIndices.idx`: first line skipped as a heading; the 20 values are **positional** (`ALA ARG ASN ASP CYS GLN GLU GLY HIS ILE LEU LYS MET PHE PRO SER THR TRP TYR VAL`), whatever the heading says. A trailing blank line or non-numeric value aborts the run, including built-in descriptors; missing values become 0 with `ERROR` lines. Built-in names win over a custom property of the same name, and the first duplicate wins, both silently.
+- `groups.gdm`: `RangeGroup <name>`, a description line (may be blank), `from chain to chain` lines, `END Group`, and a final `FINISH` line. Groups are **sequence positions**, not residue types; out of range gives `-9999`. Without `FINISH`, project runs produce nothing.
+- IDL tags use custom names directly; projects need the property under `user-defined:`. Names containing `_` cannot be used in tags.
+
+## 8. What a reproducible inference context must contain
+
+For the sequence descriptors tested, a project's column labels (`outputOrder=true`) used as an IDL reproduced the project's table **exactly** for all six modifier settings (5 indices, 3 groups, all 23 invariants, 2 proteins, custom bins) and for a custom property and group. That holds only with all of:
+
+1. the ordered tags, index-first, with explicit modifier parameters and bin counts;
+2. precision and both zero policies, written as a complete 13-key `parameter.cfg` in the original order (project field 2 to `geometricMeanOption`, field 3 to `armonicMeanOption`);
+3. the exact bytes of `PropertyIndices.idx` and `groups.gdm`: the same label with other content gives other numbers and no warning;
+4. the JAR SHA-256 (and recorded Java version and platform);
+5. input type and the input rules of section 6.
+
+**Replay blockers** (refuse, do not approximate):
+
+- `KH<m>` when any protein is shorter than m: project and IDL disagree.
+- `IB` on two-residue proteins, and any modifier parameter of 0 or with leading zeros.
+- Labels from `outputOrder=false`, which are not IDL tags.
+- Any engine, Java or platform other than the recorded one, until compared: bin-edge rounding is not specified.
+- All 3D descriptors: `t_cont`, `s_cont`, `n`, `percentArea` and `dHSG` do not appear in tags and are uncharacterized there (C07).
+
+### Additional runner requirements from C02
+
+Enforce a hard timeout; generate `parameter.cfg`, `PropertyIndices.idx` and `groups.gdm` rather than copying user text; reject custom names that contain `_`, duplicate each other or match a built-in; check that every protein and every cell is present; and reject engine-undefined indices **before** launch, because they corrupt their neighbour.
+
+## 9. Package changes made in C01 and C02
+
+`read_pdc_idl()`/`write_pdc_idl()` now reject group-first tags and bare `MI`/`SI`/`TI` (`protdcal_unsupported_tag_form`), and both configuration readers reject a leading UTF-8 BOM. The semantic helpers `pdc_parse_tag()`/`pdc_validate_idl_tags()` are unchanged and still parse those forms. The semantic parser also still accepts engine-undefined indices such as `Vm`; catching them is a runner responsibility.
+
+C02: `pdc_doctor(timeout = )` is documented in milliseconds but was passed to a library expecting seconds; it is now converted. `read_pdc_project()` maps options fields 2 and 3 to the geometric and harmonic settings the engine actually uses. The tag parser still accepts only `NO` and `ES`; adding `AC<k>`, `GR<k>`, `KH<m>` and `IB` is C05 work.
+
+## 10. Unresolved after C02 (carried forward)
+
+- **C05:** bin-edge rounding rule for `MI`/`SI`/`TI`; `KH`/`IB` with zero or negative values; independent formulas for the remaining invariants; `PropertyIndices.idx` and `groups.gdm` edge cases, including chains.
+- **C06:** project behavior for short proteins with `KH` plus information content and with `IB`.
 - **C03/C04:** behavior under JVM failures (out-of-memory, missing JAR, killed process), large inputs and timeouts; whether the engine ever emits `NaN/Infinity`; non-Windows identifier encoding and file-listing order; `-v`.
 - **C07:** meaning of boolean `datasetType` for PDB, structural input rules, 3D tags (all still blocked).
 - **Licensing/distribution:** unchanged (see the status document).

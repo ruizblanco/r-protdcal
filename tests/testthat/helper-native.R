@@ -1,5 +1,9 @@
 # Shared helpers for native (real-engine) tests. These run only fixed, small,
 # sequence-only inputs and are test-only; they are not the package execution API.
+# processx timeouts are in SECONDS. Some malformed tags make the engine loop
+# forever, so this bound is what keeps the suite from hanging.
+native_timeout_seconds <- 120
+
 native_environment <- function() {
   jar <- Sys.getenv("PROTDCAL_TEST_JAR", unset = "")
   java <- Sys.getenv("PROTDCAL_TEST_JAVA", unset = "")
@@ -55,7 +59,7 @@ native_fixture_run <- function(stage, mode, launch = processx::run) {
   } else {
     stop("Unknown native test mode")
   }
-  launch(stage$java, args = args, wd = stage$root, timeout = 120000,
+  launch(stage$java, args = args, wd = stage$root, timeout = native_timeout_seconds,
          error_on_status = FALSE, windows_hide_window = TRUE, cleanup_tree = TRUE)
 }
 
@@ -80,7 +84,7 @@ native_matrix_run <- function(stage, indices = NULL, groups = NULL, invariants =
   result <- processx::run(stage$java,
                           args = c("-Djava.awt.headless=true", "-Duser.language=en", "-Duser.country=US",
                                    "-jar", stage$jar, "-p", project_dir, "-o", output_dir),
-                          wd = stage$root, timeout = 120000, error_on_status = FALSE,
+                          wd = stage$root, timeout = native_timeout_seconds, error_on_status = FALSE,
                           windows_hide_window = TRUE, cleanup_tree = TRUE)
   list(result = result, indices = indices, groups = groups, invariants = invariants,
        output_dir = output_dir)
@@ -150,10 +154,11 @@ native_workspace <- function(env, fasta = NULL, idl = NULL, files = list(), reso
        jar = file.path(normalizePath(root, winslash = "/"), basename(env$jar)))
 }
 
-native_exec <- function(ws, args, wd = ws$root, locale = c("-Duser.language=en", "-Duser.country=US")) {
+native_exec <- function(ws, args, wd = ws$root, locale = c("-Duser.language=en", "-Duser.country=US"),
+                        timeout = native_timeout_seconds) {
   processx::run(ws$java,
                 args = c("-Djava.awt.headless=true", locale, "-jar", ws$jar, args),
-                wd = wd, timeout = 120000, error_on_status = FALSE,
+                wd = wd, timeout = timeout, error_on_status = FALSE,
                 windows_hide_window = TRUE, cleanup_tree = TRUE)
 }
 
@@ -205,3 +210,68 @@ native_header <- function(path) {
 native_read <- function(path, ...) read_pdc_protein_output(path, "us", ...)
 
 native_banner <- function(result) grepl("concluded correctly", result$stdout, fixed = TRUE)
+
+# ---------------------------------------------------------------------------
+# Parameter/context characterization (test-native-parameters.R).
+# ---------------------------------------------------------------------------
+native_parameter_defaults <- c(
+  t_cont = "4.0", s_cont = "8.0", n = "3.0", percentArea = "5.0", dHSG = "9.4", k = "5",
+  intervals = "50", subGraphNumber = "3", windexID = "-1", decimalNumbers = "3",
+  geometricMeanOption = "0", armonicMeanOption = "0", outputOrder = "1")
+
+native_parameter_file <- function(changes = character()) {
+  values <- native_parameter_defaults
+  stopifnot(all(names(changes) %in% names(values)))
+  values[names(changes)] <- changes
+  c("[Parameter]", paste0(names(values), "=", values))
+}
+
+# Raw tokens keyed by protein id. Rows with missing cells return "ragged"
+# rather than being silently recycled.
+native_raw_table <- function(path) {
+  fields <- strsplit(sub("\r$", "", readLines(path, warn = FALSE)), "\t", fixed = TRUE)
+  if (length(fields) < 2L) return(NULL)
+  if (any(lengths(fields) != length(fields[[1L]]))) return("ragged")
+  table <- do.call(rbind, fields[-1L])
+  dimnames(table) <- list(table[, 1L], fields[[1L]])
+  table[, -1L, drop = FALSE]
+}
+
+native_numbers <- function(table, row) {
+  stats::setNames(native_fixture_number(table[row, ]), colnames(table))
+}
+
+# Run several IDLs (named list of tags) or projects (named list of
+# native_write_project arguments plus optional `parameters` line and
+# `user_defined` properties) in ONE JVM and a fresh workspace.
+# `resources` replaces staged resource files.
+native_batch <- function(env, fasta, idls = NULL, projects = NULL,
+                         parameters = native_parameter_file(), resources = list()) {
+  ws <- native_workspace(env, fasta = fasta)
+  on.exit(unlink(ws$root, recursive = TRUE), add = TRUE)
+  resources <- c(list(parameter.cfg = parameters), resources)
+  for (name in names(resources)) writeBin(native_bytes(resources[[name]]), file.path(ws$root, name))
+  if (is.null(projects)) {
+    runs <- names(idls)
+    for (name in runs) writeBin(native_bytes(idls[[name]]), file.path(ws$root, "idl", paste0(name, ".idl")))
+    result <- native_run_idl(ws)
+  } else {
+    runs <- names(projects)
+    for (name in runs) {
+      spec <- projects[[name]]
+      extra <- names(spec) %in% c("parameters", "user_defined")
+      path <- do.call(native_write_project, c(list(ws = ws, name = name), spec[!extra]))
+      lines <- readLines(path)
+      if (!is.null(spec$parameters)) lines[[10L]] <- spec$parameters
+      if (!is.null(spec$user_defined)) {
+        lines <- append(lines, c("user-defined:", paste0(spec$user_defined, ",")), after = 4L)
+      }
+      writeLines(lines, path, useBytes = TRUE)
+    }
+    result <- native_run_project(ws)
+  }
+  paths <- vapply(stats::setNames(runs, runs), function(name) native_outputs(ws, name)$prot, character(1))
+  read <- function(reader) lapply(paths, function(path) if (is.na(path)) NULL else reader(path))
+  list(result = result, stderr = native_nonblank(result$stderr),
+       lines = read(function(path) readLines(path, warn = FALSE)), tables = read(native_raw_table))
+}

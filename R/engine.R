@@ -63,9 +63,10 @@ pdc_read_manifest <- function(jar) {
   list(main_class = main_class, classpath = classpath)
 }
 
+# `timeout` is in milliseconds; processx expects seconds.
 pdc_java_probe <- function(java, timeout) {
   processx::run(java, args = "-version", error_on_status = FALSE,
-                timeout = timeout, windows_hide_window = TRUE, cleanup_tree = TRUE)
+                timeout = timeout / 1000, windows_hide_window = TRUE, cleanup_tree = TRUE)
 }
 
 #' Diagnose an external ProtDCal installation

@@ -132,7 +132,8 @@ test_that("an undefined-index NO tag after an ES tag silently turns that ES colu
     expect_identical(names(rewritten$data), c("FASTA_NAME", "Mw_NO_ALA_N1"), info = undefined)
     expect_equal(rewritten$data$Mw_NO_ALA_N1[[1L]], 71, info = undefined)
   }
-  # Only the ES tag adjacent to the offender is affected; an ES-modified bad tag is not an offender.
+  # Only the tag adjacent to the offender is affected. It takes the offender's modifier, so an
+  # ES-modified offender leaves an ES tag unchanged (general rule: test-native-parameters.R).
   partial <- run(c("Mw_ES_ALA_N1", "Mw_ES_PRT_N1", "FOO_NO_PRT_N1"))
   expect_identical(names(partial$data), c("FASTA_NAME", "Mw_ES_ALA_N1", "Mw_NO_PRT_N1"))
   expect_identical(names(run(c("Mw_ES_ALA_N1", "FOO_ES_PRT_N1"))$data), c("FASTA_NAME", "Mw_ES_ALA_N1"))

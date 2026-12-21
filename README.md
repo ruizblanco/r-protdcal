@@ -49,7 +49,8 @@ Runtime testing of the locally supplied v4.0 JAR found that `Vm`, `Anp`, and
 `At` are listed in help material but are reported by that JAR as undefined;
 they remain visible in the catalog with that observation attached; support in
 other builds and configurations has not been resolved. The same tests found that
-residue-type groups produce only `N1`, `N2`, and `N3` columns, while property
+residue-type groups produce only `N1`, `N2`, and `N3` columns for
+unmodified built-in properties, while property
 and whole-protein groups produced the full cataloged invariant set in the test
 fixture. This observed group/invariant boundary is covered by regression tests;
 do not assume it applies to other ProtDCal builds without retesting.

@@ -165,12 +165,14 @@ read_pdc_project <- function(path) {
     pdc_abort("Project parameters or options contain invalid values.",
               class = "protdcal_parse_error", path = path)
   }
+  # The native header calls these fields harmonic, geometric; the characterized
+  # engine applies field 2 to the geometric and field 3 to the harmonic mean.
   pdc_parameters(t_cont = numeric_parameters[[1]], s_cont = numeric_parameters[[2]],
                  percent_area = numeric_parameters[[3]], dHSG = numeric_parameters[[4]],
                  n = numeric_parameters[[5]], intervals = numeric_parameters[[6]],
                  k = numeric_parameters[[7]], sub_graph_number = numeric_parameters[[8]],
-                 decimals = numeric_options[[1]], harmonic_mean_option = numeric_options[[2]],
-                 geometric_mean_option = numeric_options[[3]])
+                 decimals = numeric_options[[1]], geometric_mean_option = numeric_options[[2]],
+                 harmonic_mean_option = numeric_options[[3]])
   if (any(pdc_index_categories(indices) == "structure") && numeric_options[[4]] != -1) {
     pdc_abort("3D indices cannot use a modification operator.",
               class = "protdcal_forbidden_weighting", path = path)
