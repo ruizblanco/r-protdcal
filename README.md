@@ -68,6 +68,14 @@ JAR manifest, its declared class-path files, configuration resources, SHA-256
 fingerprints, and the Java version. It does not execute the JAR. A successful
 diagnostic does not establish engine compatibility or numerical correctness.
 
+The JAR engine needs only these files of the ProtDCal 4.5 distribution, in
+its layout: `ProtDCal.jar`, the ten JARs of `lib/` named in its manifest (the
+wrapper refuses to run if one is missing), and `parameter.cfg`, `groups.gdm` and
+`PropertyIndices.idx`, which `pdc_doctor()` checks (each run generates its own
+copies). The example structures of `Datasets/Pdb_Protein_Format` are used by
+tests and benchmarks, and `Help/pages` by the documentation; the rest of the
+distribution (GUI tools, `Utils`, example outputs) is not needed.
+
 ## Native integration tests
 
 The test suite includes small, synthetic FASTA calculations using both native

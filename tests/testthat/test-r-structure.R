@@ -91,7 +91,7 @@ test_that("torsion angles and their classes", {
 
 test_that("values equal ProtDCal 4.0 on its example structures where no correction applies", {
   skip_if_not(oracle_available(), "ProtDCal JAR not configured")
-  dir <- file.path(testthat::test_path(), "..", "..", "ProtDCal_v4_Cluster", "ProtDCal_v4_Cluster", "Datasets", "Pdb_Protein_Format")
+  dir <- file.path(testthat::test_path(), "..", "..", "ProtDCal_v4.5", "Datasets", "Pdb_Protein_Format")
   skip_if_not(dir.exists(dir), "ProtDCal example structures not available")
   # Chain A or blank only (4.0 doubles other chains, D032); no S or K (D016,
   # D017). Undefined values are NA here and -9999 in 4.0 (D026). Secondary-
