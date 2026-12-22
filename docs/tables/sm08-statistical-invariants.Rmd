@@ -53,6 +53,11 @@ Common rules:
 
 ## Skewness `S` (D016)
 
+::: {.decision}
+**Decision (2026-12-22).** For correctness the R engine includes the factor
+that the legacy engine omits; the note below describes the legacy value.
+:::
+
 The R engine computes the published formula: the standard sample skewness
 $G_1 = k_3 / k_2^{3/2}$, the ratio of the unbiased cumulant estimators (type 2
 of Joanes and Gill 1998; also the `SKEW` function of spreadsheets). It is 0

@@ -28,6 +28,21 @@ parity_compare <- function(sequences, tags, ...) {
   parity_differences(r, jar)
 }
 
+# D028: whether the JAR leaves some residue of `sequence` undivided in GR<k>
+# because its neighbours at distance k sum to exactly 1 (x * sum == x, with the
+# JAR's order of additions). `values`: residue values by one-letter code.
+parity_gr_unit_sum <- function(sequence, values, k) {
+  x <- unname(values[strsplit(sequence, "")[[1L]]])
+  n <- length(x)
+  any(vapply(seq_len(n), function(i) {
+    if (i + k > n && i - k < 1L) return(FALSE)
+    s <- 0
+    if (i + k <= n) s <- s + x[i + k]
+    if (i - k >= 1L) s <- s + x[i - k]
+    x[i] != 0 && x[i] * s == x[i]
+  }, logical(1)))
+}
+
 parity_differences <- function(r, jar) {
   m <- as.matrix(r[, -1L])
   rownames(m) <- r$id
@@ -46,14 +61,23 @@ test_that("values equal ProtDCal 4.0 for sequence descriptors without correction
                       c("NO", "AC1", "AC3", "GR2", "KH3", "IB", "ES"),
                       c("PRT", "AHR", "NPR", "PCR", "NCR", "UFR", "PLR", "BSR", "ARM", "ALA", "LYS"), invariants)
   bad <- parity_compare(sequences, tags)
-  # D007: the JAR gives 0 for KH<m> on proteins shorter than m; the R engine
-  # uses the segments that exist.
+  # D007: on the one-residue protein the JAR gives 0 for KH3 (IDL) and IB
+  # (factor 0); the R engine keeps the unmodified value, as the operators
+  # cannot be applied. D029: IB next to zero sums (Gw(U) is 0 for residues
+  # without water molecules). D028: GR2 where some neighbours sum to exactly 1.
   bad_tags <- tags[bad[, 2L]]
   bad_ids <- names(sequences)[match(rownames(bad), names(sequences))]
-  kh_short <- grepl("_KH3_", bad_tags) & bad_ids == "s1"
-  known <- (grepl("^Gw\\(U\\)_IB_", bad_tags)) | grepl("_(MI|SI|TI)[0-9]+$", bad_tags) | kh_short
+  short <- grepl("_(KH3|IB)_", bad_tags) & bad_ids == "s1"
+  bad_index <- sub("_.*$", "", bad_tags)
+  unit_sum <- grepl("_GR2_", bad_tags) & bad_index %in% names(pdc_residue_properties)
+  unit_sum[unit_sum] <- mapply(function(id, index) {
+    parity_gr_unit_sum(sequences[[id]], stats::setNames(pdc_residue_properties[[index]], pdc_aa1), 2L)
+  }, bad_ids[unit_sum], bad_index[unit_sum])
+  known <- (grepl("^Gw\\(U\\)_IB_", bad_tags)) | grepl("_(MI|SI|TI)[0-9]+$", bad_tags) | short | unit_sum
+  expect_gt(sum(unit_sum), 0L)
   expect_identical(bad_tags[!known], character())
-  expect_lt(sum(known), 0.01 * length(tags) * length(sequences))
+  # D007 and D028 are identified exactly; the other known gaps stay rare.
+  expect_lt(sum(known & !short & !unit_sum), 0.01 * length(tags) * length(sequences))
 })
 
 test_that("ECI and Pt differ from ProtDCal 4.0 only by their residue values (D018)", {
@@ -71,7 +95,11 @@ test_that("ECI and Pt differ from ProtDCal 4.0 only by their residue values (D01
     custom <- stats::setNames(list(stats::setNames(jar_columns[[index]], pdc_aa1)), paste0(index, "j"))
     r <- pdc_calculate(sequences, sub(paste0("^", index, "_"), paste0(index, "j_"), tags), properties = custom)
     names(r)[-1L] <- tags
-    expect_identical(nrow(parity_differences(r, jar)), 0L, info = index)
+    bad <- parity_differences(r, jar)
+    # D028: GR2 differs only where the JAR's neighbours sum to exactly 1.
+    hit <- vapply(sequences, parity_gr_unit_sum, logical(1), values = custom[[1L]], k = 2L)
+    allowed <- grepl("_GR2_", tags[bad[, 2L]]) & hit[rownames(bad)]
+    expect_identical(sum(!allowed), 0L, info = index)
     # ...and its built-in column does not.
     expect_gt(nrow(parity_differences(pdc_calculate(sequences, tags), jar)), 0L, label = index)
   }

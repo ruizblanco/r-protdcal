@@ -1,7 +1,10 @@
 # Modification operators ("Windex"). Each takes a residue x column matrix and
 # returns a matrix of the same shape. Formulas are those of ProtDCal 4.0 as
 # established on the JAR (NATIVE_CONTRACT.md 7.3 and the R engine probes in
-# R_ENGINE_PLAN.md); opt-in corrections give the published variants.
+# R_ENGINE_PLAN.md) and documented in docs/tables/sm10-modifiers.Rmd.
+# Rule decided by the author: an operator that cannot be applied to a residue
+# (no vicinity, too short a chain, a zero denominator) returns the residue's
+# unmodified value (D004, D007, D028, D029).
 #
 # Loops follow the natural order of the per-residue formulas, so that sums are
 # accumulated in the same order as in ProtDCal 4.0 where it is known. The last
@@ -20,44 +23,40 @@ pdc_shift_rows <- function(x, d) {
 }
 
 # AC<k>: x_i (x_{i-k} + x_{i+k}); GR<k>: the same divided by k N. A residue
-# without a neighbour at distance k keeps x_i (D004: 0 when corrected).
+# without a neighbour at distance k keeps x_i (D004, as in ProtDCal). ProtDCal
+# detects "no neighbour" in GR by comparing the product with x_i, so it also
+# leaves x_i undivided when the neighbours sum to exactly 1 (D028, corrected).
 pdc_mod_autocorrelation <- function(x, k, gravitational, ctx) {
   before <- pdc_shift_rows(x, -k)
   after <- pdc_shift_rows(x, k)
   none <- is.na(before) & is.na(after)
   total <- ifelse(is.na(before), 0, before) + ifelse(is.na(after), 0, after)
   out <- x * total
-  if (ctx$fix[["D004"]]) {
-    if (gravitational) out <- out / (k * nrow(x))
-    return(out)
-  }
-  # ProtDCal 4.0 detects "no neighbour" by comparing the product with x_i, so
-  # GR also leaves x_i undivided whenever the neighbours sum to exactly 1.
-  unchanged <- none | out == x
   if (gravitational) out <- out / (k * nrow(x))
-  out[unchanged] <- x[unchanged]
+  out[none] <- x[none]
   out
 }
 
 # KH<m>: every segment of L = 1..m consecutive residues that contains residue
-# i contributes |product of its non-zero values|^(1/(2L)); a segment of zeros
-# contributes 0. D005 (published): sqrt(|product|), zeros included.
+# i contributes |product of its non-zero values|^(1/(2L)), the square root of
+# their geometric mean (D005, as in ProtDCal); a segment of zeros contributes
+# 0. A chain shorter than m keeps its unmodified values (D007; ProtDCal does
+# this in projects and gives 0 in IDL runs).
 # Contributions are added per residue by increasing L, then by increasing start.
 pdc_mod_kier_hall <- function(x, m, ctx) {
   n <- nrow(x)
-  m <- min(m, n)
-  published <- ctx$fix[["D005"]]
+  if (m > n) return(x)
   contributions <- vector("list", m)
   product <- NULL
   nonzero <- NULL
   for (L in seq_len(m)) {
     starts <- seq_len(n - L + 1L)
     last <- x[starts + L - 1L, , drop = FALSE]
-    factor <- if (published) last else ifelse(last == 0, 1, last)
+    factor <- ifelse(last == 0, 1, last)
     product <- if (L == 1L) factor else product[starts, , drop = FALSE] * factor
     nonzero <- if (L == 1L) last != 0 else nonzero[starts, , drop = FALSE] | last != 0
     # exp(log()/2L) reproduces the last bits of ProtDCal 4.0 more often than ^.
-    contribution <- if (published) sqrt(abs(product)) else exp(log(abs(product)) / (2 * L))
+    contribution <- exp(log(abs(product)) / (2 * L))
     contribution[!nonzero] <- 0
     contributions[[L]] <- contribution
   }
@@ -74,25 +73,27 @@ pdc_mod_kier_hall <- function(x, m, ctx) {
 }
 
 # IB: (N - 1)/2 sum over adjacent j of (S_i S_j)^(-1/2), with S_i the sum of
-# |x| over residue i and its neighbours. D006 (SM-10): factor N - 1.
-# S = 0 (a residue and its neighbours all 0) makes the formula undefined.
-# ProtDCal 4.0 counts such an S as 1 next to a non-zero S and gives 0 inside
-# longer zero stretches, not symmetrically (D029). Here a residue gets 0 when
-# S is 0 on it and on all its neighbours, and S = 0 counts as 1 otherwise.
+# |x| over residue i and its neighbours. The factor is half of SM-10's because
+# each adjacent pair enters the values of both residues: summed over the chain
+# the values give SM-10's index (D006, as in ProtDCal).
+# The formula cannot be applied to a residue without neighbours (a chain of
+# one) or when one of its sums S is 0; the residue then keeps x_i (which is 0
+# in the second case, since every such S contains x_i). ProtDCal counts a zero
+# S as 1, tests zeros on a wider window, and fails on chains of one to three
+# residues (D029, D007, corrected).
 pdc_mod_ivanciuc_balaban <- function(x, ctx) {
   n <- nrow(x)
+  if (n == 1L) return(x)
   a <- abs(x)
   before <- pdc_shift_rows(a, -1L)
   after <- pdc_shift_rows(a, 1L)
   s <- a + ifelse(is.na(before), 0, before) + ifelse(is.na(after), 0, after)
   s_before <- pdc_shift_rows(s, -1L)
   s_after <- pdc_shift_rows(s, 1L)
-  isolated <- s == 0 & (is.na(s_before) | s_before == 0) & (is.na(s_after) | s_after == 0)
-  one <- function(v) ifelse(v == 0, 1, v)
-  term <- function(other) ifelse(is.na(other), 0, (one(s) * one(other))^(-1 / 2))
-  factor <- if (ctx$fix[["D006"]]) n - 1 else (n - 1) / 2
-  out <- factor * (term(s_before) + term(s_after))
-  out[isolated] <- 0
+  zero <- s == 0 | (!is.na(s_before) & s_before == 0) | (!is.na(s_after) & s_after == 0)
+  term <- function(other) ifelse(is.na(other), 0, (s * other)^(-1 / 2))
+  out <- (n - 1) / 2 * (term(s_before) + term(s_after))
+  out[zero] <- x[zero]
   out
 }
 

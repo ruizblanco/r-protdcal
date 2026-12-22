@@ -75,7 +75,9 @@ pdc_read_pdb(paths)
 in place of a column of unknown source), the skewness \code{S} and
 kurtosis \code{K} (the standard sample statistics G1 and G2), 32-bit
 overflow, the doubled residues of chains not named A, and the use of -9999
-for undefined results (\code{NA} instead). Corrections still awaiting a
+for undefined results (\code{NA} instead). A modifier that cannot be applied
+to a residue (no neighbour at the distance, a chain shorter than the
+operator, a zero denominator) returns the residue's unmodified value. Corrections still awaiting a
 decision of the ProtDCal author (status \code{open}) keep the 4.0 behavior
 unless switched on with \code{pdc_engine_r(corrections = )}. The identifiers refer to the
 discrepancy register \code{ENGINE_DISCREPANCIES.md} of the package sources.
@@ -110,7 +112,7 @@ and its parts. \code{pdc_read_fasta()}: a named character vector.
 \examples{
 seqs <- c(p1 = "MKTAYIAKQRQISFVKSHFSRQ", p2 = "GSHMLEDPV")
 pdc_calculate(seqs, c("Mw_NO_PRT_N1", "HP_AC2_NPR_Ar", "Z1_NO_PRT_K"))
-pdc_calculate(seqs, "Mw_AC2_PRT_N1", engine = pdc_engine_r(c(D004 = TRUE)))
+pdc_calculate(seqs, "Z1_NO_PRT_N1", engine = pdc_engine_r(c(D015 = TRUE)))
 \dontrun{
 pdc_calculate(seqs, "Mw_NO_PRT_N1", engine = pdc_engine_jar("ProtDCal.jar"),
               workers = 2)

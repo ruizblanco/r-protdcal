@@ -7,7 +7,7 @@
 # Every compared value is labelled with the correction that explains a
 # difference (column `correction`: D016/D017 for S and K, D018 for the GLN/GLU
 # properties and DGel (through ECI), D032-D034 for chains and secondary-structure records, D040 SUP,
-# D050 wCLQ, D052 wRWCO), or "none" when the R engine is meant to give the
+# D050 wCLQ, D052 wRWCO, D028 GR and D029 IB where the data trigger them), or "none" when the R engine is meant to give the
 # JAR's value. Undefined values agree (NA in R, -9999 in the JAR: D026).
 # Writes every value to <out_dir>/parity-values.csv and a summary per index
 # and input kind, over the values labelled "none", to
@@ -37,10 +37,41 @@ left_out_by_jar <- function(tags) {
     (parsed$modifier == "NO" & parsed$index == "Gw(U)" & parsed$group %in% pdc_fasta_unavailable_index_group$group)
 }
 
+# Unmodified residue values of the index of a tag, for the data-dependent
+# modifier corrections below.
+label_ctx <- pdc_context(NULL, list(), list(), list())
+residue_values <- function(protein, tag) {
+  if (is.null(protein$cache)) protein$cache <- new.env(parent = emptyenv())
+  req <- pdc_compile_request(paste0(sub("_.*$", "", tag), "_NO_PRT_N1"), label_ctx)
+  pdc_index_values(protein, req$bases$index[[1L]], req$bases$weight[[1L]], req$bases$family[[1L]], label_ctx)
+}
+# D028: the JAR leaves x_i undivided in GR<k> when its neighbours sum to 1.
+gr_unit_sum <- function(x, k) {
+  n <- length(x)
+  any(vapply(seq_len(n), function(i) {
+    if (i + k > n && i - k < 1L) return(FALSE)
+    s <- 0
+    if (i + k <= n) s <- s + x[i + k]
+    if (i - k >= 1L) s <- s + x[i - k]
+    isTRUE(x[i] != 0 && x[i] * s == x[i])
+  }, logical(1)))
+}
+# D029: a sum S of IB is 0 somewhere.
+ib_zero_sum <- function(x) {
+  a <- abs(x)
+  isTRUE(any(a + c(0, a[-length(a)]) + c(a[-1L], 0) == 0))
+}
+
 # The correction that explains a difference for each tag of one input.
 correction_of <- function(tags, protein) {
   parsed <- pdc_parse_descriptors(tags)
   out <- rep("none", length(tags))
+  for (tag in tags[grepl("_(GR[0-9]+|IB)_", tags)]) {
+    x <- residue_values(protein, tag)
+    k <- suppressWarnings(as.integer(sub("^.*_GR([0-9]+)_.*$", "\\1", tag)))
+    hit <- if (is.na(k)) ib_zero_sum(x) else gr_unit_sum(x, k)
+    if (hit) out[tags == tag] <- if (is.na(k)) "D029" else "D028"
+  }
   if (!is.null(protein$structure)) {
     records <- protein$structure$secondary
     ss <- c(HEX = "H", SHT = "E", TRN = "T")

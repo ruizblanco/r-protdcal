@@ -1,0 +1,170 @@
+---
+title: "Table SM-10 (R engine). Modification operators (Windex)"
+subtitle: "Counterpart of Table SM-10 of the supporting information of Ruiz-Blanco et al. (2015)"
+date: "Draft, 2026-12-22"
+output:
+  html_document:
+    css: tables.css
+    toc: true
+    mathjax: default
+---
+
+```{r setup, include = FALSE}
+source("_setup.R")
+```
+
+A modifier replaces the value $L_i$ of an index for residue $i$ by a value
+that also depends on the other residues of the chain. Modifiers work on the
+residues of a chain in sequence order, before the residues are grouped;
+invariants (Tables SM-6 to SM-9) then aggregate the modified values of a
+group. $N$ is the number of residues of the chain and $d_{ij} = |i - j|$ the
+distance between residues $i$ and $j$ along the sequence. The modifier `NO`
+leaves the values unchanged.
+
+All formulas are those of the R engine (`pdc_engine_r()`). Notes describe the
+legacy engine (the ProtDCal JAR, versions 4.0 and 4.5) where it differs. The
+identifiers (D004, ...) refer to the register `docs/ENGINE_DISCREPANCIES.md`.
+
+::: {.decision}
+**Rules decided by the author (2026-12-22).**
+
+1. *Edge cases.* An operator that cannot be applied to a residue, or meets an
+   edge case such as an empty vicinity, returns the residue's unmodified value
+   $L_i$.
+2. *Residue-level forms.* Where a published formula describes the whole
+   protein, the per-residue values are defined so that their sum over all
+   residues gives the published value. A factor that seems to deviate from
+   the published formula for this reason is intended.
+:::
+
+## Table
+
+| Acronym | Formula of the R engine | Description | Unmodified value $L_i$ when |
+|---|---|---|---|
+| `AC<k>` | $AC^k_i = L_i \sum_{j:\, d_{ij} = k} L_j = L_i \, (L_{i-k} + L_{i+k})$ | Autocorrelation at distance $k$; neighbours outside the chain are left out. | no residue at distance $k$ (D004) |
+| `GR<k>` | $GR^k_i = \dfrac{1}{kN} \, L_i \sum_{j:\, d_{ij} = k} L_j$ | Gravitational: the autocorrelation divided by the distance $k$ and by $N$ (published as $GV$). | no residue at distance $k$ (D004) |
+| `KH<m>` | $KH^m_i = \sum_{\sigma \ni i,\ |\sigma| \le m} \Big( \prod_{j \in \sigma,\ L_j \ne 0} |L_j| \Big)^{1/(2|\sigma|)}$ | Kier-Hall connectivity: $\sigma$ runs over the segments of $1$ to $m$ consecutive residues that contain $i$; a segment whose values are all 0 contributes 0. | $N < m$ (D007) |
+| `IB` | $IB_i = \dfrac{N-1}{2} \sum_{j:\, d_{ij} = 1} (S_i S_j)^{-1/2}$, with $S_i = \sum_{j:\, d_{ij} \le 1} |L_j|$ | Ivanciuc-Balaban; $S_i$ sums the absolute values of residue $i$ and its neighbours. | $N = 1$ (D007); any of the sums $S$ in the formula is 0 (D029) |
+| `ES` | $ES_i = L_i + \sum_{j \ne i} \dfrac{L_i - L_j}{(d_{ij} + 1)^2}$ | Electrotopological state. | never: the formula is defined for any chain |
+
+## `AC` and `GR`: residues without a neighbour (D004, D028)
+
+::: {.decision}
+**Decision (2026-12-22).** A residue with no residue at distance $k$ keeps its
+value, as in the legacy engine (rule 1). Table SM-10's sum would give 0. The
+legacy engine already did this, so its values do not change.
+:::
+
+::: {.legacy}
+**Legacy engine (D028).** The JAR's `GR` decides that a residue had no
+neighbour by testing whether $L_i (L_{i-k} + L_{i+k}) = L_i$. When the
+neighbours sum to exactly 1 the residue does have neighbours, but the JAR
+leaves $L_i$ undivided by $kN$. The R engine applies the operator. This
+happens for indices with values such as 0.5, or $-0.8$ and $1.8$ (`HP`).
+:::
+
+## `KH`: the root of each segment (D005, D007)
+
+::: {.decision}
+**Decision (2026-12-22).** The R engine follows the legacy engine: each
+segment contributes the square root of the geometric mean of its non-zero
+values, $\big(\prod |L_j|\big)^{1/(2|\sigma|)}$. Table SM-10 and the help
+page give the square root of the product, $\big(\prod L_j\big)^{1/2}$; that
+documentation is superseded by this table.
+:::
+
+The exponent uses the full length $|\sigma|$ of the segment even when some of
+its values are 0 and left out of the product.
+
+::: {.legacy}
+**Legacy engine (D007).** On a chain shorter than $m$ the JAR does not apply
+`KH<m>` ("the residues length is short"). A project then keeps the unmodified
+values, as the R engine does, but an IDL run reports 0.
+:::
+
+## `IB`: the factor $(N-1)/2$ (D006)
+
+::: {.decision}
+**Decision (2026-12-22).** The factor $(N-1)/2$ is intended (rule 2), and both
+engines use it.
+:::
+
+Table SM-10 gives the index of the whole chain,
+
+$$IB = (N-1) \sum_{\text{adjacent pairs } (i,\,j)} (S_i S_j)^{-1/2} .$$
+
+Each adjacent pair enters the values of both of its residues, so
+
+$$\sum_{i=1}^{N} IB_i = \frac{N-1}{2} \sum_{i=1}^{N} \sum_{j:\, d_{ij} = 1} (S_i S_j)^{-1/2} = (N-1) \sum_{\text{adjacent pairs}} (S_i S_j)^{-1/2} = IB .$$
+
+The invariant `N1` of the modified values over the whole protein therefore
+equals the published index. The help page shows yet another formula,
+$n^2 (n-1)/(n+1)$ with $L$ in place of $S$; it is superseded.
+
+## `IB`: short chains and zero sums (D007, D029)
+
+- A chain of one residue has no neighbours: the residue keeps $L_i$ (rule 1).
+- Chains of two and three residues follow the formula. For two residues,
+  $S_1 = S_2 = |L_1| + |L_2|$ and both values are $\tfrac{1}{2} / S_1$.
+- If a sum $S$ in the formula of residue $i$ is 0, the formula cannot be
+  applied and the residue keeps $L_i$ (rule 1). That value is 0, because
+  every sum in the formula of residue $i$ contains $|L_i|$.
+
+::: {.pending}
+**To confirm.** Treating zero sums as an edge case is an application of rule
+1 by the package; the author may prefer another definition. Both engines also
+sum absolute values, which keeps $S \ge 0$; Table SM-10 writes $S_i$ without
+absolute values.
+:::
+
+::: {.legacy}
+**Legacy engine (D007, D029).**
+
+- On a chain of one, the JAR returns the value itself but then multiplies it
+  by $(N-1)/2 = 0$.
+- Chains of two and three residues are lost with an
+  `IndexOutOfBoundsException`.
+- A zero sum $S$ counts as 1 (`SumVertex2`, `SumVertex3`), so zero residues
+  beside a block of non-zero values get non-zero values.
+- A residue gets "undefined" (left out of the sums, which looks like 0) only
+  when it and its neighbours up to distance 2 are all 0. At the chain ends
+  the test checks fewer residues, which makes the result asymmetric.
+
+For a custom index with $L = 0$ for A and 3 for R, `IB` of the sequence
+`RAAAAAAA` is $3.5\,(1/3,\ 1/3 + 1/\sqrt{3},\ 1/\sqrt{3} + 1,\ 0, \dots)$ in the
+JAR and $3.5\,(1/3,\ 0,\ 0,\ 0, \dots)$ in the R engine.
+:::
+
+## Worked example
+
+`HP` of the sequence `MKTAYIAK` (residue values, then the modified values
+computed by the R engine):
+
+```{r example}
+protein <- pdc_as_proteins(c(p = "MKTAYIAK"))[[1L]]
+ctx <- pdc_context(NULL, list(), list(), list())
+x <- matrix(pdc_index_values(protein, "HP", NA, "property", ctx))
+mods <- list(AC1 = c("AC", 1), GR2 = c("GR", 2), KH3 = c("KH", 3), IB = c("IB", NA), ES = c("ES", NA))
+table <- data.frame(Residue = strsplit("MKTAYIAK", "")[[1L]], HP = x[, 1L])
+for (name in names(mods)) {
+  table[[name]] <- pdc_apply_modifier(x, mods[[name]][[1L]], as.integer(mods[[name]][[2L]]), ctx)[, 1L]
+}
+ib_values <- table$IB
+table[-1L] <- lapply(table[-1L], function(v) signif(v, 5))
+md_table(table)
+```
+
+```{r ib-sum, include = FALSE}
+s <- abs(x[, 1L]) + c(0, abs(x[-8L, 1L])) + c(abs(x[-1L, 1L]), 0)
+ib_published <- (8 - 1) * sum((s[-8L] * s[-1L])^(-1 / 2))
+stopifnot(isTRUE(all.equal(sum(ib_values), ib_published, tolerance = 1e-12)))
+```
+
+The `IB` values sum to `r signif(ib_published, 6)`, the index of Table SM-10
+for the whole chain (with the absolute values of the R engine).
+
+## Reference
+
+Ruiz-Blanco, Y.B., Paz, W., Green, J. and Marrero-Ponce, Y. (2015) ProtDCal:
+a program to compute general-purpose-numerical descriptors for sequences and
+3D-structures of proteins. *BMC Bioinformatics*, 16, 162.

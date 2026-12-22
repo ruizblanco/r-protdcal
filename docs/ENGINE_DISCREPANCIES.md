@@ -8,7 +8,11 @@
 
 **Evidence.** `[C]` = tests/testthat/test-jar-native-contract.R, `[P]` = test-jar-native-parameters.R, `[F]` = test-jar-native-formulas.R, `[X]` = test-jar-native-execution.R, `[R]` = test-jar-native-run.R, `[M]` = test-jar-moments.R (mathematics only, no engine), `[E]` = test-r-engine.R (R engine, values read from the JAR), `[Q]` = test-r-engine-parity.R (R engine against the JAR), `[S]` = test-r-structure.R and test-r-surface.R (structures), `[A]` = benchmarks/residue-parity.R (residue values of the 4.5 residue table against the R engine, five chain-A structures and 2CI2), `[D]` = the decompiled source code of ProtDCal 4.5 and of the development build (section "Causes in the source code"), with benchmarks/jar-source-repro.R where a cause was confirmed by recomputing the JAR's values. "Bytecode" means that the cause was also read in the disassembled class file.
 
-**Status:** *confirmed* = source location and engine behavior both checked; *suspected* = one side still open.
+**Status:** *confirmed* = source location and engine behavior both checked; *suspected* = one side still open. *decided* = the author has decided what is intended.
+
+**Rules decided by the author (2026-12-22).**
+- *Modifiers:* an operator that cannot be applied to a residue, or meets an edge case such as an empty vicinity, returns the residue's unmodified value.
+- *Residue-level forms of published formulas:* the per-residue values are defined so that their sum over the whole protein gives the published value. A factor that seems to deviate from a published formula for this reason (D006) is intended: the R engine keeps it and the documentation explains it.
 
 ## ProtDCal 4.5 and the development code
 
@@ -24,13 +28,13 @@
 | D017 | Kurtosis `K`: running totals instead of fourth powers | implementation bug | all `K` | confirmed, formula known |
 | D027 | Integer overflow | implementation bug | `K` of more than 1,292 residues | confirmed |
 | D018 | GLN/GLU property values exchanged | data error, in paper, help and engine | `IP`, `Pa`, `Pb`, `Z1`-`Z3`, `ECI` (and `DGel` through `ECI`); `Pt` of unknown source; `ISA` correct | confirmed for seven; `Pt` decided |
-| D005 | `KH` exponent | bug or documentation error | all `KH`, m > 1 | confirmed |
-| D016 | Skewness `S` factor (n - 1)/n | implementation bug, probable | all `S` | confirmed, formula known |
-| D006 | `IB` factor | bug or documentation error | all `IB` (factor 2) | confirmed |
+| D005 | `KH` exponent | documentation error (decided: the engine is intended) | all `KH`, m > 1 | confirmed, decided |
+| D016 | Skewness `S` factor (n - 1)/n | implementation bug (decided) | all `S` | confirmed, decided |
+| D006 | `IB` factor | documentation error (decided: per-residue form of SM-10) | all `IB` (factor 2) | confirmed, decided |
 | D015 | `N1`, `N3` without absolute value | sources contradict | `N1`, `N3` of signed indices | confirmed |
 | D001 | k + 1 information bins | undocumented | most `MI`, `SI`, `TI` | confirmed |
-| D004 | `AC`/`GR` residues without a neighbour | undocumented | `AC`, `GR` near the ends | confirmed |
-| D007 | Short proteins with `KH`, `IB` | implementation bug | proteins shorter than m; two residues | confirmed |
+| D004 | `AC`/`GR` residues without a neighbour | undocumented (decided: the engine is intended) | `AC`, `GR` near the ends | confirmed, decided |
+| D007 | Short proteins with `KH`, `IB` | implementation bug | proteins shorter than m; one to three residues | confirmed, R engine per the modifier rule |
 | D008 | Undefined index changes its neighbour | implementation bug | wrong modifier used | confirmed |
 | D010 | Dropped tag mislabels later bins | implementation bug | labels only | confirmed |
 | D002 | Order of the mean options | documentation error or bug | `G`, `M` with zeros | confirmed |
@@ -48,8 +52,8 @@
 | D024 | `G` of negative values | ambiguous source | `G` of signed indices | confirmed |
 | D025 | Custom property names starting with `w` | implementation bug | IDL runs abort | confirmed |
 | D026 | -9999 is both a value and a code | undocumented | custom properties; results equal to -9999 | confirmed |
-| D028 | `GR` keeps x when the neighbours sum to exactly 1 | implementation bug | rare `GR` values | confirmed |
-| D029 | `IB` next to zero values | undocumented | `IB` of indices with zeros | confirmed, rule read in the source |
+| D028 | `GR` keeps x when the neighbours sum to exactly 1 | implementation bug | rare `GR` values | confirmed, corrected per the modifier rule |
+| D029 | `IB` next to zero values | undocumented | `IB` of indices with zeros | confirmed, rule read in the source; R engine per the modifier rule |
 | D030 | Custom range ending after the last residue | undocumented | custom groups, short proteins | confirmed |
 | D031 | TAE section of projects is `cdk:`, not `cdk indices:` | documentation error | TAE in projects | confirmed |
 | D032 | Chains other than `A` counted twice | implementation bug | every descriptor of `PRT`, residue and property groups of such structures | confirmed |
@@ -67,7 +71,7 @@
 | D044 | `Gc(F)` is not calculated; the catalog's `DGc(F)` is a residue `DGconf` | implementation gap | `Gc(F)` | confirmed |
 | D045 | `DGel`: kel = 7.607573 and the radius of gyration | documentation differs | `DGel` (its `ECI` values also D018) | confirmed |
 | D046 | `DGLJ`: kLJ = 63.9809 | documentation differs | `DGLJ` | confirmed |
-| D047 | `lnFD` divides by N - 1 - x | documentation differs | `lnFD` | confirmed |
+| D047 | `lnFD` divides by N - 1 - x | help page differs; the SI agrees with the engine | `lnFD` | confirmed |
 | D048 | `wDHBd`: the bond search stops at the first bond of either kind | implementation bug, with D038 | `wDHBd`, `DGHBd` and the functions that contain it | confirmed, reproduced exactly |
 | D049 | Project functions: constants and formulas of 4.0 | documentation differs | `DGfold`, `DGwat`, `DGconf`, `DGpack`, `ln(kf)`, `DGscr`, `DGHBd` | formulas read in the source |
 | D050 | `wCLQ` divides by the connected pairs only | implementation bug | `wCLQ` | confirmed |
@@ -154,6 +158,7 @@ Read in the decompiled 4.5 source `[D]` (class names of package `uclv.camdbir.pr
 - **Engine:** the unmodified value is kept (not divided by k*N either). `Mw_AC2_PRT_N1` of the protein `AC` is 174; the formula gives 0. `[P]`
 - **Type:** undocumented behavior. **Impact:** proteins shorter than 2k + 1 residues have such residues; quantities of different dimension (x and x^2) are then mixed.
 - **Resolution:** document it, or return 0.
+- **Decision (2026-12-22):** the unmodified value is intended (modifier rule above). The R engine keeps it, without a switch; the documentation is corrected (`docs/tables/sm10-modifiers.Rmd`).
 - **Agreement:** the exact-distance condition, and the division by both N and the distance in `GR` (published as `GV`), match SM-10.
 
 ### D005 - `KH` has an additional root
@@ -161,19 +166,22 @@ Read in the decompiled 4.5 source `[D]` (class names of package `uclv.camdbir.pr
 - **Engine:** each segment of n residues contributes product^(1/(2n)). `[P]`
 - **Type:** implementation bug or documentation error. **Impact:** all `KH<m>` with m > 1. A segment of ALA and CYS (`Mw` 71 and 103) contributes 9.25 instead of 85.5. The Paper reports that this operator "produces the top relevant descriptors" (discussion of Figure 5).
 - **Resolution:** author decision. Changing the engine changes all published `KH` values; changing the documentation does not.
+- **Decision (2026-12-22):** the engine is intended: each segment contributes the square root of the geometric mean of its non-zero values. The R engine keeps it, without a switch; only the documentation changes (`docs/tables/sm10-modifiers.Rmd`).
 
 ### D006 - `IB` factor
 - **Source:** SI Table SM-10: (N - 1) times the sum over adjacent residues of (S_i S_j)^(-1/2). The help image shows a different formula: n^2 (n - 1)/(n + 1), with L instead of S.
 - **Engine:** (N - 1)/2 times the SM-10 sum. `[P]`
 - **Type:** bug or documentation error; the sources also contradict each other. **Impact:** exactly half of SM-10, for every `IB` value.
 - **Resolution:** correct both documents to the engine, unless the author prefers SM-10.
+- **Decision (2026-12-22):** the engine is intended. SM-10's formula is the index of the whole protein, a sum over adjacent pairs; each pair enters the values of both of its residues, so the per-residue factor (N - 1)/2 makes the sum over all residues equal SM-10 (residue-level rule above). The R engine keeps it, without a switch.
 
 ### D007 - `KH` and `IB` on short proteins
 - **Source:** no restriction is documented.
 - **Engine:** `KH<m>` for a protein shorter than m gives 0 plus an `ERROR` in an IDL run, but the *unmodified* value under the `KH` label in a project run (174 instead of 0 for `AC`, m = 3). With an information-content column the cell is omitted and later values shift left. `IB` loses two-residue proteins completely (`IndexOutOfBoundsException`). `[P]`
 - **Also:** `IB` fails the same way for three-residue proteins (`IndexOutOfBoundsException` in `WindexFunctions.getValueIvanciuc`, index 3 of size 3, from the stack trace); four residues work. `[Q]`
 - **Type:** implementation bug. **Resolution:** define the result (segments up to the protein length are well defined) and use it.
-- **R engine:** uses the definition: `KH<m>` sums the segments that exist, `IB` is calculated for any length.
+- **Source code `[D]`:** `KierHall` catches the exception of `getAllSubGraphs` and logs that the operator "dont be apply ... because the residues lenght is short": the value is not written, so a project keeps the unmodified value and an IDL run reports 0. `getValueIvanciuc` returns the value itself for a chain of one (multiplied by the factor (N - 1)/2 = 0 afterwards); chains of two and three fail only because positions 0 and 1 read residue `pos + 2`.
+- **R engine (modifier rule, 2026-12-22):** `KH<m>` on a chain shorter than m keeps the unmodified values, as the engine intends in projects; `IB` keeps the unmodified value on a chain of one and follows the formula on chains of two and three. `[E]`, `[Q]`
 
 ### D008 - An undefined index changes the modifier of the tag before it
 - **Source:** not documented.
@@ -202,6 +210,7 @@ Read in the decompiled 4.5 source `[D]` (class names of package `uclv.camdbir.pr
 - **How it was found:** from output alone, sum(d_i^3) / (S * V^(3/2)) equals n - 2 for 14 sizes from 3 to 150 (published: (n - 1)(n - 2)/n). Confirmed in the bytecode (`Statistics.S_Skewness`). `[F]`
 - **Type:** probable implementation bug (n in place of n - 1). **Impact:** all `S`.
 - **Resolution:** replace n by n - 1 in the denominator. Existing values can be corrected without the engine: multiply by n/(n - 1). See also D027 for very large sizes.
+- **Decision (2026-12-22):** the missing factor is incorporated in the R engine; the documentation notes its absence in the legacy engine.
 - **R engine:** the published G1 (applied correction), documented with the legacy behaviour in `docs/tables/sm08-statistical-invariants.Rmd`. `[E]`
 
 ### D017 - Kurtosis is not a kurtosis
@@ -299,13 +308,14 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Source:** SI Table SM-10: x_i (x_{i-k} + x_{i+k}) / (k N).
 - **Engine:** the engine decides whether a residue had a neighbour at distance k by comparing the product with the unmodified value. When the neighbours sum to exactly 1 the product equals x_i, and the residue is treated as having no neighbour: x_i is kept, undivided. `Pt` of KPAVNQIIQPVV, position 11 (neighbours 0.47 + 0.53 = 1): `GR2` gives 0.47 instead of 0.47/24. `AC` is not affected because there the result is the same either way. `[E]`
 - **Type:** implementation bug. **Impact:** rare, but frequent for indices with values such as 0, 0.5, 1.
-- **R engine:** reproduces it by default; the open correction `D004` (residues without neighbours) also removes it.
+- **R engine (modifier rule, 2026-12-22):** the residue has neighbours, so the operator is applied: x_i (x_{i-k} + x_{i+k}) / (k N). Applied correction. `[E]`, `[Q]` (differences from the JAR only where its neighbours sum to exactly 1).
 
 ### D029 - `IB` next to zero values
 - **Source:** SI Table SM-10 defines S_i as the sum of x over residue i and its neighbours and divides by (S_i S_j)^(1/2); it says nothing about S = 0.
 - **Engine:** absolute values are summed. A pair with S = 0 contributes as if S were 1, but residues whose own S is 0 get 0 instead, except one residue beside each block of nonzero values, on the side toward the centre of the protein. Example (custom index A = 0, R = 3, divided by 3.5): `RAAAAAAA` gives 1/3, 1/3 + 1/sqrt(3), 1/sqrt(3) + 1, 0, 0, 0, 0, 0; `AARAAAAA` gives 0, 1/sqrt(3) + 1/3, 2/3, 1/3 + 1/sqrt(3), 1/sqrt(3) + 1, 0, 0, 0. An all-zero protein gives 0. `[E]`
 - **Type:** undocumented. **Cause (source `[D]`):** the zero test and the formula use different windows; see "Causes in the source code".
 - **R engine:** reproduces the first example and gives 1/sqrt(3) to the first residue of the second; in `[Q]` about 0.1% of the cells differ, all `Gw(U)` with `IB` (`Gw(U)` is 0 for residues without water molecules).
+- **R engine (modifier rule, 2026-12-22):** where a sum S in the residue's formula is 0 the formula cannot be applied, and the residue keeps its unmodified value. That value is 0, because each such S contains x_i. So only residues whose sums are all non-zero get a formula value: `RAAAAAAA` gives 3.5 (1/3, 0, 0, ...), `AARAAAAA` 3.5 (0, 0, 2/3, 0, ...). The JAR's values for the zero residues beside a non-zero block (S = 0 counted as 1) are not reproduced. This applies the rule to zero sums; the author may confirm or choose another definition. `[E]`
 - **Resolution:** author decision on the intended definition for zero sums.
 
 ### D030 - Custom range ending after the last residue
@@ -450,7 +460,8 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 ### D047 - `lnFD` divides by N - 1 - x
 - **Source:** help *lnFD*: lnFD_i = −Σ_{|j−i|>1} |j−i| / d_ij³ / (N − x), x = 1 for the terminal residues and 2 for the others.
 - **Engine:** the denominator is N − 1 − x; d_ij is the C-alpha distance (the help calls it topological). Exact for five proteins. `[S]`
-- **Type:** documentation differs. **R engine:** N − 1 − x; the open correction `D047` gives the help's N − x. Pending author decision.
+- **SI Table SM-3** defines x as 2 for the terminal residues and 3 for the others, so its N − x equals the engine's N − 1 − x: N − x is the number of residues j in the sum (all but i and its neighbours). Only the help page differs. (Found 2026-12-22.)
+- **Type:** help page differs from the SI and the engine. **R engine:** N − 1 − x; the open correction `D047` gives the help's N − x. Pending author decision; the SI supports the engine.
 
 ### D048 - `wDHBd`: the bond search stops at the first bond of either kind
 - **Source:** help *wDHBd*: ΔHbd_i = ω_i (δ_N + δ_O), δ_X = 0.5 when the backbone atom X has no accessible area and no hydrogen bond.

@@ -94,31 +94,48 @@ test_that("modifiers reproduce residue values read from the JAR", {
     got <- pdc_apply_modifier(x, m[[1L]], as.integer(m[[2L]]), ctx)[, 1L]
     expect_equal(got, unname(jar[name, ]), tolerance = 1e-6, info = name)
   }
-  # GR keeps x_i when the neighbours sum to exactly 1 (JAR: Pt of KPAVNQIIQPVV, position 11,
-  # with the JAR's Pt column; the R engine's Pt is Levitt's LEVM780103, D018).
+  # The JAR's GR keeps x_i when the neighbours sum to exactly 1 (Pt of KPAVNQIIQPVV, position 11,
+  # with the JAR's Pt column; the R engine's Pt is Levitt's LEVM780103, D018). The residue has
+  # neighbours, so the R engine applies the operator (D028).
   jar_pt <- stats::setNames(c(0.78, 0.88, 1.28, 1.41, 0.8, 1, 0.97, 1.64, 0.69, 0.51, 0.59, 0.96, 0.39, 0.58, 1.91, 1.33,
                               1.03, 0.75, 1.05, 0.47), pdc_aa1)
   pt_ctx <- engine_ctx(properties = list(ptj = jar_pt))
   pt <- matrix(pdc_index_values(one_protein("KPAVNQIIQPVV"), "ptj", NA, "custom", pt_ctx))
-  expect_equal(pdc_apply_modifier(pt, "GR", 2L, pt_ctx)[11L, 1L], 0.47)
-  expect_equal(pdc_apply_modifier(pt, "GR", 2L, engine_ctx(c(D004 = TRUE), properties = list(ptj = jar_pt)))[11L, 1L],
-               0.47 / 24)
+  expect_equal(pdc_apply_modifier(pt, "GR", 2L, pt_ctx)[11L, 1L], 0.47 / 24)  # JAR: 0.47
+  # Without a neighbour at distance k the value is kept (D004, decided as in ProtDCal).
+  expect_identical(pdc_calculate(c(p = "AC"), c("Mw_AC2_PRT_N1", "Mw_GR2_PRT_N1"))[1, -1L],
+                   data.frame(Mw_AC2_PRT_N1 = 174, Mw_GR2_PRT_N1 = 174))
 })
 
-test_that("IB with zero neighbourhoods follows the closest rule found (D029)", {
+test_that("IB keeps the unmodified value where it cannot be applied (D029, D007)", {
   s <- custom_values(c(0, 3), c("A", "R"))
   ctx <- engine_ctx(properties = list(s = s))
   ib <- function(sequence) {
-    pdc_apply_modifier(matrix(pdc_index_values(one_protein(sequence), "s", NA, "custom", ctx)), "IB", NA, ctx)[, 1L] / 3.5
+    pdc_apply_modifier(matrix(pdc_index_values(one_protein(sequence), "s", NA, "custom", ctx)), "IB", NA, ctx)[, 1L]
   }
-  # JAR: RAAAAAAA -> 0.3333 0.9107 1.5774 0 0 0 0 0 (exactly reproduced).
-  expect_equal(ib("RAAAAAAA"), c(1 / 3, 1 / 3 + 1 / sqrt(3), 1 / sqrt(3) + 1, 0, 0, 0, 0, 0))
-  # JAR: AARAAAAA -> 0 0.9107 0.6667 0.9107 1.5774 0 0 0. The R engine also
-  # gives 1/sqrt(3) to the first residue; the JAR gives 0 (known difference).
-  got <- ib("AARAAAAA")
-  expect_equal(got[-1L], c(1 / sqrt(3) + 1 / 3, 2 / 3, 1 / 3 + 1 / sqrt(3), 1 / sqrt(3) + 1, 0, 0, 0))
-  expect_equal(got[[1L]], 1 / sqrt(3))
+  # A residue with a zero sum S among its terms keeps its value, which is 0.
+  # JAR: RAAAAAAA -> 3.5 * (1/3, 1/3 + 1/sqrt(3), 1/sqrt(3) + 1, 0, ...), counting S = 0 as 1.
+  expect_equal(ib("RAAAAAAA") / 3.5, c(1 / 3, 0, 0, 0, 0, 0, 0, 0))
+  # JAR: AARAAAAA -> 3.5 * (0, 1/sqrt(3) + 1/3, 2/3, 1/3 + 1/sqrt(3), 1/sqrt(3) + 1, 0, 0, 0).
+  expect_equal(ib("AARAAAAA") / 3.5, c(0, 0, 2 / 3, 0, 0, 0, 0, 0))
   expect_identical(ib("AAAAAAAA"), rep(0, 8))
+  # Without zeros the values follow the formula, and summed over the chain they
+  # give the IB index of SI Table SM-10 (factor (N - 1)/2 per residue, D006).
+  v <- c(2, 5, 1, 4)
+  s4 <- c(v[1] + v[2], v[1] + v[2] + v[3], v[2] + v[3] + v[4], v[3] + v[4])
+  got <- pdc_apply_modifier(matrix(v), "IB", NA, ctx)[, 1L]
+  expect_equal(sum(got), (4 - 1) * sum((s4[-4] * s4[-1])^(-1 / 2)))
+  # A chain of one has no vicinity: the value is kept (the JAR's factor 0 gives 0).
+  expect_identical(pdc_apply_modifier(matrix(7), "IB", NA, ctx)[, 1L], 7)
+  # Chains of two and three residues (lost by the JAR) follow the formula.
+  expect_equal(pdc_apply_modifier(matrix(c(2, 5)), "IB", NA, ctx)[, 1L], c(0.5, 0.5) / 7)
+})
+
+test_that("KH on a chain shorter than m keeps the unmodified values (D007)", {
+  got <- pdc_calculate(c(p = "AC"), c("Mw_KH3_PRT_N1", "Mw_KH2_PRT_N1", "Mw_NO_PRT_N1"))
+  expect_identical(got$Mw_KH3_PRT_N1, got$Mw_NO_PRT_N1)  # JAR: 0 in IDL runs, 174 in projects
+  # KH2 of AC: each residue has its own segment and the pair: sqrt(x) + (71 * 103)^(1/4).
+  expect_equal(got$Mw_KH2_PRT_N1, sqrt(71) + sqrt(103) + 2 * (71 * 103)^(1 / 4))
 })
 
 test_that("invariants reproduce the JAR's edge cases and undefined values", {
@@ -222,17 +239,17 @@ test_that("opt-in corrections change only their own descriptors", {
     other <- pdc_calculate(seqs, tags, engine = pdc_engine_r(stats::setNames(TRUE, id)))
     names(base)[-1L][vapply(names(base)[-1L], function(t) !isTRUE(all.equal(base[[t]], other[[t]])), logical(1))]
   }
-  expect_identical(changed("D005"), "Mw_KH3_PRT_N1")
-  expect_identical(changed("D006"), "Mw_IB_PRT_N1")
   expect_identical(changed("D015"), c("Z1_NO_PRT_N1", "Z1_NO_PRT_N3"))
   expect_identical(changed("D001"), "Mw_NO_PRT_MI7")
-  expect_identical(changed("D004"), "Mw_AC12_PRT_N1")
-  expect_equal(pdc_calculate(seqs, "Mw_IB_PRT_N1", engine = pdc_engine_r(c(D006 = TRUE)))[[2L]], 2 * base$Mw_IB_PRT_N1)
+  # Decided as ProtDCal's behaviour: no switch.
+  for (id in c("D004", "D005", "D006")) {
+    expect_error(pdc_engine_r(stats::setNames(TRUE, id)), "decided by the author", class = "protdcal_invalid_argument")
+  }
   expect_error(pdc_corrections(c(D999 = TRUE)), "Unknown corrections", class = "protdcal_invalid_argument")
   expect_error(pdc_engine_r(c(D017 = FALSE)), "always corrected",
                class = "protdcal_invalid_argument")
-  registry <- pdc_corrections(c(D005 = TRUE))
-  expect_identical(registry$applied, registry$status == "applied" | registry$id == "D005")
+  registry <- pdc_corrections(c(D015 = TRUE))
+  expect_identical(registry$applied, registry$status == "applied" | registry$id == "D015")
 })
 
 test_that("custom properties and groups are validated and used", {

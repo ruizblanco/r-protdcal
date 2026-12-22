@@ -26,6 +26,9 @@ Conventions:
   never change its values.
 - Identifiers such as D017 refer to the register of discrepancies,
   `docs/ENGINE_DISCREPANCIES.md`, which gives the evidence for each.
+- General rules decided by the author: a modifier that cannot be applied to
+  a residue returns its unmodified value; residue-level forms of published
+  formulas sum to the published value over the protein (see SM-10).
 - Boxes:
 
 ::: {.decision}
@@ -58,7 +61,7 @@ rendered (`Rscript docs/tables/render.R`, output in `docs/tables/_html`).
 | SM-7 | Means `Ar`, `P2`, `P3`, `G`, `M` | to do | D002, D003, D011, D024 |
 | SM-8 | Statistical invariants | [sm08-statistical-invariants](sm08-statistical-invariants.html) | D016, D017, D027 decided; D019, D020 documented; D060 open |
 | SM-9 | Information content `MI`, `TI`, `SI` | to do | D001 |
-| SM-10 | Modifiers (`AC`, `GR`, `KH`, `ES`, `IB`) | to do | D004, D005, D006, D007, D028, D029, D058 |
+| SM-10 | Modifiers (`AC`, `GR`, `KH`, `ES`, `IB`) | [sm10-modifiers](sm10-modifiers.html) | D004, D005, D006 decided (the legacy engine is intended); D007, D028 per the modifier rule; D029 to confirm; D058 to do |
 | SM-11 | Groups | to do | D022, D030, D032-D034, D040, D041 |
 
 Entries that concern only the files, labels or messages of the legacy engine

@@ -171,10 +171,10 @@ and its IDL give identical values (tested), which the JAR does not guarantee
 | D044 | applied | Gc(F) is not calculated |
 | D050 | applied | wCLQ divides by the weights of connected pairs only |
 | D052 | applied | wRWCO is not calculated |
+| D007 | applied | KH<m> gives 0 for proteins shorter than m (IDL); IB loses proteins of one to three residues (R: unmodified value where the operator cannot be applied) |
+| D028 | applied | GR leaves x_i undivided when its neighbours sum to exactly 1 |
+| D029 | applied | IB counts a zero vicinity sum as 1 (R: unmodified value, 0; to confirm) |
 | D001 | open | Information content uses k + 1 bins (the maximum gets its own bin) |
-| D004 | open | AC and GR keep the unmodified value of residues without a neighbour at distance k |
-| D005 | open | KH: each segment contributes product^(1/(2L)) instead of the square root of the product |
-| D006 | open | IB: factor (N - 1)/2 instead of N - 1 |
 | D015 | open | N1 and N3 sum signed values instead of absolute values |
 | D024 | open | Geometric mean of a negative product: signed root instead of undefined |
 | D030 | open | A custom range that ends after the last residue is ignored instead of truncated |
@@ -183,10 +183,18 @@ and its IDL give identical values (tested), which the JAR does not guarantee
 | D036 | open | wCO ignores the sequence separation of the contact order |
 | D060 | open | I50 of a one-residue group is the value itself; the SI's P75 - P25 gives 0 |
 
+D004 (AC and GR keep the value of residues without a neighbour), D005 (KH:
+square root of the geometric mean of each segment) and D006 (IB factor
+(N - 1)/2, the per-residue form of SM-10) were decided as intended: the R
+engine keeps ProtDCal's behaviour without a switch, and asking for one is an
+error that says so. Two general rules decided by the author apply to all
+modifiers and residue-level formulas (register, "Rules decided by the
+author").
+
 Applied corrections cannot be switched off (`pdc_engine_r(c(D018 = FALSE))` is
 an error that points to the JAR engine). The decided corrections are
 documented table by table in `docs/tables/` (R Markdown counterparts of the
-SI tables, with notes on the legacy engine); SM-4 and SM-8 are written. Open corrections are switched on with
+SI tables, with notes on the legacy engine); SM-4, SM-8 and SM-10 are written. Open corrections are switched on with
 `pdc_engine_r(corrections = c(D005 = TRUE))`.
 
 Constants and rules recovered from the JAR where it differs from the help
@@ -205,18 +213,21 @@ the chain-B structure 2CI2; every structure index, weights `None`, `HP`, `Mw`,
 the correction that explains a difference, if any; values and a per-index
 summary are written to `.local/parity/`.
 
-**Result: 172,152 values. 59,696 are changed by an applied correction (D018
-42,028, with `ECI`, `Pt` and `DGel`; D016/D017 15,568; D032 1,320; D034 300;
-D050 240; D052 240). Of the 112,456 values no correction touches, 98.88 % are
-exact (relative difference ≤ 1e-9) and 99.10 % within 1 %.** (Rerun on
-2026-12-22 after `ECI` and `Pt` joined D018; before, with the JAR's columns,
-`ECI` and `Pt` were exact everywhere and `DGel` behaved like `DGLJ`.)
+**Result: 172,152 values. 61,976 are changed by an applied correction (D018
+42,028, with `ECI`, `Pt` and `DGel`; D016/D017 15,568; D032 1,320; D029 1,254;
+D028 1,026; D034 300; D050 240; D052 240). D028 and D029 are labelled only
+where the data trigger them (`GR` with neighbours summing to exactly 1, `IB`
+with a zero sum). Of the 110,176 values no correction touches, 99.07 % are
+exact (relative difference ≤ 1e-9) and 99.27 % within 1 %.** (Rerun on
+2026-12-22 after the second round of decisions; before, with the JAR's
+columns, `ECI` and `Pt` were exact everywhere and `DGel` behaved like
+`DGLJ`.)
 
 | Agreement (values without corrections) | Indices |
 |---|---|
-| exact everywhere | `Mw`, `ISA`, `Xi`, `Ap`, `Gs(U)`; every contact index (`wNc`, `wCO`, `wLCO`, `wCTP`, `wFLC`, `wNLC`, `wR2`; `wCLQ` and `wRWCO` are corrected) with every weight; torsion classes `wPhi*`, `wPsi*`; `Gw(F)`, `DGw` |
+| exact everywhere | `Mw`, `ISA`, `Xi`, `Ap`, `Gs(U)`, `Gw(U)`, `W(U)`; every contact index (`wNc`, `wCO`, `wLCO`, `wCTP`, `wFLC`, `wNLC`, `wR2`; `wCLQ` and `wRWCO` are corrected) with every weight; torsion classes `wPhi*`, `wPsi*`; `Gw(F)`, `DGw` |
 | exact except named cases (≥ 99.7 %) | `HP`, `DHf`, `L1-9`, TAE indices: `CV` and `DE` of groups whose values are all equal (the JAR's variance is rounding noise there), `IB` next to zero values (D029), information content when a value lies exactly on a bin edge (D001 ties) |
-| 95-99.5 % | `Gw(U)`, `W(U)` (`IB`, D001 ties); `DGLJ`, `DGtor`, `lnFD`, `Phi`, `Psi` (exact on `PRT` and secondary-structure groups, differ on `INT` groups, whose membership follows the areas, D038) |
+| 95-99.5 % | `DGLJ`, `DGtor`, `lnFD`, `Phi`, `Psi` (exact on `PRT` and secondary-structure groups, differ on `INT` groups, whose membership follows the areas, D038) |
 | follow the areas (D038) | `HBd` 89 %, `W(F)` 82 %, `wSp` 87 % (residues near the surface threshold); `A`, `DA`, `DAnp`, `Gs(F)`, `DGs` approximate (typically 7-12 % for `A`) |
 | not reproduced | `wDHBd` (D048) |
 
@@ -346,6 +357,6 @@ should be fixed in a 4.5.x release.
 | `test-jar-*.R` | `dev`'s tests of the JAR wrapper, unchanged | partly |
 
 Full suite (`bash .local/suite.sh`, JAR engine ProtDCal 4.5 required): 29 files,
-211 blocks, 6,131 expectations passed, none failed or skipped (after the first round of decisions, 2026-12-22).
+212 blocks, 6,135 expectations passed, none failed or skipped (after the second round of decisions, 2026-12-22).
 `R CMD check`: one NOTE about the License field, inherited from `dev` (tests inside
 the check: 6,095 passed, 2 skipped where the JAR or the example data are needed).
