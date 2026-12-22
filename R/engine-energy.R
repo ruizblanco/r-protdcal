@@ -98,8 +98,7 @@ pdc_energy_index <- function(protein, index, weight, ctx) {
       -rowSums(fd) / (n - (if (ctx$fix[["D047"]]) 0 else 1) - x)
     },
     "Gc(F)" = {
-      # D044: ProtDCal 4.0 has no Gc(F) (projects refuse it; IDL prints 0).
-      if (!ctx$fix[["D044"]]) return(rep(0, n))
+      # The help's formula; ProtDCal 4.0 has no Gc(F) (projects refuse it; IDL prints 0, D044).
       ca <- s$backbone$CA
       r2 <- colSums((t(ca) - ca[1L, ])^2)
       k <- seq_len(n) - 1
@@ -113,8 +112,8 @@ pdc_energy_index <- function(protein, index, weight, ctx) {
 # Project functions: protein-level values in the folding model of Ruiz-Blanco
 # et al. (2013), following the help pages. Recovered constants of ProtDCal
 # 4.0: knp = 0.078953 (help 0.074095) and DGconf = 5.15456 dN (2.08 k RT with
-# k RT = 2.47815). DGpack, ln(kf), DGscr and DGfold of 4.0 are not reproduced:
-# corrected mode uses the help's formulas, legacy mode gives -9999 (D049).
+# k RT = 2.47815). DGpack, ln(kf), DGscr and DGfold follow the help's
+# formulas; their ProtDCal 4.0 values could not be reproduced (D049).
 pdc_knp <- 0.078953
 pdc_kconf <- 5.15456
 pdc_fold_weights <- c(w1 = 0.089938, w2 = 0.283830, w3 = 10.21)
@@ -159,13 +158,12 @@ pdc_protein_functions <- function(protein, functions, ctx) {
   if (!length(functions)) return(numeric())
   if (is.null(protein$structure)) return(rep(NA_real_, length(functions)))
   total <- function(index) sum(pdc_structure_index(protein, index, NA_character_, ctx))
-  doubled <- !is.null(protein$structure$residue_count)
   n <- nrow(protein$structure$backbone$CA)
   terms <- new.env(parent = emptyenv())
   get <- function(name) {
     if (!exists(name, envir = terms, inherits = FALSE)) {
       value <- switch(name,
-        DGconf = pdc_kconf * pdc_conf_dn(protein) * (if (doubled) 2 else 1),
+        DGconf = pdc_kconf * pdc_conf_dn(protein),
         DGwat = {
           danp <- pdc_structure_index(protein, "DAnp", NA_character_, ctx)
           np <- protein$residues %in% pdc_nonpolar_aromatic
@@ -174,7 +172,7 @@ pdc_protein_functions <- function(protein, functions, ctx) {
         DGpack = total("DGLJ") + total("DGel"),
         DGHBd = {
           u <- pdc_unbalanced_backbone(protein)
-          (9.21 * sum(u$N) + 19.05 * sum(u$O)) * (if (doubled) 2 else 1)
+          9.21 * sum(u$N) + 19.05 * sum(u$O)
         },
         DGtor = total("DGtor"),
         DGscr = get("DGwat") + get("DGpack") + get("DGtor") + get("DGHBd"),
@@ -189,12 +187,5 @@ pdc_protein_functions <- function(protein, functions, ctx) {
     }
     get0(name, envir = terms, inherits = FALSE)
   }
-  # D049: legacy mode does not invent values it cannot reproduce.
-  if (ctx$mode == "legacy") {
-    return(vapply(functions, function(f) if (f %in% pdc_functions_unreproduced) NA_real_ else get(f), numeric(1), USE.NAMES = FALSE))
-  }
   vapply(functions, get, numeric(1), USE.NAMES = FALSE)
 }
-
-# Functions whose ProtDCal 4.0 values the R engine cannot reproduce (D049).
-pdc_functions_unreproduced <- c("DGpack", "ln(kf)", "DGscr", "DGfold")

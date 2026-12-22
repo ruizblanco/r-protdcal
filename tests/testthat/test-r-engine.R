@@ -1,10 +1,10 @@
-# The R engine without Java: grammar, formulas, modes and validation.
+# The R engine without Java: grammar, formulas, corrections and validation.
 # Numbers marked "JAR" were read from ProtDCal 4.0 at raw precision in the R
-# engine probes (R_ENGINE_PLAN.md, findings log); they pin legacy behavior
-# where no engine is available.
+# engine probes (R_ENGINE_PLAN.md, findings log); they pin the behaviour the R
+# engine shares with ProtDCal 4.0 where no engine is available.
 
-engine_ctx <- function(mode = "legacy", corrections = NULL, properties = list(), groups = list(), settings = list()) {
-  pdc_context(mode, corrections, properties, groups, settings)
+engine_ctx <- function(corrections = NULL, properties = list(), groups = list(), settings = list()) {
+  pdc_context(corrections, properties, groups, settings)
 }
 one_protein <- function(sequence) pdc_as_proteins(c(p = sequence))[[1L]]
 custom_values <- function(values, letters) {
@@ -48,25 +48,24 @@ test_that("the catalog lists every family and the residue tables are complete", 
   expect_identical(as.vector(table(index$family)[c("property", "tae", "sequence_thermo", "structure_thermo", "topographic", "contact")]),
                    c(15L, 146L, 3L, 10L, 6L, 17L))
   expect_false(anyDuplicated(index$id) > 0)
-  expect_true(all(lengths(pdc_legacy_properties) == 20L) && all(lengths(pdc_tae_properties) == 20L))
+  expect_true(all(lengths(pdc_residue_properties) == 20L) && all(lengths(pdc_tae_properties) == 20L))
   expect_identical(nrow(pdc_catalog_r("invariant")), 23L)
   expect_identical(nrow(pdc_catalog_r("group")), 20L + 11L + 1L + 6L)
   expect_identical(pdc_water_count, c(0, 5, 4, 4, 0, 4, 4, 0, 2, 0, 0, 3, 0, 0, 0, 3, 3, 1, 2, 0))
   expect_equal(pdc_rt, 8.314 * 298.15 / 1000, tolerance = 1e-4)
   # Gs(U) = HP * A^U.
-  expect_equal(pdc_gs_unfolded, pdc_legacy_properties$HP * pdc_area_unfolded, tolerance = 1e-12)
+  expect_equal(pdc_gs_unfolded, pdc_residue_properties$HP * pdc_area_unfolded, tolerance = 1e-12)
 })
 
-test_that("GLN and GLU are exchanged back in corrected mode only (D018)", {
+test_that("GLN and GLU have their own values in IP, Pa, Pb and Z1-Z3 (D018)", {
   seqs <- c(q = "Q", e = "E")
-  tags <- paste0(c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "Mw", "HP", "Pt"), "_NO_PRT_N1")
-  legacy <- pdc_calculate(seqs, tags, mode = "legacy")
-  corrected <- pdc_calculate(seqs, tags)
-  expect_identical(unlist(legacy[1, 2:7], use.names = FALSE), c(3.22, 1.44, 0.75, 3.08, 0.39, -0.07))
-  expect_identical(unlist(corrected[1, 2:7], use.names = FALSE), c(5.65, 1.27, 0.80, 2.18, 0.53, -1.14))
-  expect_identical(unlist(corrected[2, 2:7], use.names = FALSE), unlist(legacy[1, 2:7], use.names = FALSE))
-  expect_identical(corrected[, 8:10], legacy[, 8:10])
-  expect_identical(pdc_corrections("corrected", c(D018 = FALSE))$applied[1], FALSE)
+  tags <- paste0(c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "Mw", "HP"), "_NO_PRT_N1")
+  got <- pdc_calculate(seqs, tags)
+  # JAR: GLN 3.22 1.44 0.75 3.08 0.39 -0.07 and GLU 5.65 1.27 0.80 2.18 0.53 -1.14 (exchanged).
+  expect_identical(unlist(got[1, 2:7], use.names = FALSE), c(5.65, 1.27, 0.80, 2.18, 0.53, -1.14))
+  expect_identical(unlist(got[2, 2:7], use.names = FALSE), c(3.22, 1.44, 0.75, 3.08, 0.39, -0.07))
+  expect_identical(unlist(got[, 8:9], use.names = FALSE), c(128, 129, -3.5, -3.5))
+  expect_error(pdc_corrections(c(D018 = FALSE)), "always corrected", class = "protdcal_invalid_argument")
 })
 
 test_that("modifiers reproduce residue values read from the JAR", {
@@ -92,7 +91,7 @@ test_that("modifiers reproduce residue values read from the JAR", {
   # GR keeps x_i when the neighbours sum to exactly 1 (JAR: Pt of KPAVNQIIQPVV, position 11).
   pt <- matrix(pdc_index_values(one_protein("KPAVNQIIQPVV"), "Pt", NA, "property", ctx))
   expect_equal(pdc_apply_modifier(pt, "GR", 2L, ctx)[11L, 1L], 0.47)
-  expect_equal(pdc_apply_modifier(pt, "GR", 2L, engine_ctx("corrected", c(D004 = TRUE)))[11L, 1L], 0.47 / 24)
+  expect_equal(pdc_apply_modifier(pt, "GR", 2L, engine_ctx(c(D004 = TRUE)))[11L, 1L], 0.47 / 24)
 })
 
 test_that("IB with zero neighbourhoods follows the closest rule found (D029)", {
@@ -112,12 +111,13 @@ test_that("IB with zero neighbourhoods follows the closest rule found (D029)", {
 })
 
 test_that("invariants reproduce the JAR's edge cases and undefined values", {
-  # s: A=0, R=2, N=-3, D=5, C=0. JAR values, legacy mode (-9999 = undefined).
+  # s: A=0, R=2, N=-3, D=5, C=0. JAR values (-9999 = undefined); the columns
+  # S and K are replaced below by the published G1 and G2 (D016, D017).
   s <- custom_values(c(0, 2, -3, 5, 0), c("A", "R", "N", "D", "C"))
   inv <- c("N1", "N2", "N3", "Ar", "P2", "P3", "M", "G", "V", "CV", "Q3", "S", "RA", "MN", "K", "Q1", "MX", "DE", "Q2", "I50",
            "SI5", "MI5", "TI5")
   seqs <- c(one = "R", two = "RN", four = "RNDR", const = "GGGG", zeros = "AACR", negodd = "NNNR", allzero = "AC")
-  got <- pdc_calculate(seqs, paste0("s_NO_PRT_", inv), mode = "legacy", properties = list(s = s))
+  got <- pdc_calculate(seqs, paste0("s_NO_PRT_", inv), properties = list(s = s))
   jar <- rbind(
     one = c(2, 2, 2, 2, 2, 2, 2, 2, -9999, -9999, 2, -9999, 0, 2, -9999, 2, 2, -9999, 2, 2, -9999, -9999, -9999),
     two = c(-1, 3.605551, -2.668402, -0.5, 2.549510, -2.117912, 12, -2.449490, 12.5, -7.071068, 2, -9999, 5, -3, -9999,
@@ -130,78 +130,52 @@ test_that("invariants reproduce the JAR's edge cases and undefined values", {
     negodd = c(-7, 5.5677644, -4.1793392, -1.75, 2.7838822, -2.6328187, -8, -2.7108060, 6.25, -1.4285714, 2, 1.5, 5, -3,
                79.4166667, -3, 2, 2.5, -3, 5, 0.4056391, 0.8112781, 3.2451125),
     allzero = c(0, 0, 0, 0, 0, 0, -9999, 0, 0, -9999, 0, -9999, 0, 0, -9999, 0, 0, 0, 0, 0, 0, 0, 0))
+  jar[jar == -9999] <- NA
+  values <- list(four = c(2, -3, 5, 2), zeros = c(0, 0, 0, 2), negodd = c(-3, -3, -3, 2))
+  for (id in names(values)) {
+    jar[id, inv == "S"] <- published_skewness(values[[id]])
+    jar[id, inv == "K"] <- published_kurtosis(values[[id]])
+  }
   expect_equal(unname(as.matrix(got[, -1L])), unname(jar), tolerance = 1e-6)
-  # Empty group: everything undefined.
-  empty <- pdc_calculate(c(a = "AC"), paste0("s_NO_TRP_", inv), mode = "legacy", properties = list(s = s))
-  expect_true(all(unlist(empty[, -1L]) == -9999))
-  # Corrected mode reports undefined values as NA.
-  expect_true(all(is.na(unlist(pdc_calculate(c(a = "AC"), paste0("s_NO_TRP_", inv), properties = list(s = s))[, -1L]))))
+  # Empty group: everything undefined (NA; ProtDCal 4.0 writes -9999, D026).
+  empty <- pdc_calculate(c(a = "AC"), paste0("s_NO_TRP_", inv), properties = list(s = s))
+  expect_true(all(is.na(unlist(empty[, -1L]))))
 })
 
-test_that("corrected S and K are the standard G1 and G2; legacy keeps the JAR formulas", {
+test_that("S and K are the standard G1 and G2, without overflow (D016, D017, D027)", {
   set.seed(3)
   values <- stats::setNames(round(stats::rnorm(20), 2), pdc_aa1)
   sequence <- paste(sample(pdc_aa1, 60, replace = TRUE), collapse = "")
   x <- unname(values[strsplit(sequence, "")[[1L]]])
-  corrected <- pdc_calculate(c(p = sequence), c("v_NO_PRT_S", "v_NO_PRT_K"), properties = list(v = values))
-  expect_equal(corrected$v_NO_PRT_S, published_skewness(x), tolerance = 1e-12)
-  expect_equal(corrected$v_NO_PRT_K, published_kurtosis(x), tolerance = 1e-12)
-  legacy <- pdc_calculate(c(p = sequence), c("v_NO_PRT_S", "v_NO_PRT_K"), mode = "legacy", properties = list(v = values))
-  visit <- pdc_group_rows(one_protein(sequence), "PRT", NA, engine_ctx(), TRUE)
-  expect_equal(legacy$v_NO_PRT_S, engine_skewness(x), tolerance = 1e-12)
-  expect_equal(legacy$v_NO_PRT_K, engine_kurtosis(x[visit]), tolerance = 1e-12)
-  # The legacy kurtosis overflows from 1,293 residues (D027); corrected does not.
+  got <- pdc_calculate(c(p = sequence), c("v_NO_PRT_S", "v_NO_PRT_K"), properties = list(v = values))
+  expect_equal(got$v_NO_PRT_S, published_skewness(x), tolerance = 1e-12)
+  expect_equal(got$v_NO_PRT_K, published_kurtosis(x), tolerance = 1e-12)
+  # K does not depend on the order of the residues (ProtDCal 4.0's does).
+  shuffled <- paste(rev(strsplit(sequence, "")[[1L]]), collapse = "")
+  expect_equal(pdc_calculate(c(p = shuffled), "v_NO_PRT_K", properties = list(v = values))$v_NO_PRT_K, got$v_NO_PRT_K,
+               tolerance = 1e-12)
+  # ProtDCal 4.0's K overflows from 1,293 residues; this one does not.
   long <- paste(rep_len(pdc_aa1, 1293), collapse = "")
   y <- unname(values[strsplit(long, "")[[1L]]])
-  order_long <- pdc_group_rows(one_protein(long), "PRT", NA, engine_ctx(), TRUE)
-  k <- pdc_calculate(c(p = long), "v_NO_PRT_K", mode = "legacy", properties = list(v = values))$v_NO_PRT_K
-  expect_equal(k, engine_kurtosis(y[order_long]), tolerance = 1e-10)
-  expect_false(isTRUE(all.equal(k, engine_kurtosis(y[order_long], wrap = prod))))
   expect_equal(pdc_calculate(c(p = long), "v_NO_PRT_K", properties = list(v = values))$v_NO_PRT_K, published_kurtosis(y),
                tolerance = 1e-10)
 })
 
-test_that("legacy visiting order follows the Java hash table and the group's residue order", {
-  expect_identical(pdc_java_hash("A0"), 2063)
-  expect_identical(pdc_java_hash("polygenelubricants"), 0)  # Integer.MIN_VALUE, sign bit masked
-  # The model validated against the JAR on dev (test-native-formulas.R).
-  model <- function(letters) {
-    size <- 11
-    slots <- vector("list", size)
-    put <- function(key) {
-      hash <- Reduce(function(h, code) (h * 31 + code) %% 2^32, utf8ToInt(key), 0) %% 2^31
-      slot <- hash %% size + 1
-      slots[[slot]] <<- c(key, slots[[slot]])
-    }
-    keys <- c("", paste0(letters, seq_along(letters) - 1L))
-    for (i in seq_along(keys)) {
-      if (i - 1 >= floor(size * 0.75)) {
-        old <- slots
-        size <- 2 * size + 1
-        slots <- vector("list", size)
-        for (slot in rev(seq_along(old))) for (key in old[[slot]]) put(key)
-      }
-      put(keys[[i]])
-    }
-    order <- match(unlist(rev(slots)), keys) - 1L
-    order[order > 0L]
-  }
-  set.seed(5)
-  for (n in c(1, 2, 8, 9, 30, 200)) {
-    letters <- sample(pdc_aa1, n, replace = TRUE)
-    expect_identical(pdc_hashtable_order(letters), model(letters), info = n)
-  }
-  protein <- one_protein("KAQELKAH")
-  rows <- pdc_group_rows(protein, "AHR", NA, engine_ctx(), TRUE)
-  expect_identical(protein$residues[rows], c("A", "A", "Q", "K", "K", "H", "E", "L")[order(match(c("A", "A", "Q", "K", "K", "H", "E", "L"), strsplit("ALMCQKHE", "")[[1L]]))])
-  expect_identical(pdc_group_rows(protein, "AHR", NA, engine_ctx(), FALSE), 1:8)
+test_that("groups hold their residues in sequence order", {
+  protein <- one_protein("KAQELKAHGW")
+  expect_identical(pdc_group_rows(protein, "AHR", NA, engine_ctx()), 1:8)
+  expect_identical(pdc_group_rows(protein, "LYS", NA, engine_ctx()), c(1L, 6L))
+  expect_identical(pdc_group_rows(protein, "UFR", NA, engine_ctx()), 9L)
+  expect_identical(pdc_group_rows(protein, "PRT", NA, engine_ctx()), 1:10)
+  expect_identical(pdc_group_rows(protein, "TRP", NA, engine_ctx()), 10L)
+  expect_identical(pdc_group_rows(protein, "CYS", NA, engine_ctx()), integer())
 })
 
 test_that("mean options and the geometric mean follow ProtDCal 4.0", {
   s <- custom_values(c(0, 2, -3), c("A", "R", "N"))
   tags <- c("s_NO_PRT_G", "s_NO_PRT_M")
   run <- function(g, h, sequence = "AARN") {
-    unlist(pdc_calculate(c(p = sequence), tags, mode = "legacy", properties = list(s = s),
+    unlist(pdc_calculate(c(p = sequence), tags, properties = list(s = s),
                          settings = list(geometric_zero = g, harmonic_zero = h))[, -1L])
   }
   expect_equal(run(0, 0), c(-(6^(1 / 4)), 4 / (1 / 2 - 1 / 3)), ignore_attr = TRUE)
@@ -209,7 +183,7 @@ test_that("mean options and the geometric mean follow ProtDCal 4.0", {
   expect_equal(run(2, 2), c(-(6^(1 / 2)), 2 / (1 / 2 - 1 / 3)), ignore_attr = TRUE)
   # No overflow: roots are taken before the product (JAR: Mw_AC1_PRT_G finite).
   long <- paste(rep("W", 400), collapse = "")
-  expect_equal(pdc_calculate(c(p = long), "Mw_NO_PRT_G", mode = "legacy")$Mw_NO_PRT_G, 186)
+  expect_equal(pdc_calculate(c(p = long), "Mw_NO_PRT_G")$Mw_NO_PRT_G, 186)
   # D024 (opt-in): a negative product with an even count is undefined.
   expect_true(is.na(pdc_calculate(c(p = "RN"), "s_NO_PRT_G", corrections = c(D024 = TRUE), properties = list(s = s))$s_NO_PRT_G))
   expect_error(pdc_calculate(c(p = "AR"), "Mw_NO_PRT_G", settings = list(geometric_zero = 3)), class = "protdcal_invalid_argument")
@@ -229,16 +203,19 @@ test_that("opt-in corrections change only their own descriptors", {
   expect_identical(changed("D001"), "Mw_NO_PRT_MI7")
   expect_identical(changed("D004"), "Mw_AC12_PRT_N1")
   expect_equal(pdc_calculate(seqs, "Mw_IB_PRT_N1", corrections = c(D006 = TRUE))[[2L]], 2 * base$Mw_IB_PRT_N1)
-  expect_error(pdc_corrections("corrected", c(D999 = TRUE)), class = "protdcal_invalid_argument")
-  expect_error(pdc_calculate(c(a = "AC"), "Mw_NO_PRT_N1", mode = "fixed"), class = "protdcal_invalid_argument")
+  expect_error(pdc_corrections(c(D999 = TRUE)), "Unknown corrections", class = "protdcal_invalid_argument")
+  expect_error(pdc_calculate(c(a = "AC"), "Mw_NO_PRT_K", corrections = c(D017 = FALSE)), "always corrected",
+               class = "protdcal_invalid_argument")
+  registry <- pdc_corrections(c(D005 = TRUE))
+  expect_identical(registry$applied, registry$status == "applied" | registry$id == "D005")
 })
 
 test_that("custom properties and groups are validated and used", {
   s <- custom_values(c(10, 20), c("A", "C"))
   g <- list(first = c(1, 2), split = rbind(c(1, 1), c(4, 5)), far = c(10, 12))
   got <- pdc_calculate(c(p = "ACACA"), c("s_NO_first_N1", "s_NO_split_N1", "s_NO_far_N1", "Mw_NO_split_Ar"),
-                       mode = "legacy", properties = list(s = s), groups = g)
-  expect_identical(unlist(got[, -1L], use.names = FALSE), c(30, 10 + 20 + 10, -9999, (71 + 103 + 71) / 3))
+                       properties = list(s = s), groups = g)
+  expect_identical(unlist(got[, -1L], use.names = FALSE), c(30, 10 + 20 + 10, NA, (71 + 103 + 71) / 3))
   # D030: a range ending after the last residue is ignored (JAR), or truncated.
   tail <- list(tail = rbind(c(1, 1), c(4, 9)))
   expect_identical(pdc_calculate(c(p = "ACACA"), "s_NO_tail_N1", properties = list(s = s), groups = tail)$s_NO_tail_N1, 10)
@@ -249,8 +226,7 @@ test_that("custom properties and groups are validated and used", {
   bad_properties <- list(list(Mw = s), list(`1x` = s), list(a_b = s), list(s = s[-1]), list(s = replace(s, 1, NA)),
                          list(s = unname(s)))
   for (p in bad_properties) expect_error(pdc_calculate(c(p = "AC"), "Mw_NO_PRT_N1", properties = p), class = "protdcal_invalid_resource")
-  expect_error(pdc_calculate(c(p = "AC"), "s_NO_PRT_N1", mode = "legacy", properties = list(s = replace(s, 1, -9999))),
-               "D026", class = "protdcal_invalid_resource")
+  # -9999 is an ordinary value (ProtDCal 4.0 drops such residues, D026).
   expect_identical(pdc_calculate(c(p = "AC"), "s_NO_PRT_N1", properties = list(s = replace(s, 1, -9999)))$s_NO_PRT_N1, -9979)
   for (bad in list(list(PRT = c(1, 2)), list(g = c(2, 1)), list(g = c(0, 1)), list(g = c(1.5, 2)), list(g = "a"))) {
     expect_error(pdc_calculate(c(p = "AC"), "Mw_NO_PRT_N1", groups = bad), class = "protdcal_invalid_resource")
@@ -280,9 +256,9 @@ test_that("parallel workers give exactly the serial result", {
   seqs <- vapply(c(5, 40, 7, 90, 13, 61, 2, 33), function(n) paste(sample(pdc_aa1, n, TRUE), collapse = ""), "")
   names(seqs) <- paste0("p", seq_along(seqs))
   tags <- c("Mw_ES_PRT_K", "HP_KH3_NPR_MI7", "Gw(U)_AC2_PLR_S", "Energy_IB_PRT_Ar", "Z1_GR1_ALA_N1")
-  serial <- pdc_calculate(seqs, tags, mode = "legacy")
-  parallel <- pdc_calculate(seqs, tags, mode = "legacy", workers = 2)
+  serial <- pdc_calculate(seqs, tags)
+  parallel <- pdc_calculate(seqs, tags, workers = 2)
   expect_identical(parallel, serial)
   expect_identical(serial$id, names(seqs))
-  expect_identical(attr(serial, "mode"), "legacy")
+  expect_identical(attr(serial, "corrections"), pdc_resolve_corrections())
 })

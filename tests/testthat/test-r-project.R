@@ -44,18 +44,14 @@ test_that("a ProtDCal 4.0 project is read with its modifier, settings and order"
   expect_identical(pdc_project_read(project_file(lines))$input, "fasta")
 })
 
-test_that("legacy expansion leaves out what ProtDCal 4.0 leaves out (D022)", {
+test_that("the expansion keeps every combination, including those 4.0 leaves out (D022)", {
   p <- pdc_project(c("Gw(U)", "Mw", "W(U)", "SIK"), groups = c("PRT", "ALA", "UFR", "LYS"), invariants = c("N1", "Ar"))
-  legacy <- pdc_project_descriptors(p, "legacy")
-  corrected <- pdc_project_descriptors(p, "corrected")
-  expect_length(corrected, 4 * 4 * 2)
-  # Observed in the JAR (R_ENGINE_PLAN.md findings).
-  expect_identical(legacy[startsWith(legacy, "Gw(U)") | startsWith(legacy, "Mw")],
-                   c("Gw(U)_NO_PRT_N1", "Gw(U)_NO_PRT_Ar", "Gw(U)_NO_LYS_N1", "Gw(U)_NO_LYS_Ar",
-                     "Mw_NO_PRT_N1", "Mw_NO_PRT_Ar", "Mw_NO_ALA_N1", "Mw_NO_UFR_N1", "Mw_NO_UFR_Ar", "Mw_NO_LYS_N1"))
-  expect_identical(sum(startsWith(legacy, "W(U)") | startsWith(legacy, "SIK")), 16L)
-  p$modifier <- "AC5"
-  expect_length(pdc_project_descriptors(p, "legacy"), 32L)
+  tags <- pdc_project_descriptors(p)
+  expect_length(tags, 4 * 4 * 2)
+  # Left out by the JAR (R_ENGINE_PLAN.md findings): Mw on residue groups
+  # except N1-N3, and Gw(U) on ALA and UFR.
+  expect_true(all(c("Mw_NO_ALA_Ar", "Mw_NO_LYS_Ar", "Gw(U)_NO_ALA_N1", "Gw(U)_NO_UFR_Ar") %in% tags))
+  expect_identical(tags[1:4], c("Gw(U)_NO_PRT_N1", "Gw(U)_NO_PRT_Ar", "Gw(U)_NO_ALA_N1", "Gw(U)_NO_ALA_Ar"))
 })
 
 test_that("index order, weights, TAE, custom resources and labels follow the 4.0 output", {
@@ -92,11 +88,11 @@ test_that("index order, weights, TAE, custom resources and labels follow the 4.0
   expect_identical(pdc_project_descriptors(back), tags)
 })
 
-test_that("annotated files round-trip and carry their resources and mode", {
+test_that("annotated files round-trip and carry their resources", {
   zz <- stats::setNames(c(1.25, 2:20), pdc_aa1)
   p <- pdc_project(c("Mw", "zz"), groups = c("PRT", "g"), invariants = c("N1", "G", "TI"), modifier = "KH3",
                    properties = list(zz = zz), custom_groups = list(g = rbind(c(1, 2), c(5, 9))),
-                   settings = list(geometric_zero = 2L, bins = 10L), mode = "legacy")
+                   settings = list(geometric_zero = 2L, bins = 10L))
   path <- tempfile(fileext = ".proj")
   pdc_project_write(p, path, dialect = "annotated")
   back <- pdc_project_read(path)
@@ -105,8 +101,10 @@ test_that("annotated files round-trip and carry their resources and mode", {
   strict <- tempfile(fileext = ".proj")
   pdc_project_write(back, strict)
   again <- pdc_project_read(strict, properties = list(zz = zz), custom_groups = list(g = rbind(c(1, 2), c(5, 9))))
-  expect_identical(pdc_project_descriptors(again, "legacy"), pdc_project_descriptors(p))
-  expect_null(again$mode)
+  expect_identical(pdc_project_descriptors(again), pdc_project_descriptors(p))
+  # The calculation engine is chosen at run time, not in the project.
+  expect_error(pdc_project_read(project_file(c("engine:", "  mode = corrected", readLines(path)))), "Unknown project sections",
+               class = "protdcal_project_error")
 })
 
 test_that("the comprehensive templates parse and cover the catalog", {
@@ -120,7 +118,6 @@ test_that("the comprehensive templates parse and cover the catalog", {
     expected <- catalog$id[if (input == "fasta") !catalog$structure else TRUE]
     expect_setequal(p$indices, expected)
     expect_identical(p$invariants, pdc_catalog_r("invariant")$id)
-    expect_identical(p$mode, "corrected")
     expect_identical(p$input, input)
     # A user selection: delete lines.
     keep <- !grepl("^  (HP|Z[123]|ALA|ARG|K|S) ", lines)
@@ -161,23 +158,17 @@ test_that("calculating a project equals calculating its descriptors", {
   zz <- stats::setNames(seq(0.5, 10, by = 0.5), pdc_aa1)
   p <- pdc_project(c("Mw", "zz", "SIK"), groups = c("PRT", "ALA", "g"), invariants = c("N1", "K", "G", "MI"),
                    properties = list(zz = zz), custom_groups = list(g = c(2, 6)), settings = list(geometric_zero = 1L))
-  for (mode in c("corrected", "legacy")) {
-    got <- pdc_calculate(seqs, project = p, mode = mode)
-    want <- pdc_calculate(seqs, pdc_project_descriptors(p, mode), mode = mode, properties = list(zz = zz),
-                          groups = list(g = c(2, 6)), settings = list(geometric_zero = 1L))
-    expect_identical(got, want)
-  }
-  # The project's mode is used unless `mode` is given; a path works too.
-  p$mode <- "legacy"
+  got <- pdc_calculate(seqs, project = p)
+  want <- pdc_calculate(seqs, pdc_project_descriptors(p), properties = list(zz = zz),
+                        groups = list(g = c(2, 6)), settings = list(geometric_zero = 1L))
+  expect_identical(got, want)
+  # A path works too, and a 4.0 file plus resources given to pdc_calculate().
   path <- tempfile(fileext = ".proj")
   pdc_project_write(p, path, "annotated")
-  expect_identical(attr(pdc_calculate(seqs, project = path), "mode"), "legacy")
-  expect_identical(attr(pdc_calculate(seqs, project = path, mode = "corrected"), "mode"), "corrected")
-  # A 4.0 file plus resources given to pdc_calculate().
+  expect_identical(pdc_calculate(seqs, project = path), got)
   strict <- tempfile(fileext = ".proj")
   pdc_project_write(p, strict)
-  expect_identical(pdc_calculate(seqs, project = strict, mode = "legacy", properties = list(zz = zz), groups = list(g = c(2, 6))),
-                   pdc_calculate(seqs, project = path))
+  expect_identical(pdc_calculate(seqs, project = strict, properties = list(zz = zz), groups = list(g = c(2, 6))), got)
   expect_error(pdc_calculate(seqs, "Mw_NO_PRT_N1", project = p), class = "protdcal_invalid_argument")
 })
 
@@ -190,11 +181,14 @@ test_that("IDL files are read and written", {
   expect_error(pdc_idl_read(path), class = "protdcal_descriptor_error")
   expect_error(pdc_idl_write(c("Mw_NO_PRT_N1", "Mw_NO_PRT_N1"), path), class = "protdcal_project_error")
   p <- pdc_project(c("Mw", "HP"), groups = c("PRT", "ALA"), invariants = c("N1", "Ar"), functions = "DGfold", input = "pdb")
-  expect_warning(pdc_project_to_idl(p, path, mode = "legacy"), "Functions")
-  expect_identical(readLines(path), setdiff(pdc_project_descriptors(p, "legacy"), "DGfold"))
+  expect_warning(pdc_project_to_idl(p, path), "Functions")
+  expect_identical(readLines(path), setdiff(pdc_project_descriptors(p), "DGfold"))
 })
 
 test_that("strict project files run unchanged in ProtDCal 4.0 with the predicted columns and values", {
+  # 4.0 leaves some combinations of residue groups out (D022); values are
+  # compared where no correction applies (no S, K: D016, D017; no Z1 with
+  # GLN or GLU: D018).
   skip_if_not(oracle_available(), "ProtDCal JAR not configured")
   seqs <- c(a = "MKTAYIAKQRQISFVKSHFSRQ", b = "GSHMLEDPVAAWKL", c = "ACDEFGHIKLMNPQRSTVWY")
   zz <- stats::setNames(seq(0.5, 10, by = 0.5), pdc_aa1)
@@ -207,12 +201,18 @@ test_that("strict project files run unchanged in ProtDCal 4.0 with the predicted
     path <- tempfile(fileext = ".proj")
     pdc_project_write(p, path)
     jar <- oracle_project_lines(readLines(path), sequences = seqs, properties = list(zz = zz), groups = oracle_groups)$table
-    expect_identical(colnames(jar), pdc_project_descriptors(p, "legacy"), info = modifier)
-    r <- pdc_calculate(seqs, project = p, mode = "legacy")
+    tags <- pdc_project_descriptors(p)
+    expect_identical(colnames(jar), intersect(tags, colnames(jar)), info = modifier)
+    left_out <- setdiff(tags, colnames(jar))
+    expect_true(all(grepl("_NO_ALA_", left_out)), info = modifier)
+    if (modifier != "NO") expect_length(left_out, 0L)
+    r <- pdc_calculate(seqs, project = p)
     m <- as.matrix(r[, -1L])
     rownames(m) <- r$id
-    rel <- abs(m[rownames(jar), colnames(jar)] - jar) / pmax(1, abs(jar))
-    bad <- colnames(jar)[unique(which(rel > 1e-9, arr.ind = TRUE)[, 2L])]
+    compared <- colnames(jar)[!grepl("_(S|K)$|^Z1_", colnames(jar))]
+    rel <- abs(m[rownames(jar), compared] - jar[, compared]) / pmax(1, abs(jar[, compared]))
+    rel[is.na(m[rownames(jar), compared]) & jar[, compared] == -9999] <- 0
+    bad <- compared[unique(which(!(rel <= 1e-9), arr.ind = TRUE)[, 2L])]
     expect_identical(bad[!grepl("_(MI|TI)50$", bad)], character(), info = modifier)
   }
 })

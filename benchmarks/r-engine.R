@@ -32,12 +32,11 @@ add <- function(input, engine, workers, seconds, n, tags) {
 }
 
 for (w in c(1L, 2L, 4L)) {
-  add("FASTA", "R corrected", w, time_it(pdc_calculate(sequences, seq_tags, workers = w)), n_seq, length(seq_tags))
+  add("FASTA", "R", w, time_it(pdc_calculate(sequences, seq_tags, workers = w)), n_seq, length(seq_tags))
 }
-add("FASTA", "R legacy", 1L, time_it(pdc_calculate(sequences, seq_tags, mode = "legacy")), n_seq, length(seq_tags))
 if (length(pdbs)) {
   for (w in c(1L, 2L, 4L)) {
-    add("PDB", "R corrected", w, time_it(pdc_calculate(pdbs, pdb_tags, workers = w)), length(pdbs), length(pdb_tags))
+    add("PDB", "R", w, time_it(pdc_calculate(pdbs, pdb_tags, workers = w)), length(pdbs), length(pdb_tags))
   }
 }
 

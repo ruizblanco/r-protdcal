@@ -152,9 +152,6 @@ pdc_folded_waters <- function(protein, ctx) {
     surface <- pdc_surface_residues(protein, ctx$percent_area)
     near <- as.matrix(stats::dist(protein$structure$backbone$CA)) <= ctx$dHSG
     near[is.na(near)] <- FALSE
-    w <- surface * as.vector(near %*% (surface * nw))
-    # D032: in a doubled protein both copies of each neighbour count.
-    if (!is.null(protein$structure$residue_count)) w <- 2 * w
-    list(W = w, N = nw)
+    list(W = surface * as.vector(near %*% (surface * nw)), N = nw)
   })
 }

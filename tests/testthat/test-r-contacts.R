@@ -26,21 +26,31 @@ contact_jar <- list(
 
 contact_tags <- function(index) sprintf("%s_NO_PRT_%s", index, c("N1", "N2", "MX", "MN"))
 
-test_that("contact indices reproduce ProtDCal 4.0 (1UBQ)", {
-  tags <- unlist(lapply(names(contact_jar), contact_tags))
-  x <- unlist(pdc_calculate(contacts_ubq(), tags, mode = "legacy")[1, tags], use.names = FALSE)
-  expect_equal(x, unlist(contact_jar, use.names = FALSE), tolerance = 1e-7)
+test_that("contact indices reproduce ProtDCal 4.0 (1UBQ), except wCLQ (D050)", {
+  same <- contact_jar[!startsWith(names(contact_jar), "wCLQ")]
+  tags <- unlist(lapply(names(same), contact_tags))
+  x <- unlist(pdc_calculate(contacts_ubq(), tags)[1, tags], use.names = FALSE)
+  expect_equal(x, unlist(same, use.names = FALSE), tolerance = 1e-7)
 })
 
 test_that("corrections of the contact indices", {
   path <- contacts_ubq()
-  # D050: the help's cliquishness divides by all pairs of contacts.
+  # D050: the help's cliquishness divides by all pairs of contacts (JAR, which
+  # divides by the linked pairs only: 16 4 1 0 for N1 N2 MX MN).
   clq <- pdc_calculate(path, contact_tags("wCLQ(None)"))
+  ca <- pdc_read_pdb(path)[[1L]]$structure$backbone$CA
+  d <- as.matrix(stats::dist(ca))
+  contact <- abs(row(d) - col(d)) >= 4 & d <= 8
+  expected <- vapply(seq_len(nrow(d)), function(i) {
+    nb <- which(contact[i, ])
+    if (length(nb) < 2L) return(0)
+    mean(contact[nb, nb][upper.tri(diag(length(nb)))])
+  }, numeric(1))
+  expect_equal(clq[["wCLQ(None)_NO_PRT_N1"]], sum(expected), tolerance = 1e-12)
   expect_lt(clq[["wCLQ(None)_NO_PRT_N1"]], 16)
   expect_lte(clq[["wCLQ(None)_NO_PRT_MX"]], 1)
-  # D052: no wRWCO in 4.0; the help's sum over contacts divided by N.
-  legacy <- pdc_calculate(path, contact_tags("wRWCO(None)"), mode = "legacy")
-  expect_identical(unlist(legacy[1, -1L], use.names = FALSE), rep(-9999, 4))
+  # D052: no wRWCO in 4.0 (sums 0, other invariants -9999); the help's sum
+  # over contacts divided by N.
   rwco <- pdc_calculate(path, "wRWCO(None)_NO_PRT_N1")[[2]]
   expect_equal(rwco, 2 * 151 / 76)
   # D036 (opt-in): wCO weighted by the sequence separation equals wCO(TopDist).
@@ -56,11 +66,10 @@ test_that("weights: TopDist only for residue pairs; properties, TAE and modifier
   expect_true("TopDist" %in% pdc_catalog_r("weight")$id)
 })
 
-test_that("doubled chains (D032) scale contact indices as ProtDCal 4.0 (1UBQ as chain B)", {
+test_that("the chain identifier does not change contact indices (D032)", {
+  # ProtDCal 4.0 doubles a chain not named A (JAR, 1UBQ as chain B: wNc(HP)
+  # N1 236.88 instead of 59.22, wCO(HP) N1 0.00516 instead of 0.0103).
   tags <- unlist(lapply(c("wNc(HP)", "wCO(HP)", "wLCO(HP)", "wCTP(HP)", "wCLQ(HP)", "wFLC(HP)", "wNLC(HP)", "wR2(HP)"),
                         function(i) sprintf("%s_NO_PRT_%s", i, c("N1", "MX"))))
-  x <- unlist(pdc_calculate(contacts_ubq("B"), tags, mode = "legacy")[1, tags], use.names = FALSE)
-  jar <- c(236.88, 71.06, 0.005160335, 0.001548013, 0.379449091, 0.111019737, 1.919264587, 0.043522678,
-           -66.894658487, 30.75, 0.124701005, 0.219223409, 15.64, 27.495, 190.689533548, 22.560107921)
-  expect_equal(x, jar, tolerance = 1e-8)
+  expect_identical(pdc_calculate(contacts_ubq("B"), tags)[, tags], pdc_calculate(contacts_ubq(), tags)[, tags])
 })

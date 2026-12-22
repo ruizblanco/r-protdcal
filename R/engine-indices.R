@@ -1,14 +1,11 @@
 # Residue-level values of sequence indices. Structure indices are added by
 # R/engine-structure.R through pdc_structure_index().
 
-# Properties in which ProtDCal 4.0 has the GLN and GLU values exchanged (D018).
-pdc_gln_glu_exchanged <- c("IP", "Pa", "Pb", "Z1", "Z2", "Z3")
-
-# Table of one residue property (named by one-letter code) under the
-# corrections in force.
+# Table of one residue property (named by one-letter code). The built-in
+# tables have GLN and GLU in place (D018; see data-raw/residue-tables.R).
 pdc_property_table <- function(name, ctx) {
-  values <- if (name %in% names(pdc_legacy_properties)) {
-    pdc_legacy_properties[[name]]
+  values <- if (name %in% names(pdc_residue_properties)) {
+    pdc_residue_properties[[name]]
   } else if (name %in% names(pdc_tae_properties)) {
     pdc_tae_properties[[name]]
   } else if (name %in% names(ctx$properties)) {
@@ -16,9 +13,7 @@ pdc_property_table <- function(name, ctx) {
   } else {
     pdc_abort(sprintf("Unknown residue property `%s`.", name), class = "protdcal_descriptor_error")
   }
-  values <- stats::setNames(as.double(values), pdc_aa1)
-  if (ctx$fix[["D018"]] && name %in% pdc_gln_glu_exchanged) values[c("Q", "E")] <- values[c("E", "Q")]
-  values
+  stats::setNames(as.double(values), pdc_aa1)
 }
 
 # Sum of x over the window i - width ... i + width, inside each chain.

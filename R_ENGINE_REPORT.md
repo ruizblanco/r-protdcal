@@ -6,6 +6,11 @@ compares with ProtDCal 4.0 (the JAR), and which decisions are still open.
 Details of every difference are in `ENGINE_DISCREPANCIES.md` (D-numbers);
 the plan, checkpoints and findings log are in `R_ENGINE_PLAN.md`.
 
+> **Revision in progress (R10-R12, 2026-12-22).** The legacy mode described
+> below has been removed: the R engine always applies the confirmed
+> corrections, and the values of ProtDCal 4.0 come from the JAR wrapper,
+> maintained as the legacy engine. This report is rewritten at the end of R12.
+
 ## 1. What was built
 
 A pure-R implementation of the ProtDCal descriptor engine. It needs no Java;

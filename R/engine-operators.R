@@ -1,22 +1,14 @@
 # Aggregation operators ("invariants"). pdc_aggregate() takes the values of
 # one group (rows, in visiting order) for several columns and returns one row
-# per requested invariant. Undefined results are NA here; legacy output turns
-# them into -9999 later. Formulas of ProtDCal 4.0 were established on the JAR
-# (ENGINE_DISCREPANCIES.md, NATIVE_CONTRACT.md 7, R_ENGINE_PLAN.md findings).
+# per requested invariant; undefined results are NA. Formulas follow ProtDCal
+# 4.0 as established on the JAR (ENGINE_DISCREPANCIES.md, NATIVE_CONTRACT.md
+# 7, R_ENGINE_PLAN.md findings), except for its confirmed errors.
 
 pdc_signed_cbrt <- function(x) sign(x) * abs(x)^(1 / 3)
 
-# Products of sizes as ProtDCal 4.0 computes them: 32-bit integers that wrap
-# around (D027), unless corrected.
-pdc_size_product <- function(..., ctx) {
-  factors <- c(...)
-  if (ctx$fix[["D027"]]) return(prod(factors))
-  Reduce(function(a, b) (a * b + 2^31) %% 2^32 - 2^31, factors)
-}
-
-# Information content with k bins. Legacy (D001): the bin edges advance by
-# repeated addition of the width while the lower edge does not exceed the
-# maximum, so the maximum normally gets a bin of its own.
+# Information content with k bins. ProtDCal 4.0 (D001, open): the bin edges
+# advance by repeated addition of the width while the lower edge does not
+# exceed the maximum, so the maximum normally gets a bin of its own.
 pdc_bin_counts <- function(x, k, ctx) {
   low <- min(x)
   high <- max(x)
@@ -67,25 +59,24 @@ pdc_quartile <- function(sorted, p) {
   sorted[floor(p * n + 1), ]
 }
 
-pdc_skewness <- function(x, ctx) {
+# Sample skewness G1 and excess kurtosis G2, as published (SI Table SM-8).
+# ProtDCal 4.0 divides S by n(n - 2) (D016), sums squared running totals in K
+# (D017) and multiplies sizes as 32-bit integers (D027).
+pdc_skewness <- function(x) {
   n <- nrow(x)
   d <- sweep(x, 2L, colMeans(x))
   v <- colSums(d^2) / (n - 1)
-  denominator <- if (ctx$fix[["D016"]]) (n - 1) * (n - 2) else pdc_size_product(n, n - 2, ctx = ctx)
-  out <- n * colSums(d^3) / (denominator * v^1.5)
+  out <- n * colSums(d^3) / ((n - 1) * (n - 2) * v^1.5)
   out[v == 0 | n < 3L] <- NA_real_
   out
 }
 
-pdc_kurtosis <- function(x, ctx) {
+pdc_kurtosis <- function(x) {
   n <- nrow(x)
   d2 <- sweep(x, 2L, colMeans(x))^2
   total <- colSums(d2)
   v <- total / (n - 1)
-  # D017: ProtDCal 4.0 adds the square of the running total of squares.
-  fourth <- if (ctx$fix[["D017"]]) colSums(d2^2) else colSums(matrix(apply(d2, 2L, cumsum), nrow = n)^2)
-  numerator <- pdc_size_product(n, n + 1, ctx = ctx) * fourth - 3 * total^2 * (n - 1)
-  out <- numerator / (pdc_size_product(n - 1, n - 2, n - 3, ctx = ctx) * v^2)
+  out <- (n * (n + 1) * colSums(d2^2) - 3 * total^2 * (n - 1)) / ((n - 1) * (n - 2) * (n - 3) * v^2)
   out[v == 0 | n < 4L] <- NA_real_
   out
 }
@@ -125,8 +116,8 @@ pdc_aggregate <- function(x, specs, ctx) {
       MN = get("sorted")[1L, ],
       MX = get("sorted")[n, ],
       RA = get("MX") - get("MN"),
-      S = pdc_skewness(x, ctx),
-      K = pdc_kurtosis(x, ctx))
+      S = pdc_skewness(x),
+      K = pdc_kurtosis(x))
     cache[[id]] <<- value
     value
   }

@@ -25,10 +25,10 @@ pdc_contact_index <- function(protein, index, weight, ctx) {
     # (wCO(TopDist) already does).
     wCO = rowSums(if (ctx$fix[["D036"]] && !identical(weight, "TopDist")) weighted * sep else weighted) / (n * total),
     wLCO = ifelse(rowSums(contact) > 0, rowSums(weighted) / (n * rowSums(contact)), 0),
-    # D052: ProtDCal 4.0 gives no wRWCO values.
-    wRWCO = if (ctx$fix[["D052"]]) rowSums(weighted) / n else rep(NA_real_, n),
+    # ProtDCal 4.0 gives no wRWCO values (D052).
+    wRWCO = rowSums(weighted) / n,
     wCTP = rowSums(contact * pair^2) / (n * total),
-    wCLQ = pdc_cliquishness(contact, pair, triangles_only = !ctx$fix[["D050"]]),
+    wCLQ = pdc_cliquishness(contact, pair),
     wFLC = , wNLC = {
       # D051: local contacts are 2 <= |i - j| <= 4 within s_cont; wFLC divides
       # by the weighted contacts with |i - j| >= 2 within s_cont (help: from 1).
@@ -45,20 +45,19 @@ pdc_contact_index <- function(protein, index, weight, ctx) {
 }
 
 # Weighted clustering coefficient: over the pairs (j, l) of contacts of i,
-# sum w_ij w_il w_jl delta_jl / sum w_ij w_il. D050: ProtDCal 4.0 sums the
-# denominator over the connected pairs only, which makes the unweighted
-# index 1 for every residue with at least one triangle.
-pdc_cliquishness <- function(contact, pair, triangles_only) {
+# sum w_ij w_il w_jl delta_jl / sum w_ij w_il. ProtDCal 4.0 sums the
+# denominator over the connected pairs only, which makes the unweighted index
+# 1 for every residue with at least one triangle (D050).
+pdc_cliquishness <- function(contact, pair) {
   n <- nrow(contact)
   vapply(seq_len(n), function(i) {
     nb <- which(contact[i, ])
     if (length(nb) < 2L) return(0)
     pr <- utils::combn(nb, 2L)
     linked <- contact[cbind(pr[1L, ], pr[2L, ])]
-    keep <- if (triangles_only) linked else rep(TRUE, length(linked))
     if (!any(linked)) return(0)
-    a <- pair[cbind(i, pr[1L, keep])] * pair[cbind(i, pr[2L, keep])]
-    num <- sum((a * pair[cbind(pr[1L, keep], pr[2L, keep])])[linked[keep]])
+    a <- pair[cbind(i, pr[1L, ])] * pair[cbind(i, pr[2L, ])]
+    num <- sum((a * pair[cbind(pr[1L, ], pr[2L, ])])[linked])
     den <- sum(a)
     if (den == 0) NA_real_ else num / den
   }, numeric(1))

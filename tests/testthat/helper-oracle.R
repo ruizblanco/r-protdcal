@@ -1,6 +1,6 @@
 # Reference oracle: runs the original ProtDCal 4.0 JAR in a disposable
 # workspace and returns its numbers at full precision. It is used to measure
-# the native R engine against the JAR (legacy-mode parity) and by the
+# the native R engine against the JAR (where no correction applies) and by the
 # extraction scripts in data-raw/. It is test and development tooling only:
 # the native engine never needs Java.
 #

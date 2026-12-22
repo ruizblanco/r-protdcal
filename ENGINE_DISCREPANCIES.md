@@ -1,6 +1,6 @@
 # ProtDCal engine versus its documentation
 
-**Purpose.** Every known difference between what the ProtDCal engine does and what its paper, supplement, tutorial or help says, so that a corrected documentation can be written or the engine fixed. The JAR wrapper (`pdc_run`) reproduces the engine and never corrects values silently. The R engine (`pdc_calculate`, branch `feature/native-r-engine`) reproduces it in `mode = "legacy"` and applies the confirmed corrections in `mode = "corrected"`; corrections still awaiting the author are opt-in (`pdc_corrections()`). A difference is not automatically a bug: the author decides what was intended.
+**Purpose.** Every known difference between what the ProtDCal engine does and what its paper, supplement, tutorial or help says, so that a corrected documentation can be written or the engine fixed. The JAR wrapper (`pdc_run`) reproduces the engine and never corrects values silently. The R engine (`pdc_calculate`, branch `feature/native-r-engine`) always applies the confirmed corrections and follows 4.0 where the intended behaviour is still open; each open correction can be switched on (`pdc_corrections()`). The R engine has no mode that reproduces the errors: the values of 4.0 come from the JAR wrapper, maintained as the legacy engine. A difference is not automatically a bug: the author decides what was intended.
 
 **Engine tested:** ProtDCal 4.0, JAR SHA-256 `3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446`, OpenJDK 8, Windows, FASTA input only. 3D behavior is untested (C07).
 
@@ -75,7 +75,7 @@
 - **Engine:** the width is (max - min)/k, bins are `[low, high)`, and both edges advance by repeated addition until `low` exceeds the maximum. The maximum therefore normally occupies an extra bin; accumulated rounding occasionally puts it in bin k. `[F]`, `[P]`, bytecode (`Classics`).
 - **Type:** undocumented behavior. **Impact:** most `MI`, `SI`, `TI` values. With one bin the published formula gives 0; the engine gives more than 0.5 bit for nine distinct values.
 - **Resolution:** document the rule, or put the maximum in the last bin. A fix changes most published `MI`/`SI`/`TI` values.
-- **R engine:** legacy mode repeats the additions in the same order and reproduces the extra bin. When a value falls exactly on an edge, the outcome depends on the last bits of the additions, which the JAR computes with a different evaluation order in some cases (modified values of `IB`, `KH`): in the comparison behind `[Q]`, 327 of about 21,800 information-content cells (1.5%) differ for this reason. Correction `D001` uses k bins with the maximum in the last one.
+- **R engine:** by default (D001 is open) it repeats the additions in the same order and reproduces the extra bin. When a value falls exactly on an edge, the outcome depends on the last bits of the additions, which the JAR computes with a different evaluation order in some cases (modified values of `IB`, `KH`): in the comparison behind `[Q]`, 327 of about 21,800 information-content cells (1.5%) differ for this reason. Correction `D001` uses k bins with the maximum in the last one.
 
 ### D002 - The two mean options are read in the opposite order
 - **Source:** help *Projects*, Tutorial pp. 22-23 and the header of every project file: `harmonicMeanType,geometricMeanType`.
@@ -112,8 +112,8 @@
 - **Source:** no restriction is documented.
 - **Engine:** `KH<m>` for a protein shorter than m gives 0 plus an `ERROR` in an IDL run, but the *unmodified* value under the `KH` label in a project run (174 instead of 0 for `AC`, m = 3). With an information-content column the cell is omitted and later values shift left. `IB` loses two-residue proteins completely (`IndexOutOfBoundsException`). `[P]`
 - **Also:** `IB` fails the same way for three-residue proteins (`IndexOutOfBoundsException` in `WindexFunctions.getValueIvanciuc`, index 3 of size 3, from the stack trace); four residues work. `[Q]`
-- **Type:** implementation bug. **Resolution:** define the result (segments up to the protein length are well defined) and use it in both modes.
-- **R engine:** both modes use the definition: `KH<m>` sums the segments that exist, `IB` is calculated for any length.
+- **Type:** implementation bug. **Resolution:** define the result (segments up to the protein length are well defined) and use it.
+- **R engine:** uses the definition: `KH<m>` sums the segments that exist, `IB` is calculated for any length.
 
 ### D008 - An undefined index changes the modifier of the tag before it
 - **Source:** not documented.
@@ -234,7 +234,7 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Source:** SI Table SM-10: x_i (x_{i-k} + x_{i+k}) / (k N).
 - **Engine:** the engine decides whether a residue had a neighbour at distance k by comparing the product with the unmodified value. When the neighbours sum to exactly 1 the product equals x_i, and the residue is treated as having no neighbour: x_i is kept, undivided. `Pt` of KPAVNQIIQPVV, position 11 (neighbours 0.47 + 0.53 = 1): `GR2` gives 0.47 instead of 0.47/24. `AC` is not affected because there the result is the same either way. `[E]`
 - **Type:** implementation bug. **Impact:** rare, but frequent for indices with values such as 0, 0.5, 1.
-- **R engine:** legacy mode reproduces it; correction `D004` (residues without neighbours) also removes it.
+- **R engine:** reproduces it by default; the open correction `D004` (residues without neighbours) also removes it.
 
 ### D029 - `IB` next to zero values
 - **Source:** SI Table SM-10 defines S_i as the sum of x over residue i and its neighbours and divides by (S_i S_j)^(1/2); it says nothing about S = 0.
@@ -247,7 +247,7 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Source:** help *User groups* describes ranges of positions; the case of a protein shorter than the range is not described.
 - **Engine:** a range whose end lies after the last residue is ignored completely, wherever it is in the group; a range that starts inside the protein and ends at its last residue is used. On a 20-residue protein, `18 0 25 0` gives an empty group (-9999), `19 0 20 0` gives two residues, and `3 0 4 0` plus `18 0 25 0` gives only positions 3-4. `[Q]`
 - **Type:** undocumented. **Impact:** custom groups on proteins of different lengths.
-- **R engine:** both modes reproduce it; correction `D030` (opt-in) keeps the residues of the range up to the end of the protein.
+- **R engine:** reproduces it; the open correction `D030` keeps the residues of the range up to the end of the protein.
 
 ## Entries about labels, options and failures
 
@@ -305,86 +305,86 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Source:** nothing suggests that the chain identifier matters for a one-chain structure.
 - **Engine:** for a PDB file whose chain identifier is not `A` (and not blank), every residue appears twice in `PRT`, in the residue-type and in the property groups: the same 1UBQ coordinates relabelled as chain `B` give a count of 152 instead of 76, `A_NO_PRT_N1` 10448.32 instead of 5224.16, the same `Ar`, and `Mw_NO_PRT_K` 10781.85 instead of 2806.10. The secondary-structure groups are not affected. Four of the 16 example structures shipped with ProtDCal 4.0 are concerned (1DIV_c, 1LMB_red, 1rlq_C, 2CI2). (R engine probes, 2026-12-21.)
 - **Type:** implementation bug. **Impact:** sums, norms and most invariants of those structures; values of different structures are not comparable.
-- **R engine:** corrected mode counts each residue once (correction `D032`); legacy mode lists the residues twice like 4.0 (R05, parity under test).
+- **R engine:** counts each residue once, whatever the chain (D032 applied).
 
 ### D033 - Blank chain identifiers lose the secondary structure
 - **Source:** blank chain identifiers are valid PDB; nothing restricts them.
 - **Engine:** with a blank chain identifier every HELIX, SHEET and TURN record is reported as "not valid for the range", so `HEX`, `SHT` and `TRN` are empty (-9999) and `RCL` holds every residue. 1UBQ with its chain blanked: `HEX`, `SHT`, `TRN` -9999, `RCL` 76 residues. Three of the 16 example structures are concerned (1FNF_10, 1FNF_9, 1RFA).
-- **Type:** implementation bug. **R engine:** legacy reproduces it; correction `D033` reads the records.
+- **Type:** implementation bug. **R engine:** reads the records (D033 applied).
 
 ### D034 - Residues counted once per secondary-structure record
 - **Source:** help *Topographic groups*: `SHT` holds "all residues in beta sheet conformation", and so on.
 - **Engine:** a group is the concatenation of the ranges of its records, so a strand listed in two sheets (closing strands of barrels) and overlapping turns count twice: 1UBQ has 36 `TRN` members for 19 residues, 1CSP 51 `SHT` members for 33 residues. A record whose first or last residue does not exist is skipped with an `ERROR`. A digit chain identifier is read as part of the residue number in HELIX records (1LMB_red: "not valid for the range 49 - 423").
-- **Type:** implementation bug (multiple counting); undocumented record handling. **R engine:** legacy reproduces the multiple counting; correction `D034` counts each residue once.
+- **Type:** implementation bug (multiple counting); undocumented record handling. **R engine:** counts each residue once (D034 applied).
 
 ### D035 - Torsion-angle classes and their weights
 - **Source:** help *Torsion angles*: helix phi -87 to -27, psi -77 to -17; sheet phi -159 to -99, psi 94 to 154; irregular phi below -159 or over -27, psi 15 to 94 or below -77. Each class index is delta_i * w_i.
 - **Engine:** the irregular class is every angle that is neither helix nor sheet, including the gaps the help leaves (phi -99 to -87; psi -17 to 15 and above 154). The residue without the angle (first residue for phi, last for psi; value 0) is in no class. The weight is the product over the two residues that define the angle: w_{i-1} w_i for phi, w_i w_{i+1} for psi. 1BNI: `wPsiS(Mw)` 519,418 and `wPhiH(HP)` -45.27 are reproduced exactly by these rules. `[S]` = test-r-structure.R
-- **Type:** documentation differs from the engine. **R engine:** follows the engine in both modes; the author decides which definition is intended.
+- **Type:** documentation differs from the engine. **R engine:** follows the engine; the author decides which definition is intended.
 
 ### D036 - `wCO` without sequence separation; project and IDL disagree
 - **Source:** help *wCO*: the image formula is w_ij delta_ij summed over j, divided by N times the number of contacts; the text and the original definition (Plaxco 1998) weight each contact with its sequence separation.
 - **Engine:** IDL runs follow the image: `wCO(None)_NO_PRT_N1` of 1UBQ is 1/76 exactly, i.e. 1/N for every protein, which carries no information. `wCO(Mw)` gives 176.2 in IDL but 0 in a project run, for every weight including `None`.
-- **Type:** implementation bug (project) and probable formula error. **R engine:** the image formula in both modes (IDL values, exact for three proteins and three weights); the opt-in correction `D036` weights each contact by |i − j| as in Plaxco's definition, which equals `wCO(TopDist)` (D053). The project value 0 is not reproduced. Pending author decision.
+- **Type:** implementation bug (project) and probable formula error. **R engine:** the image formula (IDL values, exact for three proteins and three weights); the open correction `D036` weights each contact by |i − j| as in Plaxco's definition, which equals `wCO(TopDist)` (D053). The project value 0 is not reproduced. Pending author decision.
 
 ### D037 - Weights and modifiers of 3D indices
 - **Source:** help pages of the contact indices: the weight is the product of any property-based index of the two residues, or 1.
 - **Engine:** the accepted weights are `Mw`, `HP`, `IP`, `ECI`, `L1-9`, `Z1`-`Z3`, `ISA`, `Xi`, `DHf`, `Ap`, `NumAtoms`, `TopDist`, `Psi`, `Phi`, `None`; `Pa`, `Pb`, `Pt`, TAE and custom properties are refused ("The weight ... is not defined in this ProtDCal version"). The weight `Ap` is not the property `Ap`: `wNc(Ap)` of 1UBQ is 158,744,715 for 151 contacts. A contact-type index with a modifier (`wNc(None)_AC2_PRT_N1`) throws `NullPointerException` and the protein is lost; per-residue 3D indices (`A`, `HBd`, `Phi`, `DGel`) accept modifiers. In IDL runs, `INT`/`SUP` fail ("Error creating the groups", empty row) unless a tag with an area index or a secondary-structure group precedes them; `INT5` is relabelled `INT5.0`.
-- **Type:** undocumented restrictions and implementation bugs. **R engine:** accepts every property as weight and every modifier on every index (no 4.0 counterpart, so no legacy behavior to reproduce); the meaning of `Ap`, `NumAtoms` and `TopDist` as weights is being established (R08).
+- **Type:** undocumented restrictions and implementation bugs. **R engine:** accepts every property as weight and every modifier on every index (no 4.0 counterpart); the meaning of `Ap`, `NumAtoms` and `TopDist` as weights is being established (R08).
 
 ### D038 - Accessible areas larger than a numerical surface with the same radii
 - **Source:** help *A*: solvent accessible surface area of each residue; no algorithm, radii or probe given.
 - **Engine:** on atoms 50 A apart (each fully exposed) the area is exactly 4 pi (r + 1.4)^2 with r = 1.9 for carbon, 1.7 for N and for the carbonyl-type carbons (backbone `C`, `ARG CZ`, `ASN CG`, `ASP CG`, `GLN CD`, `GLU CD`), 1.8 for S and `TYR CZ`, 1.4 for O, plus one hydrogen of radius 1.2 per residue placed from N along the C=O vector of the previous residue (not normalized). In folded proteins the totals are larger than a numerical surface (icosahedral tessellation, 642 points) with the same atoms: 1UBQ 5224.2 against 4795, 1CSP 4714.9 against 4398, 1SHG 4286.9 against 3883, 1N88 6847.2 against 6356. The excess is concentrated in exposed residues; no tested variant (hydrogen position, burial radius, neighbour cut-off, exclusions within a residue or between neighbours, tessellation level) reproduces it. `[S]`
-- **Type:** undocumented. **R engine:** uses the standard numerical surface in both modes; legacy values agree exactly for isolated atoms and residues and approximately (−7 to −10 % in `A`) for proteins. Groups `INT`/`SUP` and `wSp` follow from the relative area and agree when no residue lies close to the threshold (1UBQ, 1CSP, 1SHG at 5 %).
+- **Type:** undocumented. **R engine:** uses the standard numerical surface; values agree exactly for isolated atoms and residues and approximately (−7 to −10 % in `A`) for proteins. Groups `INT`/`SUP` and `wSp` follow from the relative area and agree when no residue lies close to the threshold (1UBQ, 1CSP, 1SHG at 5 %).
 
 ### D039 - Sign of `DA` and `DAnp`; hydrogens in the non-polar area
 - **Source:** help *DA*: "the difference between the parametric area of a residue in a fully exposed protein state and the area of this residue in a folded state", i.e. A(U) − A(F); *DAnp*: the same for the non-polar area, "area of all atoms but nitrogen and oxygen".
 - **Engine:** `DA` = A(F) − A(U) and `DAnp` = Anp(F) − Anp(U): negative for buried residues, positive for isolated ones. A(U) is the table of 20 residue areas (`pdc_area_unfolded`, exact for G, A, S, C, K). The added amide hydrogen counts as polar: with the hydrogen among the non-polar atoms, the polar area implied by the JAR's `DA` − `DAnp` of 1CSP would be negative. The non-polar unfolded areas, derived from isolated residues, are in `pdc_area_unfolded_np`. `[S]`
-- **Type:** documentation differs (sign; definition of non-polar). **R engine:** the 4.0 sign in both modes; the opt-in correction `D039` gives the documented sign. Pending author decision.
+- **Type:** documentation differs (sign; definition of non-polar). **R engine:** the 4.0 sign; the open correction `D039` gives the documented sign. Pending author decision.
 
 ### D040 - `SUP<p>` holds the internal residues
 - **Source:** help *Topographic groups*: `INT` "all internal residues", `SUP` "all superficial residues"; parameter `area` "cutoff of surface area percent".
 - **Engine:** `INT<p>` holds the residues whose area is at most p % of their unfolded area (1UBQ: 15 residues at 5 %, 24 at 25 %, 45 at 50 %, 61 at 75 %). `SUP<p>`, run alone, gives the same counts. `wSp(None)` counts the residues above `area` % (61 for 1UBQ), the complement of `INT`. `[S]`
-- **Type:** implementation bug. **R engine:** legacy `SUP` = `INT`; corrected (default) `SUP<p>` = the residues above p %, consistent with `wSp`.
+- **Type:** implementation bug. **R engine:** `SUP<p>` = the residues above p %, consistent with `wSp` (D040 applied).
 
 ### D041 - Several `INT`/`SUP` tags in one IDL run share one group
 - **Engine:** an IDL with `one_NO_SUP5.0_N1`, `one_NO_SUP25.0_N1`, ... `one_NO_INT95.0_N1` gives one and the same value in every column (65 for 1UBQ, a count that none of the tags gives alone). Each tag alone gives the counts in D040. `[S]`
-- **Type:** implementation bug (group cache keyed without the parameter, presumably). **R engine:** each tag is computed on its own in both modes; legacy runs with several thresholds therefore differ from 4.0.
+- **Type:** implementation bug (group cache keyed without the parameter, presumably). **R engine:** each tag is computed on its own; runs with several thresholds therefore differ from 4.0.
 
 ### D042 - `kw` of `DGw` is 0.295857, not 0.459179
 - **Source:** help *Table of parameters of thermodynamics indices*: kw = 0.459179 for the index `DGw`.
 - **Engine:** `DGw` / (`Gw(F)` − `Gw(U)`) = 0.295857 to 15 digits for the `N1` of 1UBQ, 1CSP and 1SHG; DGw_i = 0.295857 (Gw(F)_i − Gw(U)_i) reproduces every invariant. `[S]`
-- **Type:** documentation differs (either value may be the intended one). **R engine:** 0.295857 in both modes. Pending author decision.
+- **Type:** documentation differs (either value may be the intended one). **R engine:** 0.295857. Pending author decision.
 
 ### D043 - `W(F)` and `Gw(F)` are 0 for internal residues
 - **Source:** help *W(F)*: W(F)_i = Σ_j δ^ng_ij δ^s_j N^w_j, with δ^ng_ij = 1 if residue j lies within 9.4 A of residue i and δ^s_j = 1 if j is superficial, "its accessible surface area is different than cero".
 - **Engine:** the distance is between C-alpha atoms, at most `dHSG` (between 9.3 and 9.5 A for the default 9.4), the residue itself included; "superficial" means an area above `area` % of the unfolded area (the complement of `INT`), and the factor applies to i as well: an internal residue gets W(F) = 0 and Gw(F) = 0. These rules reproduce `W(F)` (`N1`, `N2`, `MX`, `MN`, `V`) of 1UBQ, 1CSP and 1SHG exactly; synthetic two-residue structures fix the distance and the atom. `[S]`
-- **Type:** undocumented (δ^s_i, the threshold, the atom). **R engine:** the 4.0 rules in both modes.
+- **Type:** undocumented (δ^s_i, the threshold, the atom). **R engine:** the 4.0 rules.
 
 ### D044 - `Gc(F)` is not calculated
 - **Source:** help *Gc(F)*: Gc(F)_i = RT (N − 1) p_i ln p_i with the random-walk probability p_i of the C-alpha of residue i around the N-terminal one; 0 for the first residue.
 - **Engine:** a project refuses the index ("the index Gc(F) is not defined in this ProtDCal version"); in IDL every invariant on every non-empty group is printed as 0.0 with "Error-> Gc(F) PRT N1" in the log. `[S]`
-- **Type:** implementation gap. **R engine:** legacy gives 0 for every residue, as the IDL output; corrected (default) computes the help formula (p ln p = 0 where p underflows).
+- **Type:** implementation gap. **R engine:** computes the help formula (D044 applied) (p ln p = 0 where p underflows).
 
 ### D045 - `DGel`: kel = 7.607573 and the radius of gyration
 - **Source:** help *DGel*: ΔGel_i = −kel/(2 r̄²) Σ_j q_i q_j r_i r_j / r_ij, q the electronic charge index, r_i the distance of the C-alpha to the centre, r̄ "the averaged radius of the protein", pairs closer than 4 A left out; kel = 0.167777 in the table of parameters.
 - **Engine:** q = `ECI`, the centre is the centroid of the C-alpha atoms, r̄² is the mean of r_i² (radius of gyration of the C-alpha atoms, not the mean radius) and kel = 7.607573 (45.343 times the table's value): this reproduces every invariant of 1UBQ, 1CSP, 1SHG, 1N88 and 1BNI to 1e-14. `[S]`
-- **Type:** documentation differs. **R engine:** the 4.0 rules in both modes. Pending author decision on the intended constant.
+- **Type:** documentation differs. **R engine:** the 4.0 rules. Pending author decision on the intended constant.
 
 ### D046 - `DGLJ`: kLJ = 63.9809
 - **Source:** help *DGLJ*: ΔGLJ_i = kLJ/2 Σ_{|j−i|>1} [(3.965/r_ij)^12 − (3.965/r_ij)^6], C-alpha distances, pairs beyond 10 A left out; kLJ = 23.043617.
 - **Engine:** the same sum with kLJ = 63.9809 (2.7765 times the table's value) reproduces every invariant of five proteins to 1e-14. `[S]`
-- **Type:** documentation differs. **R engine:** 63.9809 in both modes. Pending author decision.
+- **Type:** documentation differs. **R engine:** 63.9809. Pending author decision.
 
 ### D047 - `lnFD` divides by N - 1 - x
 - **Source:** help *lnFD*: lnFD_i = −Σ_{|j−i|>1} |j−i| / d_ij³ / (N − x), x = 1 for the terminal residues and 2 for the others.
 - **Engine:** the denominator is N − 1 − x; d_ij is the C-alpha distance (the help calls it topological). Exact for five proteins. `[S]`
-- **Type:** documentation differs. **R engine:** N − 1 − x in both modes; the opt-in correction `D047` gives the help's N − x. Pending author decision.
+- **Type:** documentation differs. **R engine:** N − 1 − x; the open correction `D047` gives the help's N − x. Pending author decision.
 
 ### D048 - `wDHBd`: more buried backbone atoms than a standard surface gives
 - **Source:** help *wDHBd*: ΔHbd_i = ω_i (δ_N + δ_O), δ_X = 0.5 when the backbone atom X has no accessible area and no hydrogen bond.
 - **Engine:** `wDHBd(None)` `N1` is 19.5, 20, 15.5 and 30.5 for 1UBQ, 1CSP, 1SHG and 1N88; the help's rule with the hydrogen bonds of `HBd` (exact) and a standard numerical surface gives 10, 12.5, 10.5 and 25.5, although the JAR's areas are larger overall (D038). No variant tried (area threshold, bonds of either kind) fits. `HBd` places the amide hydrogen 1 A from N, whereas the surface calculation places it at the full C=O vector (D038). `[S]`
-- **Type:** undocumented, follows D038. **R engine:** the help's rule with its own areas in both modes; approximate.
+- **Type:** undocumented, follows D038. **R engine:** the help's rule with its own areas; approximate.
 
 ### D049 - Project functions: constants and relations of 4.0
 - **Source:** help pages *DGfold*, *DGwat*, *DGconf*, *DGcp*, *lnkf*, *DGscr*, *DGHBd* and the table of parameters (knp 0.074095, w1 0.089938, w2 0.283830, w3 10.21; DGHbd = Σ 9.21 δ_N + 19.05 δ_O; DGcp = ΣDGLJ + ΣDGel; DGscr = DGwat + DGcp + ΣDGtor + DGHbd; DGfold = w1 [ΣDGLJ + ΣDGel + ΣDGtor + DGHbd] + w2 [DGconf + knp Σ δ^{np+arm} ΔAnp + ΣDGw] + w3; ln kf = 6.76 ln(ΔGc + ΔGcp + ΣΔGtor) − 13.31 ln N − 416.92 ln ΣFD + 29.67).
@@ -396,34 +396,34 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
   - `DGpack` is not ΣDGLJ + ΣDGel of the indices: −17.91 for 1UBQ where that sum is −2001.3; no linear combination of the LJ and electrostatic sums (cut-offs, radius definitions, help constants), torsions and `DGHBd` fits within 1. With the help's own constants ΔGc + ΔGcp + ΣΔGtor would be negative and ln kf undefined, so 4.0 evidently uses another scale.
   - `ln(kf)` and `DGHBd` (298.737 for 1UBQ, not a combination of 9.21 and 19.05) could not be derived either.
   `[S]` (test-r-energy.R)
-- **Type:** documentation differs; the formulas of `DGpack`, `DGHBd`, `ln(kf)` in 4.0 are unknown without the source code. **R engine:** `DGconf` and `DGwat` with the 4.0 constants in both modes (`DGwat` approximate through the areas, D038); `DGHBd` as in the help; corrected mode computes `DGpack`, `DGscr`, `DGfold` and `ln(kf)` as in the help (ln kf is then usually undefined); legacy mode gives −9999 for these four with a warning. Author decision needed: the intended formulas and constants.
+- **Type:** documentation differs; the formulas of `DGpack`, `DGHBd`, `ln(kf)` in 4.0 are unknown without the source code. **R engine:** `DGconf` and `DGwat` with the 4.0 constants (`DGwat` approximate through the areas, D038); `DGHBd` as in the help; `DGpack`, `DGscr`, `DGfold` and `ln(kf)` as in the help (ln kf is then usually undefined). Author decision needed: the intended formulas and constants.
 
 ### D050 - `wCLQ` divides by the connected pairs only
 - **Source:** help *wCLQ*: wCLQ_i = Σ_{j<l} δ_ij δ_il δ_jl ω_ij ω_il ω_jl / Σ_{j<l} δ_ij δ_il ω_ij ω_il (Micheletti's clustering coefficient, weighted).
 - **Engine:** the denominator runs over the connected pairs only (δ_jl = 1). The unweighted index is therefore 1 for every residue with at least one triangle and 0 otherwise (1UBQ: 16 ones), and weights of mixed sign can make the denominator almost vanish (1SHG `wCLQ(HP)`: 4.6e17). Contacts as for `wNc`. This rule reproduces `N1`, `N2`, `MX`, `MN` of 1UBQ, 1CSP, 1SHG for `None`, `HP`, `Mw` exactly. `[S]` (test-r-contacts.R)
-- **Type:** implementation bug. **R engine:** legacy reproduces it; corrected (default) divides by all pairs as documented (undefined, NA, when that sum is 0).
+- **Type:** implementation bug. **R engine:** divides by all pairs as documented (D050 applied) (undefined, NA, when that sum is 0).
 
 ### D051 - Local contacts of `wFLC`, `wNLC` start at a separation of 2
 - **Source:** help *wFLC*, *wNLC*: local contacts are |j − i| ≤ 4 with the spatial cut-off only; wFLC divides by all weighted contacts.
 - **Engine:** local contacts are 2 ≤ |j − i| ≤ 4 within `s_cont` (the window does not follow `t_cont`); the denominator of `wFLC` is the weighted sum over |j − i| ≥ 2 within `s_cont`. Exact for three proteins, three weights and two parameter sets. `[S]`
-- **Type:** documentation differs (the consecutive residue, always within 3.8 A, is left out). **R engine:** the 4.0 rule in both modes.
+- **Type:** documentation differs (the consecutive residue, always within 3.8 A, is left out). **R engine:** the 4.0 rule.
 
 ### D052 - `wRWCO` is not calculated
 - **Source:** help *wRWCO*: wRWCO_i = Σ_j δ_ij ω_ij / N.
 - **Engine:** for every weight and protein the sums (`N1`, `N2`, `N3`, `V`, `Ar`, `P2`, `DE`) are 0 and the order statistics (`MX`, `MN`, `I50`, `TI50`) −9999, as if every residue value were undefined and dropped. `[S]`
-- **Type:** implementation bug. **R engine:** legacy gives −9999 for every invariant; corrected (default) computes the help formula.
+- **Type:** implementation bug. **R engine:** computes the help formula (D052 applied).
 
 ### D053 - Weights `Ap`, `NumAtoms`, `Psi`, `Phi` undocumented
 - **Source:** help pages of the contact indices: weights are residue properties or 1.
 - **Engine:** besides properties, the JAR accepts `TopDist`, `Ap`, `NumAtoms`, `Psi` and `Phi` (D037). `TopDist` is the sequence separation |i − j| of the pair (exact for `wNc`, `wCO`, `wLCO`, `wCTP`, `wCLQ`, `wFLC`, `wNLC`); `wCO(TopDist)` is therefore Plaxco's contact order (compare D036). In `wR2`, `TopDist` acts as some per-residue weight that is neither i, i − 1 nor the distance to the middle of the chain. `Ap` behaves like a per-residue weight of about 1,000 (1UBQ `wNc(Ap)` 158,744,715 for 151 contacts), not the property `Ap` nor the area of the isolated residue; `NumAtoms` is close to, but not exactly, the number of atoms of each residue with hydrogens; `Psi` and `Phi` leave `wR2` unchanged and are neither products, sums nor differences of the angles in contact sums. `[S]`
-- **Type:** undocumented. **R engine:** accepts `TopDist` for pair-weighted indices (in both modes) and refuses `Ap` (as a weight), `NumAtoms`, `Psi`, `Phi`; every residue property, TAE and custom property is accepted as a weight.
+- **Type:** undocumented. **R engine:** accepts `TopDist` for pair-weighted indices and refuses `Ap` (as a weight), `NumAtoms`, `Psi`, `Phi`; every residue property, TAE and custom property is accepted as a weight.
 
 ### D022 - Residue-type groups accept few operators
 - **Source:** any index, group and operator can be combined (Paper pp. 5-6).
 - **Engine:** for an unmodified built-in index, residue-type groups give only `N1`-`N3`; other requests vanish without a message. Exceptions: `W(U)`, custom properties and `ES` accept every operator. `Gw(U)` additionally gives nothing for ALA, CYS, GLY, ILE, LEU, MET, PHE, PRO, VAL, `ALR` and `UFR`. `[X]` and test-native-plan.R, which checks all 26,496 combinations of 18 indices.
 - **Type:** undocumented. Deliberate: the JAR contains explicit lists of restricted indices and operators (`Environment.restrictedIDX2DNames`, `restrictedProcInvNames`), presumably because the values are constant within one residue type.
 - **Refined (R engine work, IDL and projects):** the restriction concerns only the modifier `NO` and the 15 property indices plus `Gs(U)`. `Gw(U)`, `W(U)`, TAE and custom properties give every invariant on residue groups, and so does every index with `AC`, `GR`, `KH`, `IB` or `ES`. `Gw(U)` gives nothing at all for the residue types without water molecules and for `ALR`, `UFR`, with `NO` only. `[Q]` (test-r-project.R)
-- **R engine:** calculates these combinations when asked by tag; a project expanded in legacy mode leaves them out, as 4.0 does.
+- **R engine:** calculates these combinations when asked by tag; the expansion of a project keeps them.
 
 ### D023 - Hidden built-in names
 - **Source:** help *User properties* does not mention reserved names.

@@ -21,7 +21,7 @@ test_that("isolated residues give the JAR's A, DA and DAnp exactly", {
   side <- list(GLY = character(), ALA = "CB", SER = c("CB", "OG"), CYS = c("CB", "SG"), LYS = c("CB", "CG", "CD", "CE", "NZ"))
   for (res in names(jar)) {
     path <- isolated_residue(res, c("N", "CA", "C", "O", side[[res]]))
-    got <- unlist(pdc_calculate(path, c("A_NO_PRT_N1", "DA_NO_PRT_N1", "DAnp_NO_PRT_N1"), mode = "legacy")[1, -1L])
+    got <- unlist(pdc_calculate(path, c("A_NO_PRT_N1", "DA_NO_PRT_N1", "DAnp_NO_PRT_N1"))[1, -1L])
     expect_equal(unname(got), jar[[res]], tolerance = 1e-8, info = res)
   }
   # Single atoms: 4 pi (r + 1.4)^2 with the JAR's radii (backbone C 1.7, CA 1.9).
@@ -52,13 +52,11 @@ test_that("surface groups and indices on 1UBQ", {
   x <- pdc_calculate(path, c("A_NO_PRT_N1", "one_NO_INT5_N1", "one_NO_SUP5_N1", "wSp(None)_NO_PRT_N1", "one_NO_PRT_N1"),
                      properties = one)
   # wSp counts the residues above 5 % of their unfolded area; INT is the rest
-  # (JAR: 15 internal residues, 61 for wSp). Corrected, SUP is the same as wSp.
+  # (JAR: 15 internal residues, 61 for wSp). SUP holds the same residues as
+  # wSp; in ProtDCal 4.0 it holds the internal ones (JAR: 15, D040).
   expect_identical(x$one_NO_INT5_N1, 15)
   expect_identical(x[["wSp(None)_NO_PRT_N1"]], 61)
   expect_identical(x$one_NO_SUP5_N1, 61)
-  # D040: in ProtDCal 4.0 SUP holds the internal residues.
-  legacy <- pdc_calculate(path, c("one_NO_INT5_N1", "one_NO_SUP5_N1"), mode = "legacy", properties = one)
-  expect_identical(unlist(legacy[1, -1L], use.names = FALSE), c(15, 15))
   # D039: DA changes sign when the opt-in correction is on.
   da <- function(...) pdc_calculate(path, "DA_NO_PRT_N1", ...)$DA_NO_PRT_N1
   expect_equal(da(corrections = c(D039 = TRUE)), -da())
@@ -70,7 +68,7 @@ test_that("water and interfacial indices of the folded state (1UBQ, JAR values)"
   path <- testthat::test_path("fixtures", "1UBQ.pdb")
   tags <- c("W(F)_NO_PRT_N1", "W(F)_NO_PRT_N2", "W(F)_NO_PRT_V", "Gw(F)_NO_PRT_N1", "Gw(F)_NO_PRT_MN",
             "DGw_NO_PRT_N1", "DGw_NO_PRT_MX", "Gs(F)_NO_PRT_N1", "DGs_NO_PRT_N1", "Gw(U)_NO_PRT_N1")
-  x <- unlist(pdc_calculate(path, tags, mode = "legacy")[1, tags])
+  x <- unlist(pdc_calculate(path, tags)[1, tags])
   # Exact: waters of surface residues whose C-alpha lies within dHSG, the
   # residue itself included, 0 for internal residues (D043); kw = 0.295857 (D042).
   expect_equal(unname(x[1:7]), c(1479, 201.561404637, 157.931754386, -1152.880832, -44.744997, -88.65619, 8.032601),
@@ -99,7 +97,7 @@ test_that("DAnp of every isolated residue type equals ProtDCal 4.0", {
                ASP = c("CB", "CG", "OD1", "OD2"), GLU = c("CB", "CG", "CD", "OE1", "OE2"), ASN = c("CB", "CG", "OD1", "ND2"),
                GLN = c("CB", "CG", "CD", "OE1", "NE2"))
   got <- vapply(names(jar), function(res) {
-    pdc_calculate(isolated_residue(res, c("N", "CA", "C", "O", side[[res]])), "DAnp_NO_PRT_N1", mode = "legacy")$DAnp_NO_PRT_N1
+    pdc_calculate(isolated_residue(res, c("N", "CA", "C", "O", side[[res]])), "DAnp_NO_PRT_N1")$DAnp_NO_PRT_N1
   }, numeric(1))
   expect_equal(got, jar, tolerance = 1e-8)
 })

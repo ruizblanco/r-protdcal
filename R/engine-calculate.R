@@ -2,7 +2,7 @@
 
 pdc_custom_name_ok <- function(x) grepl("^[A-Za-z][A-Za-z0-9]{0,31}\\z", x, perl = TRUE)
 
-pdc_check_custom_properties <- function(properties, mode) {
+pdc_check_custom_properties <- function(properties) {
   if (!is.list(properties) || (length(properties) && is.null(names(properties)))) {
     pdc_abort("`properties` must be a named list of residue values.", class = "protdcal_invalid_resource")
   }
@@ -22,11 +22,6 @@ pdc_check_custom_properties <- function(properties, mode) {
     if (all(key %in% pdc_aa3)) key <- pdc_aa1[match(key, pdc_aa3)]
     if (!setequal(key, pdc_aa1)) {
       pdc_abort(sprintf("Custom property `%s` must name each of the 20 residues once.", name), class = "protdcal_invalid_resource")
-    }
-    if (mode == "legacy" && any(value == -9999)) {
-      # ProtDCal 4.0 leaves such residues out of sums (D026); not reproduced.
-      pdc_abort(sprintf("Custom property `%s` contains -9999, which legacy mode cannot reproduce (D026).", name),
-                class = "protdcal_invalid_resource")
     }
     out[[name]] <- stats::setNames(as.double(value), key)[pdc_aa1]
   }
@@ -57,9 +52,9 @@ pdc_check_custom_groups <- function(groups) {
   out
 }
 
-# Calculation context: mode, corrections and settings shared by all proteins.
-pdc_context <- function(mode, corrections, properties, groups, settings) {
-  mode <- pdc_resolve_mode(mode)
+# Calculation context: corrections, custom resources and settings shared by
+# all proteins.
+pdc_context <- function(corrections, properties, groups, settings) {
   defaults <- pdc_default_settings()
   if (!is.list(settings) || (length(settings) && (is.null(names(settings)) || !all(names(settings) %in% names(defaults))))) {
     pdc_abort(sprintf("`settings` must be a named list with names among: %s.", paste(names(defaults), collapse = ", ")),
@@ -71,8 +66,8 @@ pdc_context <- function(mode, corrections, properties, groups, settings) {
       pdc_abort(sprintf("`%s` must be 0, 1 or 2.", name), class = "protdcal_invalid_argument", argument = name)
     }
   }
-  c(list(mode = mode, fix = pdc_resolve_corrections(mode, corrections),
-         properties = pdc_check_custom_properties(properties, mode), groups = pdc_check_custom_groups(groups)),
+  c(list(fix = pdc_resolve_corrections(corrections),
+         properties = pdc_check_custom_properties(properties), groups = pdc_check_custom_groups(groups)),
     lapply(defaults, unlist))
 }
 
@@ -101,7 +96,7 @@ pdc_compile_request <- function(tags, ctx) {
   specs$key <- spec_key[!duplicated(spec_key)]
   list(tags = tags, parsed = parsed, bases = bases, columns = columns, groups = groups, specs = specs,
        column = match(column_key, columns$key), group = match(group_key, groups$key), spec = match(spec_key, specs$key),
-       structure = any(parsed$structure), legacy_order = !ctx$fix[["D017"]] && "K" %in% parsed$invariant)
+       structure = any(parsed$structure))
 }
 
 # All descriptors of one protein, as a numeric vector in request order.
@@ -110,7 +105,6 @@ pdc_evaluate_protein <- function(protein, req, ctx) {
     pdc_abort(sprintf("Protein `%s` has no structure, but structure descriptors or groups were requested.", protein$id),
               class = "protdcal_input_error", id = protein$id)
   }
-  if (pdc_chain_doubled(protein, ctx)) protein <- pdc_double_protein(protein)
   protein$cache <- new.env(parent = emptyenv())
   n <- length(protein$residues)
   base <- matrix(NA_real_, n, nrow(req$bases))
@@ -122,17 +116,13 @@ pdc_evaluate_protein <- function(protein, req, ctx) {
   for (key in unique(modifier_key)) {
     cols <- which(modifier_key == key)
     first <- cols[[1L]]
-    # A doubled protein (D032) is modified copy by copy, as in ProtDCal 4.0.
-    blocks <- if (is.null(protein$structure$residue_count)) list(seq_len(n)) else split(seq_len(n), rep(1:2, each = n / 2))
-    for (rows in blocks) {
-      values[rows, cols] <- pdc_apply_modifier(base[rows, req$columns$base[cols], drop = FALSE], req$columns$modifier[[first]],
-                                               req$columns$modifier_parameter[[first]], ctx)
-    }
+    values[, cols] <- pdc_apply_modifier(base[, req$columns$base[cols], drop = FALSE], req$columns$modifier[[first]],
+                                         req$columns$modifier_parameter[[first]], ctx)
   }
   out <- rep(NA_real_, length(req$tags))
   for (g in seq_len(nrow(req$groups))) {
     wanted <- which(req$group == g)
-    rows <- pdc_group_rows(protein, req$groups$group[[g]], req$groups$group_parameter[[g]], ctx, req$legacy_order)
+    rows <- pdc_group_rows(protein, req$groups$group[[g]], req$groups$group_parameter[[g]], ctx)
     cols <- unique(req$column[wanted])
     specs <- unique(req$spec[wanted])
     result <- pdc_aggregate(values[rows, cols, drop = FALSE], req$specs[specs, , drop = FALSE], ctx)
@@ -187,12 +177,11 @@ pdc_parallel_map <- function(chunks, proteins, req, ctx, workers, cluster) {
 #' [pdc_parse_descriptors()] and [pdc_catalog_r()]); a project gives the
 #' combinations of indices, groups and invariants to calculate.
 #'
-#' `mode = "corrected"` (the default) corrects the confirmed errors of
-#' ProtDCal 4.0: the GLN/GLU values of `IP`, `Pa`, `Pb` and `Z1`-`Z3`, the
-#' skewness `S` and the kurtosis `K` (now the standard sample statistics G1
-#' and G2), and integer overflow. `mode = "legacy"` reproduces ProtDCal 4.0,
-#' errors included; undefined results are then -9999 as in its output files.
-#' See [pdc_corrections()].
+#' The R engine corrects the confirmed errors of ProtDCal 4.0, among them the
+#' GLN/GLU values of `IP`, `Pa`, `Pb` and `Z1`-`Z3` and the skewness `S` and
+#' kurtosis `K` (now the standard sample statistics G1 and G2); undefined
+#' results are `NA`. See [pdc_corrections()]. The values of ProtDCal 4.0,
+#' errors included, come from the JAR engine ([pdc_run()]).
 #'
 #' @param x Sequences (named character vector), FASTA or PDB files, a
 #'   directory, or proteins from [pdc_read_pdb()].
@@ -201,9 +190,8 @@ pdc_parallel_map <- function(chunks, proteins, req, ctx, workers, cluster) {
 #' @param project A project from [pdc_project()] or [pdc_project_read()], or
 #'   the path of a `.proj` file. Its settings are used unless `settings`
 #'   overrides them.
-#' @param mode `"corrected"` or `"legacy"`.
-#' @param corrections Named logical vector to switch single corrections on or
-#'   off (see [pdc_corrections()]).
+#' @param corrections Named logical vector that switches open corrections on
+#'   (see [pdc_corrections()]).
 #' @param properties Named list of custom residue properties: 20 values each,
 #'   named by one- or three-letter residue codes.
 #' @param groups Named list of custom groups: two-column matrices of position
@@ -216,10 +204,10 @@ pdc_parallel_map <- function(chunks, proteins, req, ctx, workers, cluster) {
 #' @param cluster Optional cluster from [parallel::makeCluster()]; overrides
 #'   `workers`.
 #' @return A data frame with the protein identifier in column `id` and one
-#'   column per descriptor, in the requested order. Attributes record the mode
-#'   and the corrections applied.
+#'   column per descriptor, in the requested order. The attribute
+#'   `corrections` records the open corrections switched on or off.
 #' @export
-pdc_calculate <- function(x, descriptors = NULL, project = NULL, mode = "corrected", corrections = NULL,
+pdc_calculate <- function(x, descriptors = NULL, project = NULL, corrections = NULL,
                           properties = list(), groups = list(), settings = list(), workers = 1L, cluster = NULL) {
   if (is.null(descriptors) == is.null(project)) {
     pdc_abort("Give either `descriptors` or `project`.", class = "protdcal_invalid_argument")
@@ -237,34 +225,26 @@ pdc_calculate <- function(x, descriptors = NULL, project = NULL, mode = "correct
     groups <- c(project$custom_groups, groups[setdiff(names(groups), names(project$custom_groups))])
     calc <- project$settings[intersect(names(project$settings), names(pdc_default_settings()))]
     settings <- c(settings, calc[setdiff(names(calc), names(settings))])
-    if (missing(mode) && !is.null(project$mode)) mode <- project$mode
-    descriptors <- setdiff(pdc_project_descriptors(project, mode), project$functions)
+    descriptors <- setdiff(pdc_project_descriptors(project), project$functions)
   }
   if (!is.numeric(workers) || length(workers) != 1L || is.na(workers) || workers < 1) {
     pdc_abort("`workers` must be a positive whole number.", class = "protdcal_invalid_argument", argument = "workers")
   }
-  ctx <- pdc_context(mode, corrections, properties, groups, settings)
+  ctx <- pdc_context(corrections, properties, groups, settings)
   req <- pdc_compile_request(descriptors, ctx)
   # Project functions are protein-level columns after the descriptors, in the
-  # order of ProtDCal 4.0; they need a structure (NA, or -9999, for sequences).
+  # order of ProtDCal 4.0; they need a structure (NA for sequences).
   req$functions <- if (is.null(project)) character() else as.character(project$functions)
-  if (ctx$mode == "legacy" && any(req$functions %in% pdc_functions_unreproduced)) {
-    pdc_warn(sprintf("The R engine cannot reproduce the ProtDCal 4.0 values of %s; legacy mode gives -9999 (see D049 in ENGINE_DISCREPANCIES.md).",
-                     paste(intersect(req$functions, pdc_functions_unreproduced), collapse = ", ")),
-             class = "protdcal_function_unavailable")
-  }
   proteins <- pdc_as_proteins(x)
   count <- if (is.null(cluster)) as.integer(workers) else length(cluster)
   chunks <- pdc_chunks(proteins, if (count > 1L) 4L * count else 1L)
   parts <- pdc_parallel_map(chunks, proteins, req, ctx, as.integer(workers), cluster)
   values <- do.call(rbind, parts)
   values <- values[order(unlist(chunks)), , drop = FALSE]
-  if (!ctx$fix[["D026"]]) values[is.na(values)] <- -9999
   result <- data.frame(id = names(proteins), stringsAsFactors = FALSE)
   result <- cbind(result, as.data.frame(values, stringsAsFactors = FALSE))
   names(result) <- c("id", req$tags, req$functions)
   rownames(result) <- NULL
-  attr(result, "mode") <- ctx$mode
   attr(result, "corrections") <- ctx$fix
   result
 }

@@ -48,24 +48,18 @@ test_that("PDB files are read: residues, chains, backbone and secondary-structur
   expect_error(pdc_calculate(c(a = "ACD"), "Mw_NO_HEX_N1"), "structure", class = "protdcal_input_error")
 })
 
-test_that("secondary-structure groups follow ProtDCal 4.0 in legacy mode (D033, D034)", {
+test_that("secondary-structure groups count each residue once, whatever the chain (D032-D034)", {
   one <- list(one = stats::setNames(rep(1, 20), pdc_aa1))
   tags <- paste0("one_NO_", c("PRT", "HEX", "SHT", "TRN", "RCL"), "_N1")
-  count <- function(path, mode, corrections = NULL) {
-    unlist(pdc_calculate(path, tags, mode = mode, corrections = corrections, properties = one)[, -1L], use.names = FALSE)
-  }
-  # JAR: 76 16 33 36 8 (turns overlap and count once per record).
-  expect_identical(count(ubq(), "legacy"), c(76, 16, 33, 36, 8))
-  expect_identical(count(ubq(), "corrected"), c(76, 16, 33, 30, 8))
-  # JAR, blank chain: no record matches.
-  blank <- ubq_chain(" ")
-  expect_identical(count(blank, "legacy"), c(76, -9999, -9999, -9999, 76))
-  expect_identical(count(blank, "corrected"), c(76, 16, 33, 30, 8))
-  # JAR, chain B: residues counted twice in PRT (D032), not in the secondary structure.
+  count <- function(path) unlist(pdc_calculate(path, tags, properties = one)[, -1L], use.names = FALSE)
+  # JAR: 76 16 33 36 8: overlapping turns count once per record (D034).
+  expect_identical(count(ubq()), c(76, 16, 33, 30, 8))
+  # JAR, blank chain: no record matches, 76 -9999 -9999 -9999 76 (D033).
+  expect_identical(count(ubq_chain(" ")), c(76, 16, 33, 30, 8))
+  # JAR, chain B: residues counted twice in PRT, 152 16 33 36 8 (D032).
   chain_b <- ubq_chain("B")
-  expect_identical(count(chain_b, "legacy"), c(152, 16, 33, 36, 8))
-  expect_identical(count(chain_b, "corrected"), c(76, 16, 33, 30, 8))
-  expect_identical(pdc_calculate(chain_b, "Mw_NO_PRT_K", mode = "legacy")$Mw_NO_PRT_K, 10781.85, tolerance = 1e-6)
+  expect_identical(count(chain_b), c(76, 16, 33, 30, 8))
+  expect_identical(pdc_calculate(chain_b, "Mw_NO_PRT_K")$Mw_NO_PRT_K, pdc_calculate(ubq(), "Mw_NO_PRT_K")$Mw_NO_PRT_K)
 })
 
 test_that("torsion angles and their classes", {
@@ -89,31 +83,42 @@ test_that("torsion angles and their classes", {
   w <- pdc_calculate(ubq(), c("wPhiH(Mw)_NO_PRT_N1", "wPsiS(Mw)_NO_PRT_N1"))
   q <- pdc_read_pdb(ubq())[[1L]]
   q$cache <- new.env()
-  ctx <- pdc_context("corrected", NULL, list(), list(), list())
+  ctx <- pdc_context(NULL, list(), list(), list())
   mw <- unname(pdc_property_table("Mw", ctx)[q$residues])
   expect_equal(w[["wPhiH(Mw)_NO_PRT_N1"]], sum(pdc_angle_class(q, "wPhiH") * mw * c(0, mw[-76])))
   expect_equal(w[["wPsiS(Mw)_NO_PRT_N1"]], sum(pdc_angle_class(q, "wPsiS") * mw * c(mw[-1], 0)))
 })
 
-test_that("legacy values equal ProtDCal 4.0 on its example structures", {
+test_that("values equal ProtDCal 4.0 on its example structures where no correction applies", {
   skip_if_not(oracle_available(), "ProtDCal JAR not configured")
   dir <- file.path(testthat::test_path(), "..", "..", "ProtDCal_v4_Cluster", "ProtDCal_v4_Cluster", "Datasets", "Pdb_Protein_Format")
   skip_if_not(dir.exists(dir), "ProtDCal example structures not available")
-  # Chain A or blank only: chains with other identifiers are doubled by 4.0
-  # (D032) and reproduced only in part.
+  # Chain A or blank only (4.0 doubles other chains, D032); no S or K (D016,
+  # D017). Undefined values are NA here and -9999 in 4.0 (D026). Secondary-
+  # structure groups are left out where 4.0 ignores the records of a blank
+  # chain (D033) or counts residues of overlapping records twice (D034).
   files <- file.path(dir, c("1BNI_A.pdb", "1CSP.pdb", "1E0L_W30.pdb", "1FNF_9.pdb", "1N88.pdb", "1RFA.pdb", "1RIS.pdb", "1SHG.pdb", "1UBQ.pdb"))
-  g <- expand.grid(inv = c("N1", "Ar", "MX", "V", "S", "G"), grp = c("PRT", "NPR", "HEX", "SHT", "TRN", "RCL"),
+  g <- expand.grid(inv = c("N1", "Ar", "MX", "V", "Q2", "G"), grp = c("PRT", "NPR", "HEX", "SHT", "RCL"),
                    mod = c("NO", "AC2", "ES"), idx = c("Mw", "Gw(U)", "W(U)", "SIK", "Phi", "Psi", "wPhiH(HP)", "wPsiS(Mw)", "wPsiI(None)"),
                    stringsAsFactors = FALSE)
   keep <- !(g$mod != "NO" & (startsWith(g$idx, "w")))  # 4.0 loses the protein for contact-type indices with a modifier
   tags <- paste(g$idx, g$mod, g$grp, g$inv, sep = "_")[keep]
   for (f in files) {
     jar <- oracle_idl(list(a = tags), pdb = f)$tables$a
-    r <- pdc_calculate(f, tags, mode = "legacy")
+    r <- pdc_calculate(f, tags)
     m <- unlist(r[1, -1L])
-    rel <- abs(m - jar[1, names(m)]) / pmax(1, abs(jar[1, names(m)]))
-    bad <- names(m)[rel > 1e-9]
-    # Near-constant groups make S sensitive to the last bits (1N88: SIK on a residue type).
-    expect_identical(bad[!grepl("_S$", bad)], character(), info = basename(f))
+    j <- jar[1, names(m)]
+    rel <- abs(m - j) / pmax(1, abs(j))
+    rel[is.na(m) & j == -9999] <- 0
+    protein <- pdc_read_pdb(f)[[1L]]
+    records <- protein$structure$secondary
+    skip <- c(HEX = "H", SHT = "E", RCL = "")
+    overlap <- vapply(skip, function(t) anyDuplicated(unlist(Map(seq.int, records$from[records$type == t],
+                                                                    records$to[records$type == t]))) > 0, logical(1))
+    skip <- names(skip)[overlap | protein$chain[[1L]] == " "]
+    if ("HEX" %in% skip || "SHT" %in% skip) skip <- c(skip, "RCL")
+    compared <- !vapply(strsplit(names(m), "_"), `[`, "", 3L) %in% skip
+    expect_identical(names(m)[compared & !(rel <= 1e-9)], character(), info = basename(f))
+    expect_gt(sum(compared), 100)
   }
 })

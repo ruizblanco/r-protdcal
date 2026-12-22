@@ -1,9 +1,16 @@
-# Parity matrix of the R engine (legacy mode) against the ProtDCal 4.0 JAR.
+# Parity matrix of the R engine against the ProtDCal 4.0 JAR.
 #
 # Usage: Rscript benchmarks/parity-r-engine.R [out_dir]
 # Needs PROTDCAL_TEST_JAR and PROTDCAL_TEST_JAVA (see tests/testthat/helper-oracle.R)
-# and the example structures of ProtDCal_v4_Cluster. Writes every compared
-# value to <out_dir>/parity-values.csv and a summary per index and input to
+# and the example structures of ProtDCal_v4_Cluster.
+#
+# Every compared value is labelled with the correction that explains a
+# difference (column `correction`: D016/D017 for S and K, D018 for the GLN/GLU
+# properties, D032-D034 for chains and secondary-structure records, D040 SUP,
+# D050 wCLQ, D052 wRWCO), or "none" when the R engine is meant to give the
+# JAR's value. Undefined values agree (NA in R, -9999 in the JAR: D026).
+# Writes every value to <out_dir>/parity-values.csv and a summary per index
+# and input kind, over the values labelled "none", to
 # <out_dir>/parity-summary.csv, and prints the summary.
 
 suppressMessages(pkgload::load_all(".", quiet = TRUE))
@@ -19,20 +26,56 @@ names(sequences) <- sprintf("p%02d", seq_along(sequences))
 invariants <- setdiff(pdc_catalog_r("invariant")$id, c("SI", "TI"))
 catalog <- pdc_catalog_r("index")
 
+# Combinations that ProtDCal 4.0 leaves out of its output (D022). In an IDL
+# run a left-out tag shifts the labels of the next columns (D010), so they
+# are not sent to the JAR.
+left_out_by_jar <- function(tags) {
+  parsed <- pdc_parse_descriptors(tags)
+  residue <- parsed$group %in% pdc_aa3
+  (parsed$modifier == "NO" & parsed$index %in% c(names(pdc_residue_properties), "Gs(U)") & residue &
+     !parsed$invariant %in% c("N1", "N2", "N3")) |
+    (parsed$modifier == "NO" & parsed$index == "Gw(U)" & parsed$group %in% pdc_fasta_unavailable_index_group$group)
+}
+
+# The correction that explains a difference for each tag of one input.
+correction_of <- function(tags, protein) {
+  parsed <- pdc_parse_descriptors(tags)
+  out <- rep("none", length(tags))
+  if (!is.null(protein$structure)) {
+    records <- protein$structure$secondary
+    ss <- c(HEX = "H", SHT = "E", TRN = "T")
+    overlap <- vapply(ss, function(t) anyDuplicated(unlist(Map(seq.int, records$from[records$type == t],
+                                                                  records$to[records$type == t]))) > 0, logical(1))
+    affected <- names(ss)[overlap]
+    if (length(affected)) affected <- c(affected, "RCL")
+    out[parsed$group %in% affected] <- "D034"
+    if (protein$chain[[1L]] == " ") out[parsed$group %in% c(names(ss), "RCL")] <- "D033"
+  }
+  out[parsed$group == "SUP"] <- "D040"
+  out[parsed$index == "wCLQ"] <- "D050"
+  out[parsed$index == "wRWCO"] <- "D052"
+  out[parsed$index %in% c("IP", "Pa", "Pb", "Z1", "Z2", "Z3")] <- "D018"
+  out[parsed$invariant %in% c("S", "K")] <- "D016/D017"
+  if (!is.null(protein$structure) && !protein$chain[[1L]] %in% c("A", " ")) out[] <- "D032"
+  out
+}
+
 batch_compare <- function(tags, sequences = NULL, pdb = NULL, input) {
+  tags <- tags[!left_out_by_jar(tags)]
   chunks <- split(tags, ceiling(seq_along(tags) / 400))
+  x <- if (is.null(pdb)) sequences else pdb
+  proteins <- pdc_as_proteins(x)
   out <- list()
   for (chunk in chunks) {
     lead <- if (is.null(pdb)) character() else "A_NO_PRT_N1"
-    run <- oracle_idl(list(a = c(lead, chunk)), sequences = sequences, pdb = pdb)
-    jar <- run$tables$a
+    jar <- oracle_idl(list(a = c(lead, chunk)), sequences = sequences, pdb = pdb)$tables$a
     if (is.null(jar)) next
-    x <- if (is.null(pdb)) sequences else pdb
-    r <- suppressWarnings(pdc_calculate(x, chunk, mode = "legacy"))
+    r <- pdc_calculate(x, chunk)
     common <- intersect(chunk, colnames(jar))
-    for (tag in common) {
-      out[[length(out) + 1L]] <- data.frame(input = input, protein = r$id, tag = tag, jar = as.numeric(jar[, tag]),
-                                            r = r[[tag]], stringsAsFactors = FALSE)
+    for (i in seq_along(proteins)) {
+      out[[length(out) + 1L]] <- data.frame(input = input, protein = r$id[[i]], tag = common,
+                                            jar = as.numeric(jar[r$id[[i]], common]), r = unlist(r[i, common]),
+                                            correction = correction_of(common, proteins[[i]]), stringsAsFactors = FALSE)
     }
   }
   do.call(rbind, out)
@@ -44,15 +87,13 @@ seq_indices <- c(catalog$id[!catalog$structure & catalog$family != "tae"],
                  utils::head(catalog$id[catalog$family == "tae"], 10L))
 modifiers <- c("NO", "AC2", "GR1", "KH2", "IB", "ES")
 groups <- c("PRT", "NPR", "ALR", "UFR", "LYS", "GLY")
-# Combinations that 4.0 leaves out (D022) would shift later labels (D010): the
-# project expansion of legacy mode drops them.
 seq_tags <- unlist(lapply(modifiers, function(m) {
-  pdc_project_descriptors(pdc_project(seq_indices, groups = groups, invariants = invariants, modifier = m), mode = "legacy")
+  pdc_project_descriptors(pdc_project(seq_indices, groups = groups, invariants = invariants, modifier = m))
 }))
 values <- list(batch_compare(seq_tags, sequences = sequences, input = "sequence"))
 
 # Structures: every structure index and sequence indices on structure groups,
-# weights None/HP/Mw/TopDist, chain-A and doubled-chain examples.
+# weights None/HP/Mw/TopDist, chain-A and other-chain examples.
 pdbs <- file.path(pdb_dir, c("1UBQ.pdb", "1CSP.pdb", "1SHG.pdb", "1N88.pdb", "1BNI_A.pdb", "2CI2.pdb"))
 pdbs <- pdbs[file.exists(pdbs)]
 plain3d <- catalog$id[catalog$structure & !catalog$weighted & catalog$id != "Gc(F)"]
@@ -71,12 +112,16 @@ for (p in pdbs) values[[length(values) + 1L]] <- batch_compare(pdb_tags, pdb = p
 values <- do.call(rbind, values)
 rel <- abs(values$r - values$jar) / pmax(abs(values$jar), 1e-12)
 rel[values$r == values$jar] <- 0
+rel[is.na(values$r) & values$jar == -9999] <- 0
+rel[is.na(rel)] <- Inf
 values$rel <- rel
+rownames(values) <- NULL
 utils::write.csv(values, file.path(out_dir, "parity-values.csv"), row.names = FALSE)
 
 values$index <- sub("_.*$", "", values$tag)
 values$kind <- ifelse(values$input == "sequence", "sequence", "structure")
-summary <- do.call(rbind, lapply(split(values, list(values$kind, values$index), drop = TRUE), function(d) {
+comparable <- values[values$correction == "none", ]
+summary <- do.call(rbind, lapply(split(comparable, list(comparable$kind, comparable$index), drop = TRUE), function(d) {
   data.frame(kind = d$kind[1L], index = d$index[1L], values = nrow(d), exact = mean(d$rel <= 1e-9),
              within_1e6 = mean(d$rel <= 1e-6), within_1pct = mean(d$rel <= 0.01), max_rel = max(d$rel), stringsAsFactors = FALSE)
 }))
@@ -84,5 +129,10 @@ summary <- summary[order(summary$kind, -summary$exact, summary$index), ]
 utils::write.csv(summary, file.path(out_dir, "parity-summary.csv"), row.names = FALSE)
 options(width = 200)
 print(summary, row.names = FALSE, digits = 4)
-cat(sprintf("\nTotal: %d values; exact %.2f %%, within 1e-6 %.2f %%, within 1 %% %.2f %%\n", nrow(values),
-            100 * mean(values$rel <= 1e-9), 100 * mean(values$rel <= 1e-6), 100 * mean(values$rel <= 0.01)))
+corrected <- values[values$correction != "none", ]
+cat("\nValues explained by a correction (not in the summary):\n")
+print(do.call(rbind, lapply(split(corrected, corrected$correction), function(d) {
+  data.frame(correction = d$correction[1L], values = nrow(d), equal_anyway = mean(d$rel <= 1e-9), stringsAsFactors = FALSE)
+})), row.names = FALSE, digits = 3)
+cat(sprintf("\nComparable: %d of %d values; exact %.2f %%, within 1e-6 %.2f %%, within 1 %% %.2f %%\n", nrow(comparable),
+            nrow(values), 100 * mean(comparable$rel <= 1e-9), 100 * mean(comparable$rel <= 1e-6), 100 * mean(comparable$rel <= 0.01)))

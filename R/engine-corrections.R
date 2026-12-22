@@ -1,8 +1,14 @@
-# Known errors of ProtDCal 4.0 and how each calculation mode treats them.
-# IDs refer to ENGINE_DISCREPANCIES.md. `corrected` is the default of
-# mode = "corrected"; legacy mode starts with every correction off.
-# "pending" entries keep the 4.0 behavior in both modes until the author
-# decides; they can be switched on one by one.
+# Known errors of ProtDCal 4.0 and what the R engine does about them. IDs
+# refer to ENGINE_DISCREPANCIES.md. ProtDCal 4.0 itself, errors included,
+# remains available through the JAR wrapper (pdc_run()); the R engine has no
+# mode that reproduces the errors.
+#
+# status "applied": confirmed errors, always corrected by the R engine.
+# status "open": the help and ProtDCal 4.0 disagree and the author has not yet
+#   decided which is intended. The R engine follows ProtDCal 4.0 by default
+#   and each correction can be switched on (`corrections = c(D005 = TRUE)`).
+#   When the author decides, the switch is removed and the decided behaviour
+#   becomes the only one.
 
 pdc_correction_registry <- data.frame(
   id = c("D018", "D016", "D017", "D027", "D026", "D032", "D033", "D034", "D040", "D044", "D050", "D052",
@@ -30,49 +36,53 @@ pdc_correction_registry <- data.frame(
     "DA and DAnp are A - A(unfolded); the help describes A(unfolded) - A",
     "lnFD divides by N - 1 - x; the help gives N - x",
     "wCO ignores the sequence separation of the contact order"),
-  corrected = c(rep(TRUE, 12), rep(FALSE, 10)),
-  status = c(rep("confirmed", 12), rep("pending", 10)),
+  status = c(rep("applied", 12), rep("open", 10)),
   stringsAsFactors = FALSE)
+
+pdc_open_corrections <- pdc_correction_registry$id[pdc_correction_registry$status == "open"]
 
 #' Known errors of ProtDCal 4.0 and the corrections of the R engine
 #'
-#' Lists the errors of the original engine that the R engine can correct, with
-#' the identifiers of the discrepancy register (`ENGINE_DISCREPANCIES.md`).
-#' `mode = "corrected"` applies the confirmed corrections; `mode = "legacy"`
-#' applies none, to reproduce ProtDCal 4.0. Pending entries keep the original
-#' behavior in both modes until the author of ProtDCal decides; each can be
-#' switched on with the `corrections` argument of [pdc_calculate()].
+#' Lists the errors of ProtDCal 4.0 that the R engine corrects, with the
+#' identifiers of the discrepancy register (`ENGINE_DISCREPANCIES.md`).
+#' Confirmed errors (status `applied`) are always corrected. For `open`
+#' entries the help and ProtDCal 4.0 disagree and the intended definition is
+#' still to be decided: the R engine follows ProtDCal 4.0 unless the
+#' correction is switched on. ProtDCal 4.0 itself, errors included, is
+#' available through the JAR engine.
 #'
-#' @param mode `"corrected"` or `"legacy"`.
-#' @param corrections Optional named logical vector that switches single
-#'   corrections on or off, for example `c(D005 = TRUE)`.
-#' @return A data frame with one row per correction and a column `applied`.
+#' @param corrections Optional named logical vector that switches open
+#'   corrections on, for example `c(D005 = TRUE)`.
+#' @return A data frame with one row per error and a column `applied`.
 #' @export
-pdc_corrections <- function(mode = "corrected", corrections = NULL) {
-  applied <- pdc_resolve_corrections(mode, corrections)
+pdc_corrections <- function(corrections = NULL) {
+  open <- pdc_resolve_corrections(corrections)
   result <- pdc_correction_registry
-  result$applied <- unname(applied[result$id])
+  result$applied <- result$status == "applied"
+  result$applied[match(names(open), result$id)] <- unname(open)
   result
 }
 
-pdc_resolve_mode <- function(mode) {
-  if (!is.character(mode) || length(mode) != 1L || is.na(mode) || !mode %in% c("corrected", "legacy")) {
-    pdc_abort("`mode` must be \"corrected\" or \"legacy\".", class = "protdcal_invalid_argument", argument = "mode")
+# Switches of the open corrections, by ID (FALSE = behaviour of ProtDCal 4.0).
+pdc_resolve_corrections <- function(corrections = NULL) {
+  applied <- stats::setNames(rep(FALSE, length(pdc_open_corrections)), pdc_open_corrections)
+  if (is.null(corrections)) return(applied)
+  if (!is.logical(corrections) || anyNA(corrections) || is.null(names(corrections)) || anyDuplicated(names(corrections))) {
+    pdc_abort("`corrections` must be a named logical vector, for example c(D005 = TRUE).",
+              class = "protdcal_invalid_argument", argument = "corrections")
   }
-  mode
-}
-
-pdc_resolve_corrections <- function(mode, corrections = NULL) {
-  mode <- pdc_resolve_mode(mode)
-  ids <- pdc_correction_registry$id
-  applied <- stats::setNames(if (mode == "corrected") pdc_correction_registry$corrected else rep(FALSE, length(ids)), ids)
-  if (!is.null(corrections)) {
-    if (!is.logical(corrections) || anyNA(corrections) || is.null(names(corrections)) ||
-        anyDuplicated(names(corrections)) || !all(names(corrections) %in% ids)) {
-      pdc_abort(sprintf("`corrections` must be a named logical vector with names among: %s.", paste(ids, collapse = ", ")),
-                class = "protdcal_invalid_argument", argument = "corrections")
-    }
-    applied[names(corrections)] <- corrections
+  fixed <- intersect(names(corrections), pdc_correction_registry$id[pdc_correction_registry$status == "applied"])
+  if (length(fixed)) {
+    pdc_abort(sprintf("%s %s always corrected by the R engine; the JAR engine gives the values of ProtDCal 4.0.",
+                      paste(fixed, collapse = ", "), if (length(fixed) == 1L) "is" else "are"),
+              class = "protdcal_invalid_argument", argument = "corrections")
   }
+  unknown <- setdiff(names(corrections), pdc_open_corrections)
+  if (length(unknown)) {
+    pdc_abort(sprintf("Unknown corrections: %s. Open corrections: %s.", paste(unknown, collapse = ", "),
+                      paste(pdc_open_corrections, collapse = ", ")),
+              class = "protdcal_invalid_argument", argument = "corrections")
+  }
+  applied[names(corrections)] <- corrections
   applied
 }

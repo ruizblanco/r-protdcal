@@ -20,11 +20,8 @@ energy_jar <- c(44, 6.164414002968976, 1.5, 0.16701754385964915, -522.9790260470
                 -1.2136620257944324, 8.663836373894218e-05)
 
 test_that("HBd, DGel, DGLJ, DGtor and lnFD reproduce ProtDCal 4.0 (1UBQ)", {
-  x <- unlist(pdc_calculate(energy_ubq(), energy_tags, mode = "legacy")[1, energy_tags], use.names = FALSE)
+  x <- unlist(pdc_calculate(energy_ubq(), energy_tags)[1, energy_tags], use.names = FALSE)
   expect_equal(x, energy_jar, tolerance = 1e-12)
-  # Corrected mode changes none of these by default.
-  y <- unlist(pdc_calculate(energy_ubq(), energy_tags)[1, energy_tags], use.names = FALSE)
-  expect_equal(y, energy_jar, tolerance = 1e-12)
 })
 
 test_that("formulas: help constants versus ProtDCal 4.0 constants", {
@@ -37,7 +34,7 @@ test_that("formulas: help constants versus ProtDCal 4.0 constants", {
   lj <- ifelse(sep > 1 & d <= 10, (3.965 / d)^12 - (3.965 / d)^6, 0)
   expect_equal(63.9809 / 2 * sum(lj), energy_jar[7], tolerance = 1e-12)
   # DGel: kel = 7.607573 and the radius of gyration of the C-alpha atoms (D045).
-  q <- pdc_legacy_properties$ECI[match(p$residues, pdc_aa1)]
+  q <- pdc_residue_properties$ECI[match(p$residues, pdc_aa1)]
   r <- sqrt(colSums((t(ca) - colMeans(ca))^2))
   el <- ifelse(d >= 4, outer(q * r, q * r) / d, 0)
   expect_equal(-7.607573 / (2 * mean(r^2)) * sum(el), energy_jar[5], tolerance = 1e-12)
@@ -49,21 +46,17 @@ test_that("formulas: help constants versus ProtDCal 4.0 constants", {
   expect_equal(help, -sum(fd / (n - x)), tolerance = 1e-12)
 })
 
-test_that("doubled chains (D032) count each partner twice in pairwise sums", {
+test_that("the chain identifier does not change the values (D032)", {
+  # ProtDCal 4.0 doubles every residue of a chain not named A (2CI2, chain I):
+  # HBd, DGel and DGLJ would be 4 times larger and W(F) too.
   b <- energy_ubq("B")
-  x <- unlist(pdc_calculate(b, energy_tags, mode = "legacy")[1, energy_tags], use.names = FALSE)
-  # Rows are doubled; HBd, DGel and DGLJ values per residue are doubled too
-  # (2CI2, chain I, in ProtDCal 4.0); DGtor and lnFD are not.
-  expect_equal(x[c(1, 5, 7, 9, 11)], c(4, 4, 4, 2, 2) * energy_jar[c(1, 5, 7, 9, 11)], tolerance = 1e-12)
-  expect_equal(x[3], 2 * energy_jar[3])
-  w <- pdc_calculate(b, "W(F)_NO_PRT_N1", mode = "legacy")$`W(F)_NO_PRT_N1`
-  expect_identical(w, 4 * 1479)
+  x <- unlist(pdc_calculate(b, energy_tags)[1, energy_tags], use.names = FALSE)
+  expect_equal(x, energy_jar, tolerance = 1e-12)
+  expect_identical(pdc_calculate(b, "W(F)_NO_PRT_N1")$`W(F)_NO_PRT_N1`, 1479)
 })
 
-test_that("Gc(F) exists only in corrected mode (D044) and wDHBd follows the help", {
+test_that("Gc(F) follows the help (D044: absent from ProtDCal 4.0) and so does wDHBd", {
   path <- energy_ubq()
-  legacy <- pdc_calculate(path, c("Gc(F)_NO_PRT_N1", "Gc(F)_NO_PRT_MN"), mode = "legacy")
-  expect_identical(unlist(legacy[1, -1L], use.names = FALSE), c(0, 0))
   p <- pdc_read_pdb(path)[[1]]
   ca <- p$structure$backbone$CA
   n <- nrow(ca)
@@ -83,15 +76,14 @@ test_that("Gc(F) exists only in corrected mode (D044) and wDHBd follows the help
 test_that("project functions: DGconf exact, DGwat by the 4.0 constants, the rest per D049", {
   path <- energy_ubq()
   project <- pdc_project(c("DGLJ", "DGel", "DGtor", "DGw", "DAnp"), functions = pdc_project_functions, input = "pdb")
-  expect_warning(legacy <- pdc_calculate(path, project = project, mode = "legacy"), class = "protdcal_function_unavailable")
+  corrected <- pdc_calculate(path, project = project)
   # Columns: descriptors, then functions in project order (as in 4.0).
-  expect_identical(names(legacy), c("id", pdc_project_descriptors(project)))
-  expect_equal(legacy$DGconf, 356.0314555, tolerance = 1e-9)
-  expect_identical(unlist(legacy[1, c("DGfold", "DGpack", "ln(kf)", "DGscr")], use.names = FALSE), rep(-9999, 4))
+  expect_identical(names(corrected), c("id", pdc_project_descriptors(project)))
+  expect_equal(corrected$DGconf, 356.0314555, tolerance = 1e-9)
   # DGwat = 0.078953 sum over non-polar and aromatic residues of DAnp + sum DGw
   # (JAR: -353.82; the areas differ, D038).
-  expect_equal(legacy$DGwat, -353.8236179, tolerance = 0.06)
-  corrected <- pdc_calculate(path, project = project)
+  expect_equal(corrected$DGwat, -353.8236179, tolerance = 0.06)
+  # DGpack, DGscr and DGfold follow the help; 4.0 values not reproduced (D049).
   expect_equal(corrected$DGpack, corrected$DGLJ_NO_PRT_N1 + corrected$DGel_NO_PRT_N1)
   expect_equal(corrected$DGscr, corrected$DGwat + corrected$DGpack + corrected$DGtor_NO_PRT_N1 + corrected$DGHBd)
   expect_equal(corrected$DGfold, 0.089938 * (corrected$DGpack + corrected$DGtor_NO_PRT_N1 + corrected$DGHBd) +

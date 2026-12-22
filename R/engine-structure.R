@@ -18,7 +18,7 @@ pdc_structure_index <- function(protein, index, weight, ctx) {
       pdc_angle_class(protein, index) * pair
     },
     A = pdc_residue_areas(protein)$total,
-    # D039: DA = A - A(unfolded) in ProtDCal 4.0; the help describes A(unfolded) - A.
+    # D039 (open): DA = A - A(unfolded) in ProtDCal 4.0; the help describes A(unfolded) - A.
     DA = (if (ctx$fix[["D039"]]) -1 else 1) *
       (pdc_residue_areas(protein)$total - pdc_area_unfolded[match(protein$residues[seq_len(n)], pdc_aa1)]),
     DAnp = (if (ctx$fix[["D039"]]) -1 else 1) *
@@ -35,20 +35,8 @@ pdc_structure_index <- function(protein, index, weight, ctx) {
     wSp = as.numeric(pdc_surface_residues(protein, ctx$percent_area)) * pdc_weight_values(protein, weight, ctx)[seq_len(n)],
     pdc_abort(sprintf("The structure index `%s` is not implemented in the R engine yet.", index),
               class = c("protdcal_not_implemented", "protdcal_descriptor_error"), index = index))
-  values <- unname(as.numeric(values))
-  # D032: a doubled protein repeats the values of the structure, scaled for
-  # some indices as in ProtDCal 4.0.
-  if (!is.null(s$residue_count)) {
-    if (index %in% names(pdc_doubled_factor)) values <- pdc_doubled_factor[[index]] * values
-    values <- c(values, values)
-  }
-  values
+  unname(as.numeric(values))
 }
-
-# D032: per-residue factor of ProtDCal 4.0 for a doubled protein. Pairwise
-# sums count both copies of each partner (2); indices divided by N, by the
-# number of contacts or by the total weight halve (0.5).
-pdc_doubled_factor <- c(HBd = 2, DGel = 2, DGLJ = 2, wNc = 2, wCO = 0.5, wLCO = 0.5, wCTP = 0.5, wR2 = 0.5)
 
 pdc_structure_cache <- function(protein, key, compute) pdc_protein_cache(protein, paste0("structure_", key), compute)
 
@@ -98,25 +86,21 @@ pdc_structure_group_rows <- function(protein, group, parameter, ctx) {
     pdc_abort(sprintf("The group `%s` needs a structure (PDB input).", group), class = "protdcal_input_error", group = group)
   }
   if (group %in% c("HEX", "SHT", "TRN", "RCL")) {
+    # Records of a blank chain count (ProtDCal 4.0 ignores them, D033); a
+    # residue listed in several records counts once (4.0: several times, D034).
     records <- s$secondary
-    # D033: ProtDCal 4.0 matches no record of a blank chain.
-    if (!ctx$fix[["D033"]]) records <- records[!records$blank_chain, , drop = FALSE]
     if (group == "RCL") {
       covered <- unlist(Map(seq.int, records$from, records$to))
-      n <- if (is.null(s$residue_count)) length(protein$residues) else s$residue_count
-      return(setdiff(seq_len(n), covered))
+      return(setdiff(seq_len(length(protein$residues)), covered))
     }
     records <- records[records$type == c(HEX = "H", SHT = "E", TRN = "T")[[group]], , drop = FALSE]
-    rows <- as.integer(unlist(Map(seq.int, records$from, records$to)))
-    # D034: a residue listed in several records counts several times in 4.0.
-    if (ctx$fix[["D034"]]) rows <- sort(unique(rows))
-    return(rows)
+    return(sort(unique(as.integer(unlist(Map(seq.int, records$from, records$to))))))
   }
   if (group %in% c("INT", "SUP")) {
-    # INT<p>: area at most p % of the unfolded area. D040: SUP<p> is the same
-    # set in ProtDCal 4.0; corrected, it is the rest (area above p %).
+    # INT<p>: area at most p % of the unfolded area; SUP<p>: the rest
+    # (ProtDCal 4.0 gives the INT residues for SUP as well, D040).
     surface <- pdc_surface_residues(protein, parameter)
-    return(which(if (group == "SUP" && ctx$fix[["D040"]]) surface else !surface))
+    return(which(if (group == "SUP") surface else !surface))
   }
   pdc_abort(sprintf("The structure group `%s` is not implemented in the R engine yet.", group),
             class = c("protdcal_not_implemented", "protdcal_descriptor_error"), group = group)

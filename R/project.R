@@ -59,7 +59,7 @@ pdc_project_split_weights <- function(indices, weights) {
 #' @export
 pdc_project <- function(indices, groups = "PRT", invariants = "N1", modifier = "NO", weights = list(),
                         functions = character(), properties = list(), custom_groups = list(), settings = list(),
-                        input = c("fasta", "pdb"), directory = "input", mode = NULL) {
+                        input = c("fasta", "pdb"), directory = "input") {
   input <- match.arg(input)
   for (arg in c("indices", "groups", "invariants")) {
     value <- get(arg)
@@ -87,8 +87,7 @@ pdc_project <- function(indices, groups = "PRT", invariants = "N1", modifier = "
   }
   settings <- c(settings, defaults[setdiff(names(defaults), names(settings))])[names(defaults)]
   pdc_check_project_settings(settings)
-  if (!is.null(mode)) mode <- pdc_resolve_mode(mode)
-  properties <- pdc_check_custom_properties(properties, "corrected")
+  properties <- pdc_check_custom_properties(properties)
   custom_groups <- pdc_check_custom_groups(custom_groups)
   # Contact indices: every one needs at least one weight; None = unweighted.
   contact <- indices %in% pdc_contact_indices
@@ -101,10 +100,10 @@ pdc_project <- function(indices, groups = "PRT", invariants = "N1", modifier = "
   weights <- if (any(contact)) weights[indices[contact]] else list()
   project <- structure(list(directory = directory, indices = indices, weights = weights, functions = functions,
                             groups = groups, invariants = invariants, modifier = modifier, settings = settings,
-                            input = input, properties = properties, custom_groups = custom_groups, mode = mode),
+                            input = input, properties = properties, custom_groups = custom_groups),
                        class = c("pdc_project", "list"))
   # Validate every descriptor once, against the custom resources.
-  pdc_project_descriptors(project, mode = "corrected")
+  pdc_project_descriptors(project)
   project
 }
 
@@ -130,13 +129,10 @@ pdc_project_index_order <- function(project) {
 
 #' @rdname pdc_project
 #' @export
-pdc_project_descriptors <- function(project, mode = NULL) {
+pdc_project_descriptors <- function(project) {
   if (!inherits(project, "pdc_project")) pdc_project_error("`project` must be a pdc_project.")
-  mode <- pdc_resolve_mode(if (is.null(mode)) (if (is.null(project$mode)) "corrected" else project$mode) else mode)
   s <- project$settings
   order <- pdc_project_index_order(project)
-  copies <- vapply(order, function(index) if (index %in% pdc_contact_indices) length(project$weights[[index]]) else 1L, 1L)
-  base <- rep(order, copies)
   indices <- unlist(lapply(order, function(index) {
     if (index %in% pdc_contact_indices) paste0(index, "(", project$weights[[index]], ")") else index
   }), use.names = FALSE)
@@ -147,23 +143,14 @@ pdc_project_descriptors <- function(project, mode = NULL) {
   grid <- expand.grid(invariant = seq_along(invariants), group = seq_along(groups), index = seq_along(indices))
   if (!s$output_order) grid <- grid[order(grid$group, grid$index, grid$invariant), ]
   tags <- paste(indices[grid$index], project$modifier, groups[grid$group], invariants[grid$invariant], sep = "_")
-  if (mode == "legacy" && project$modifier == "NO") {
-    # D022: combinations ProtDCal 4.0 leaves out of a project's output.
-    restricted <- c(names(pdc_legacy_properties), "Gs(U)")
-    residue <- project$groups[grid$group] %in% pdc_aa3
-    gaps <- base[grid$index] == "Gw(U)" &
-      project$groups[grid$group] %in% pdc_fasta_unavailable_index_group$group
-    drop <- (base[grid$index] %in% restricted & residue & !project$invariants[grid$invariant] %in% c("N1", "N2", "N3")) | gaps
-    tags <- tags[!drop]
-  }
   pdc_parse_descriptors(tags, names(project$properties), names(project$custom_groups))
   c(tags, project$functions)
 }
 
 #' @rdname pdc_project
 #' @export
-pdc_project_summary <- function(project, mode = NULL) {
-  tags <- pdc_project_descriptors(project, mode)
+pdc_project_summary <- function(project) {
+  tags <- pdc_project_descriptors(project)
   parsed <- pdc_parse_descriptors(setdiff(tags, project$functions), names(project$properties), names(project$custom_groups))
   result <- list(descriptors = length(tags), indices = length(unique(parsed$index)),
                  weighted = sum(!is.na(unique(parsed[c("index", "weight")])$weight)),
@@ -194,7 +181,7 @@ print.pdc_project <- function(x, ...) {
 # ---- Reading -------------------------------------------------------------
 
 pdc_project_known_headers <- c("directory", "indices", "user-defined", "cdk", "cdk indices", "functions", "groups",
-                               "invariants", "parameters", "options", "modifier", "engine")
+                               "invariants", "parameters", "options", "modifier")
 
 # Splits a file into sections: header lines end with ":"; values may be on one
 # comma-separated line (4.0) or on several lines (annotated). Comments start
@@ -321,7 +308,6 @@ pdc_project_read <- function(path, properties = list(), custom_groups = list()) 
     if (length(modifier) != 1L) pdc_project_error("A project has exactly one modifier.", path = path)
   }
   for (name in c("bins", "decimals", "geometric_zero", "harmonic_zero")) settings[[name]] <- as.integer(settings[[name]])
-  mode <- if (length(get("engine"))) pdc_project_keyed(get("engine"), "mode", "engine", path)$mode else NULL
   file_properties <- stats::setNames(lapply(property_sections, function(s) pdc_project_property_values(sections[[s]], s, path)),
                                      sub("^property ", "", property_sections))
   file_groups <- stats::setNames(lapply(group_sections, function(s) pdc_project_group_ranges(sections[[s]], s, path)),
@@ -338,7 +324,7 @@ pdc_project_read <- function(path, properties = list(), custom_groups = list()) 
   project <- pdc_project(indices = indices, groups = pdc_project_items(get("groups")), invariants = pdc_project_items(get("invariants")),
                          modifier = modifier, weights = weights, functions = pdc_project_items(get("functions")),
                          properties = properties, custom_groups = custom_groups, settings = settings, input = input,
-                         directory = directory, mode = mode)
+                         directory = directory)
   project$path <- normalizePath(path, winslash = "/")
   project
 }
@@ -405,7 +391,6 @@ pdc_project_annotated_lines <- function(project, describe = TRUE) {
     "# Read with pdc_project_read(); write the strict ProtDCal 4.0 file with",
     "# pdc_project_write(project, path, dialect = \"protdcal4\").",
     "",
-    if (!is.null(project$mode)) c("engine:", sprintf("  mode = %s", project$mode), ""),
     "directory:", paste0("  ", project$directory), "",
     "indices:", paste0("  ", index_lines), "",
     "groups:", paste0("  ", note(project$groups, gdesc)), "",
@@ -484,13 +469,11 @@ pdc_project_template <- function(path = NULL, input = c("fasta", "pdb"), tae = T
     "# * Custom properties: add a section `property NAME:` with the 20 values",
     "#   (A = 1.0, R = 2.0, ...) and list NAME under indices. Custom groups: add",
     "#   `group NAME:` with ranges of positions (3-10, 25-40) and list NAME under groups.",
-    "# * engine: mode = corrected (default) or legacy (reproduces ProtDCal 4.0).",
-    "#   Only the R engine reads this section; the strict 4.0 file omits it.",
     "# * Small changes in many lines: build the project in R with pdc_project()",
     "#   instead, then write it with pdc_project_write().",
     "# ===========================================================================",
     "")
-  lines <- c(guide, "engine:", "  mode = corrected", "", pdc_project_annotated_lines(project)[-(1:4)])
+  lines <- c(guide, pdc_project_annotated_lines(project)[-(1:4)])
   if (is.null(path)) return(lines)
   pdc_require_scalar_character(path, "path")
   con <- file(path, open = "wb")
@@ -534,8 +517,8 @@ pdc_idl_write <- function(tags, path) {
 
 #' @rdname pdc_project
 #' @export
-pdc_project_to_idl <- function(project, path, mode = NULL) {
-  tags <- setdiff(pdc_project_descriptors(project, mode), project$functions)
+pdc_project_to_idl <- function(project, path) {
+  tags <- setdiff(pdc_project_descriptors(project), project$functions)
   if (length(project$functions)) {
     warning("Functions are not descriptor tags and are left out of the IDL file.", call. = FALSE)
   }

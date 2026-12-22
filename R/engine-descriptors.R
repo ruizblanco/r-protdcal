@@ -80,7 +80,7 @@ pdc_modifier_descriptions <- c(
 # coordinates; `weighted` marks contact indices, which take a weight.
 pdc_index_catalog <- function() {
   rows <- list(
-    data.frame(id = names(pdc_legacy_properties), family = "property", stringsAsFactors = FALSE),
+    data.frame(id = names(pdc_residue_properties), family = "property", stringsAsFactors = FALSE),
     data.frame(id = names(pdc_tae_properties), family = "tae", stringsAsFactors = FALSE),
     data.frame(id = c("Gw(U)", "Gs(U)", "W(U)"), family = "sequence_thermo", stringsAsFactors = FALSE),
     data.frame(id = c("Gc(F)", "Gw(F)", "Gs(F)", "W(F)", "DGs", "HBd", "DGel", "DGw", "DGLJ", "DGtor"),
@@ -150,7 +150,7 @@ pdc_descriptor_error <- function(tag, message) {
 
 # Weights accepted by contact indices: None (= 1) and any residue property.
 pdc_contact_weights <- function(custom = character()) {
-  c("None", "TopDist", names(pdc_legacy_properties), names(pdc_tae_properties), custom)
+  c("None", "TopDist", names(pdc_residue_properties), names(pdc_tae_properties), custom)
 }
 
 # Indices whose weight applies to residue pairs; only these accept TopDist,

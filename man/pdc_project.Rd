@@ -17,14 +17,14 @@ their combinations with one modifier. Projects can be built in code, from a
 comprehensive annotated template that is trimmed by deleting lines, or read
 from ProtDCal 4.0 \code{.proj} files. They are written back either in the
 strict 4.0 format, which the ProtDCal 4.0 JAR runs unchanged, or in an
-annotated dialect that keeps comments, the calculation mode and the values of
-custom properties and groups.
+annotated dialect that keeps comments and the values of custom properties
+and groups.
 }
 \usage{
 pdc_project(indices, groups = "PRT", invariants = "N1", modifier = "NO",
             weights = list(), functions = character(), properties = list(),
             custom_groups = list(), settings = list(),
-            input = c("fasta", "pdb"), directory = "input", mode = NULL)
+            input = c("fasta", "pdb"), directory = "input")
 
 pdc_project_template(path = NULL, input = c("fasta", "pdb"), tae = TRUE)
 
@@ -32,11 +32,11 @@ pdc_project_read(path, properties = list(), custom_groups = list())
 
 pdc_project_write(project, path, dialect = c("protdcal4", "annotated"))
 
-pdc_project_descriptors(project, mode = NULL)
+pdc_project_descriptors(project)
 
-pdc_project_summary(project, mode = NULL)
+pdc_project_summary(project)
 
-pdc_project_to_idl(project, path, mode = NULL)
+pdc_project_to_idl(project, path)
 
 pdc_idl_read(path, properties = character(), groups = character())
 
@@ -71,8 +71,6 @@ pdc_idl_write(tags, path)
   columns; \code{FALSE}: group-major).}
 \item{input}{Input type recorded in the project (\code{datasetType}).}
 \item{directory}{Input directory written to the strict file.}
-\item{mode}{\code{"corrected"}, \code{"legacy"} or \code{NULL}; the mode used
-  when the project is calculated.}
 \item{path}{File path. For \code{pdc_project_template()}, \code{NULL} returns
   the lines.}
 \item{tae}{Include the 146 TAE properties in the template.}
@@ -93,8 +91,7 @@ to freeze an exact list of descriptors, use \code{pdc_project_to_idl()}.
 \strong{Annotated dialect.} Sections are headers ending in a colon. Items
 may be one per line or comma-separated; \code{#} starts a comment; blank lines
 are ignored. \code{parameters:} and \code{options:} take \code{name = value}
-lines, \code{modifier:} one modifier, \code{engine:} the line
-\code{mode = corrected} or \code{legacy}, \code{property NAME:} the values
+lines, \code{modifier:} one modifier, \code{property NAME:} the values
 \code{A = 1.0}, ... and \code{group NAME:} ranges such as \code{3-10}.
 
 \strong{ProtDCal 4.0 format.} Header and value lines alternate. The
@@ -107,8 +104,8 @@ selects structures (D014), and TAE properties are read from \code{cdk:}
 order with the weights of a contact index in place, then TAE, then custom
 properties; for each index the groups, for each group the invariants.
 \code{INT} and \code{SUP} labels carry the surface percentage
-(\code{INT5.0}). In legacy mode the combinations that ProtDCal 4.0 leaves out
-of its output are left out too (D022); functions come last.
+(\code{INT5.0}); functions come last. ProtDCal 4.0 leaves some combinations
+out of a project's output (D022); the expansion here keeps every one.
 }
 \value{
 \code{pdc_project()} and \code{pdc_project_read()}: a \code{pdc_project}.

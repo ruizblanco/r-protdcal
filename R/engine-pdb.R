@@ -68,16 +68,16 @@ pdc_pdb_ss_ranges <- function(lines) {
 # Secondary-structure records resolved to residue rows. ProtDCal 4.0 builds
 # each group by concatenating the ranges of its records (a residue listed in
 # two SHEET records counts twice) and skips a record whose first or last
-# residue does not exist. Records of a blank chain never match in 4.0 (D033).
+# residue does not exist. Records of a blank chain never match in 4.0 (D033);
+# here they do.
 pdc_pdb_ss_records <- function(residues, ranges) {
-  empty <- data.frame(type = character(), from = integer(), to = integer(), blank_chain = logical())
+  empty <- data.frame(type = character(), from = integer(), to = integer())
   if (is.null(ranges)) return(empty)
   key <- paste(residues$chain, residues$res_seq, residues$icode)
   from <- match(paste(ranges$chain1, ranges$seq1, ranges$icode1), key)
   to <- match(paste(ranges$chain2, ranges$seq2, ranges$icode2), key)
   ok <- !is.na(from) & !is.na(to) & from <= to
-  data.frame(type = ranges$type[ok], from = from[ok], to = to[ok], blank_chain = ranges$chain1[ok] == " ",
-             stringsAsFactors = FALSE)
+  data.frame(type = ranges$type[ok], from = from[ok], to = to[ok], stringsAsFactors = FALSE)
 }
 
 pdc_pdb_dihedral <- function(p1, p2, p3, p4) {

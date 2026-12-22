@@ -2,7 +2,7 @@
 
 **Branch:** `feature/native-r-engine` (from `dev`, 2026-12-21). Not to be merged by the assistant; the author reviews the final report first.
 
-**Purpose.** A new version of ProtDCal written in R that needs no Java, corrects the confirmed errors of ProtDCal 4.0, and keeps a **legacy mode** that reproduces the 4.0 numbers as closely as possible. It calculates every sequence and structure descriptor of the engine, reads and writes `.proj` and `.idl` projects, allows residue-property weights on 3D contact indices, and runs proteins in parallel. The GUI functions of 4.0 (plots, RMSD, conversion, file repair, filters) are out of scope.
+**Purpose.** A new version of ProtDCal written in R that needs no Java and corrects the confirmed errors of ProtDCal 4.0. The 4.0 numbers, errors included, come from the JAR wrapper of `dev`, which is maintained alongside as the legacy engine (decision of 2026-12-22; the R engine's own legacy mode of R01-R09 was removed in R10). It calculates every sequence and structure descriptor of the engine, reads and writes `.proj` and `.idl` projects, allows residue-property weights on 3D contact indices, and runs proteins in parallel. The GUI functions of 4.0 (plots, RMSD, conversion, file repair, filters) are out of scope.
 
 This file is the plan **and** the status dashboard of the R engine. The documents of the JAR wrapper on `dev` remain valid for the JAR: [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [NATIVE_CONTRACT.md](NATIVE_CONTRACT.md) (observed JAR behavior) and [ENGINE_DISCREPANCIES.md](ENGINE_DISCREPANCIES.md) (JAR versus paper; the IDs Dxxx are used here).
 
@@ -12,12 +12,16 @@ Terminology: **R engine** = the new implementation; **JAR** or **reference engin
 
 1. No Java dependency for calculations.
 2. Correct the confirmed errors: GLN/GLU values (D018) and the aggregation operators `S` (D016) and `K` (D017, D027).
-3. A legacy mode that reproduces the JAR's results, errors included, as closely as possible.
+3. ~~A legacy mode that reproduces the JAR's results, errors included, as closely as possible.~~ Superseded on 2026-12-22: the R engine has no legacy mode; the JAR wrapper is the legacy engine, and both are maintained (see 1.1).
 4. Weighted 3D contact indices (`wNc(HP)`, ...) are allowed, in projects and IDL alike; the JAR's IDL defect with names starting with `w` (D025) must not exist in the R engine.
 5. Parallel calculation, at the level of proteins: each worker calculates all descriptors of its proteins.
 6. Core functions only: all descriptors for sequences and structures, `.proj` and `.idl` handling. No GUI.
 7. A user-friendly and programmatic way to create `.proj` files, also usable by the JAR wrapper on `dev`.
 8. Work in commits after major steps, each with a detailed prompt for the next session (`.local/RESUME_R_ENGINE.md`, ignored), until a final report with tests against the JAR.
+
+### 1.1 Decision of 2026-12-22 (user)
+
+Remove the legacy mode. The package maintains two engines: the R wrapper of the JAR (legacy) and the R engine. The repository's file layout should reflect that, and the efficiency of treating both engines as plugins of the wrapper built on `dev`, so that wrapper code is shared, is to be analysed. Not to be merged into `dev` yet.
 
 Standing rules carried over: record every engine-versus-documentation difference in `ENGINE_DISCREPANCIES.md`; read formulas from rendered pages; test one defect at a time.
 
@@ -45,22 +49,23 @@ Everything is in the existing package `protdcal`. The R engine depends only on b
 
 **Parallelism.** Proteins are split into ordered chunks; `workers = n` uses a PSOCK cluster (all platforms) or a user-supplied `cluster`. Each worker evaluates all descriptors of its proteins; results are bound in input order, so serial and parallel output are identical (tested).
 
-## 3. Modes and corrections
+## 3. Corrections
 
-`mode = "corrected"` (default) or `"legacy"`; `corrections =` switches single entries on or off. `pdc_corrections()` lists the registry.
+The R engine has one behaviour. `pdc_corrections()` lists the registry: confirmed errors (status `applied`) are always corrected; for `open` entries the R engine follows the JAR until the author decides, and `corrections = c(Dxxx = TRUE)` switches one on. When an open entry is decided, its switch is removed and the decided behaviour becomes the only one.
 
-| ID | Correction | corrected | legacy | Basis |
-|---|---|---|---|---|
-| D018 | GLN/GLU exchanged in `IP`, `Pa`, `Pb`, `Z1`-`Z3` | fixed | JAR values | user requirement; AAindex, chemistry |
-| D016 | `S` uses n where the published formula has n - 1 | published G1 | JAR formula | user requirement |
-| D017 | `K` sums squared running totals | published G2 (excess kurtosis) | JAR formula and visiting order | user requirement |
-| D027 | 32-bit overflow of sizes in `K`, `S` | doubles | wrap-around | implementation bug |
-| D007 | `KH<m>` on proteins shorter than m; `IB` on two or three residues | defined values | defined values | implementation bug |
-| D028 | `GR` keeps x when neighbours sum to 1 | fixed together with D004 when switched on | JAR | implementation bug |
-| D025, D008, D010, D009 | IDL `w` crash, modifier overwrite, mislabelled columns, failures reported as success | never happen | never happen: the R engine refuses invalid input instead of corrupting output | implementation bugs |
-| D026 | -9999 as value and as code | undefined = `NA` | -9999 | ambiguity |
+| ID | Correction | R engine | Basis |
+|---|---|---|---|
+| D018 | GLN/GLU exchanged in `IP`, `Pa`, `Pb`, `Z1`-`Z3` | values in place (in the generated tables) | user requirement; AAindex, chemistry |
+| D016 | `S` uses n where the published formula has n - 1 | published G1 | user requirement |
+| D017 | `K` sums squared running totals | published G2 (excess kurtosis) | user requirement |
+| D027 | 32-bit overflow of sizes in `K`, `S` | doubles | implementation bug |
+| D026 | -9999 as value and as code | undefined = `NA`; -9999 is an ordinary value | ambiguity |
+| D032-D034 | chains not named A doubled; blank chains lose their records; overlapping records counted several times | each residue once; records always read | implementation bugs |
+| D040, D044, D050, D052 | `SUP` = `INT`; no `Gc(F)`; `wCLQ` denominator; no `wRWCO` | help definitions | implementation bugs |
+| D007 | `KH<m>` on proteins shorter than m; `IB` on two or three residues | defined values | implementation bug |
+| D025, D008, D010, D009 | IDL `w` crash, modifier overwrite, mislabelled columns, failures reported as success | never happen: invalid input is refused | implementation bugs |
 
-**Pending author decisions** (both modes keep the JAR behavior; each can be switched on as an opt-in correction): D001 k + 1 information bins; D002/D003 mean options; D004 `AC`/`GR` residues without neighbour; D005 `KH` root; D006 `IB` factor; D015 `N1`/`N3` absolute values; D020 percentile rounding; D024 `G` of negative values; D029 `IB` next to zeros (legacy approximates); D030 custom ranges past the end (opt-in truncation); `Pt`, `ECI`, `ISA` sources (D018 open part). The final report lists them for decision.
+**Open, awaiting the author** (JAR behaviour by default, switchable): D001 k + 1 information bins; D004 `AC`/`GR` residues without neighbour (with D028); D005 `KH` root; D006 `IB` factor; D015 `N1`/`N3` absolute values; D024 `G` of negative values; D030 custom ranges past the end; D036 `wCO` sequence separation; D039 sign of `DA`, `DAnp`; D047 `lnFD` denominator. Also undecided, without a switch: D002/D003 mean options, D020 percentile rounding, D029 `IB` next to zeros, the constants D042, D045, D046 and the formulas D043, D049, D051, and the sources of `Pt`, `ECI`, `ISA` (D018 open part).
 
 ## 4. Projects (`.proj`) and descriptor lists (`.idl`)
 
@@ -72,7 +77,7 @@ Everything is in the existing package `protdcal`. The R engine depends only on b
 
 The reader accepts the strict 4.0 format and the annotated dialect (comments, one item per line, optional trailing commas). `pdc_project_write(dialect = "protdcal4")` writes strict files that the JAR runs unchanged; `dialect = "annotated"` keeps the comments. `pdc_project_descriptors()` expands a project to its exact ordered tags (the JAR's order and its restricted combinations), `pdc_project_summary()` counts them before running. IDL files: `pdc_idl_read()`, `pdc_idl_write()`; `pdc_project_to_idl()` freezes a selection.
 
-R-engine-only settings (mode) are kept in an optional `engine:` section of the annotated dialect and omitted from strict output.
+A project holds no engine setting: the engine is chosen when it is calculated. (Until R10 the annotated dialect had an `engine:` section with the mode; such files are now refused with "Unknown project sections".)
 
 ## 5. Checkpoints
 
@@ -89,11 +94,15 @@ R-engine-only settings (mode) are kept in an optional `engine:` section of the a
 | R08 | Weighted contact indices with any property weight, in projects and IDL | weights = product of residue properties; `None` = 1 | done: all contact indices exact against the JAR (also doubled chains); D050 (wCLQ), D052 (wRWCO) corrected by default, D036 opt-in, D051 and D053 documented; weights: every property, TAE, custom, plus `TopDist` for pair indices |
 | R09 | Performance and final report: benchmarks, parity matrix against the JAR, list of pending author decisions | report committed | done: R_ENGINE_REPORT.md, benchmarks/r-engine.R, benchmarks/parity-r-engine.R (172,152 values, 98.90 % exact); weighted 3D projects round-trip through both dialects and IDL; fixed the annotated writer (only the first weight was written) and the parallel closure (all proteins sent with every task) |
 
+| R10 | Remove the legacy mode (decision of 2026-12-22) | one behaviour; confirmed corrections always applied, open ones switchable; tests and parity on the descriptors without corrections | done: `mode` removed from `pdc_calculate()`, `pdc_corrections()` and the project functions; legacy code removed (Java hash-table order, legacy `S`/`K`, overflow, -9999, chain doubling, SUP = INT, D022 expansion, D049 -9999); GLN/GLU values in place in the generated tables; parity script labels each value with the correction that explains a difference (123,050 comparable values, 98.97 % exact) |
+| R11 | File layout for two maintained engines | files grouped by role (shared, JAR engine, R engine), documents in `docs/` | see below |
+| R12 | Engines as plugins of a shared wrapper: analysis and proof of concept | measured analysis in the report; one entry point for both engines | see below |
+
 At every checkpoint: run the tests (`bash .local/suite.sh` and the new R-engine files), update this dashboard and `ENGINE_DISCREPANCIES.md`, commit on the branch, push the branch, rewrite `.local/RESUME_R_ENGINE.md`.
 
 ## 6. Testing against the JAR
 
-`tests/testthat/helper-oracle.R` runs the JAR in a disposable workspace with raw double precision (`decimalNumbers=-1`). Parity tests compare legacy mode with the JAR at a relative tolerance of 1e-9 for sequence descriptors; 3D tolerances are set per index and justified in the report. Corrected mode is tested against independent formulas (moments, AAindex values), never against the JAR. Engine-free unit tests cover every formula, so that the suite still checks the R engine where Java is absent.
+`tests/testthat/helper-oracle.R` runs the JAR in a disposable workspace with raw double precision (`decimalNumbers=-1`). Parity tests compare the R engine with the JAR at a relative tolerance of 1e-9 on the descriptors no correction applies to (undefined values agree: NA against -9999); 3D tolerances are set per index and justified in the report. Corrected definitions are tested against independent formulas (moments, AAindex values, cliquishness), never against the JAR. Engine-free unit tests cover every formula, so that the suite still checks the R engine where Java is absent.
 
 ## 7. Findings log (R engine work)
 
