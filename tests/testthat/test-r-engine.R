@@ -185,7 +185,7 @@ test_that("mean options and the geometric mean follow ProtDCal 4.0", {
   long <- paste(rep("W", 400), collapse = "")
   expect_equal(pdc_calculate(c(p = long), "Mw_NO_PRT_G")$Mw_NO_PRT_G, 186)
   # D024 (opt-in): a negative product with an even count is undefined.
-  expect_true(is.na(pdc_calculate(c(p = "RN"), "s_NO_PRT_G", corrections = c(D024 = TRUE), properties = list(s = s))$s_NO_PRT_G))
+  expect_true(is.na(pdc_calculate(c(p = "RN"), "s_NO_PRT_G", engine = pdc_engine_r(c(D024 = TRUE)), properties = list(s = s))$s_NO_PRT_G))
   expect_error(pdc_calculate(c(p = "AR"), "Mw_NO_PRT_G", settings = list(geometric_zero = 3)), class = "protdcal_invalid_argument")
 })
 
@@ -194,7 +194,7 @@ test_that("opt-in corrections change only their own descriptors", {
   tags <- c("Mw_KH3_PRT_N1", "Mw_IB_PRT_N1", "Z1_NO_PRT_N1", "Z1_NO_PRT_N3", "Mw_NO_PRT_MI7", "Mw_AC12_PRT_N1", "Mw_NO_PRT_Ar")
   base <- pdc_calculate(seqs, tags)
   changed <- function(id) {
-    other <- pdc_calculate(seqs, tags, corrections = stats::setNames(TRUE, id))
+    other <- pdc_calculate(seqs, tags, engine = pdc_engine_r(stats::setNames(TRUE, id)))
     names(base)[-1L][vapply(names(base)[-1L], function(t) !isTRUE(all.equal(base[[t]], other[[t]])), logical(1))]
   }
   expect_identical(changed("D005"), "Mw_KH3_PRT_N1")
@@ -202,9 +202,9 @@ test_that("opt-in corrections change only their own descriptors", {
   expect_identical(changed("D015"), c("Z1_NO_PRT_N1", "Z1_NO_PRT_N3"))
   expect_identical(changed("D001"), "Mw_NO_PRT_MI7")
   expect_identical(changed("D004"), "Mw_AC12_PRT_N1")
-  expect_equal(pdc_calculate(seqs, "Mw_IB_PRT_N1", corrections = c(D006 = TRUE))[[2L]], 2 * base$Mw_IB_PRT_N1)
+  expect_equal(pdc_calculate(seqs, "Mw_IB_PRT_N1", engine = pdc_engine_r(c(D006 = TRUE)))[[2L]], 2 * base$Mw_IB_PRT_N1)
   expect_error(pdc_corrections(c(D999 = TRUE)), "Unknown corrections", class = "protdcal_invalid_argument")
-  expect_error(pdc_calculate(c(a = "AC"), "Mw_NO_PRT_K", corrections = c(D017 = FALSE)), "always corrected",
+  expect_error(pdc_engine_r(c(D017 = FALSE)), "always corrected",
                class = "protdcal_invalid_argument")
   registry <- pdc_corrections(c(D005 = TRUE))
   expect_identical(registry$applied, registry$status == "applied" | registry$id == "D005")
@@ -219,7 +219,7 @@ test_that("custom properties and groups are validated and used", {
   # D030: a range ending after the last residue is ignored (JAR), or truncated.
   tail <- list(tail = rbind(c(1, 1), c(4, 9)))
   expect_identical(pdc_calculate(c(p = "ACACA"), "s_NO_tail_N1", properties = list(s = s), groups = tail)$s_NO_tail_N1, 10)
-  expect_identical(pdc_calculate(c(p = "ACACA"), "s_NO_tail_N1", corrections = c(D030 = TRUE), properties = list(s = s),
+  expect_identical(pdc_calculate(c(p = "ACACA"), "s_NO_tail_N1", engine = pdc_engine_r(c(D030 = TRUE)), properties = list(s = s),
                                  groups = tail)$s_NO_tail_N1, 40)
   three <- stats::setNames(rep(1, 20), pdc_aa3)
   expect_identical(pdc_calculate(c(p = "AC"), "t_NO_PRT_N1", properties = list(t = three))$t_NO_PRT_N1, 2)
@@ -260,5 +260,6 @@ test_that("parallel workers give exactly the serial result", {
   parallel <- pdc_calculate(seqs, tags, workers = 2)
   expect_identical(parallel, serial)
   expect_identical(serial$id, names(seqs))
-  expect_identical(attr(serial, "corrections"), pdc_resolve_corrections())
+  expect_identical(attr(serial, "engine")$corrections, pdc_resolve_corrections())
+  expect_identical(attr(serial, "engine")$engine, "r")
 })

@@ -1,86 +1,50 @@
-# Calculation driver of the R engine.
+# The R engine as a plugin of the shared front end (R/core-engine.R): the
+# calculation context, the compiled request and the per-protein evaluation.
 
-pdc_custom_name_ok <- function(x) grepl("^[A-Za-z][A-Za-z0-9]{0,31}\\z", x, perl = TRUE)
-
-pdc_check_custom_properties <- function(properties) {
-  if (!is.list(properties) || (length(properties) && is.null(names(properties)))) {
-    pdc_abort("`properties` must be a named list of residue values.", class = "protdcal_invalid_resource")
-  }
-  builtin <- c(pdc_index_catalog()$id, "None")
-  out <- list()
-  for (name in names(properties)) {
-    value <- properties[[name]]
-    if (!pdc_custom_name_ok(name) || name %in% builtin) {
-      pdc_abort(sprintf("Custom property name `%s` must start with a letter, contain only letters and digits, and differ from built-in names.", name),
-                class = "protdcal_invalid_resource", name = name)
-    }
-    if (!is.numeric(value) || length(value) != 20L || any(!is.finite(value)) || is.null(names(value))) {
-      pdc_abort(sprintf("Custom property `%s` needs 20 finite values named by residue (one- or three-letter codes).", name),
-                class = "protdcal_invalid_resource", name = name)
-    }
-    key <- names(value)
-    if (all(key %in% pdc_aa3)) key <- pdc_aa1[match(key, pdc_aa3)]
-    if (!setequal(key, pdc_aa1)) {
-      pdc_abort(sprintf("Custom property `%s` must name each of the 20 residues once.", name), class = "protdcal_invalid_resource")
-    }
-    out[[name]] <- stats::setNames(as.double(value), key)[pdc_aa1]
-  }
-  out
+# The R engine; `corrections` switches open corrections on (help: pdc_engine).
+pdc_engine_r <- function(corrections = NULL) {
+  structure(list(corrections = pdc_resolve_corrections(corrections)), class = c("pdc_engine_r", "pdc_engine"))
 }
 
-pdc_check_custom_groups <- function(groups) {
-  if (!is.list(groups) || (length(groups) && is.null(names(groups)))) {
-    pdc_abort("`groups` must be a named list of position ranges.", class = "protdcal_invalid_resource")
-  }
-  reserved <- c(pdc_builtin_groups(), "INT", "SUP")
-  out <- list()
-  for (name in names(groups)) {
-    value <- groups[[name]]
-    if (!pdc_custom_name_ok(name) || name %in% reserved) {
-      pdc_abort(sprintf("Custom group name `%s` must start with a letter, contain only letters and digits, and differ from built-in groups.", name),
-                class = "protdcal_invalid_resource", name = name)
-    }
-    if (is.numeric(value) && is.null(dim(value))) value <- matrix(value, ncol = 2L, byrow = TRUE)
-    if (is.data.frame(value)) value <- as.matrix(value)
-    if (!is.numeric(value) || ncol(value) != 2L || !nrow(value) || any(!is.finite(value)) ||
-        any(value %% 1 != 0) || any(value < 1) || any(value[, 1L] > value[, 2L])) {
-      pdc_abort(sprintf("Custom group `%s` needs ranges of positions (from, to), with 1 <= from <= to.", name),
-                class = "protdcal_invalid_resource", name = name)
-    }
-    out[[name]] <- matrix(as.integer(value), ncol = 2L, dimnames = list(NULL, c("from", "to")))
-  }
-  out
+print.pdc_engine_r <- function(x, ...) {
+  on <- names(x$corrections)[x$corrections]
+  cat("<ProtDCal R engine>\n")
+  cat("Confirmed errors of ProtDCal 4.0 corrected; open corrections switched on:",
+      if (length(on)) paste(on, collapse = ", ") else "none", "\n")
+  invisible(x)
+}
+
+pdc_plugin_prepare.pdc_engine_r <- function(engine, request, proteins) {
+  # The request is already validated.
+  ctx <- c(list(fix = engine$corrections, properties = request$properties, groups = request$groups), request$settings)
+  req <- pdc_compile_request(request$tags, ctx, request$parsed)
+  req$functions <- request$functions
+  list(req = req, ctx = ctx)
+}
+
+pdc_plugin_run.pdc_engine_r <- function(engine, job, proteins) pdc_evaluate_chunk(proteins, job$req, job$ctx)
+
+# Starting a chunk costs nothing; more chunks than workers balance the load.
+pdc_plugin_chunks.pdc_engine_r <- function(engine, workers, proteins) if (workers > 1L) 4L * workers else 1L
+
+pdc_plugin_describe.pdc_engine_r <- function(engine, job, runs) {
+  list(engine = "r", package_version = getNamespaceVersion("protdcal")[[1L]], corrections = engine$corrections)
 }
 
 # Calculation context: corrections, custom resources and settings shared by
 # all proteins.
 pdc_context <- function(corrections, properties, groups, settings) {
-  defaults <- pdc_default_settings()
-  if (!is.list(settings) || (length(settings) && (is.null(names(settings)) || !all(names(settings) %in% names(defaults))))) {
-    pdc_abort(sprintf("`settings` must be a named list with names among: %s.", paste(names(defaults), collapse = ", ")),
-              class = "protdcal_invalid_argument", argument = "settings")
-  }
-  defaults[names(settings)] <- settings
-  for (name in c("geometric_zero", "harmonic_zero")) {
-    if (!defaults[[name]] %in% 0:2) {
-      pdc_abort(sprintf("`%s` must be 0, 1 or 2.", name), class = "protdcal_invalid_argument", argument = name)
-    }
-  }
   c(list(fix = pdc_resolve_corrections(corrections),
          properties = pdc_check_custom_properties(properties), groups = pdc_check_custom_groups(groups)),
-    lapply(defaults, unlist))
-}
-
-pdc_default_settings <- function() {
-  list(geometric_zero = 0L, harmonic_zero = 0L, t_cont = 4, s_cont = 8, percent_area = 5, dHSG = 9.4, n = 3)
+    pdc_check_settings(settings))
 }
 
 # Compile tags into the unique columns, groups and invariants they need.
-pdc_compile_request <- function(tags, ctx) {
+pdc_compile_request <- function(tags, ctx, parsed = NULL) {
   if (anyDuplicated(tags)) {
     pdc_abort("Descriptor tags must be unique.", class = "protdcal_duplicate_descriptor", tags = unique(tags[duplicated(tags)]))
   }
-  parsed <- pdc_parse_descriptors(tags, names(ctx$properties), names(ctx$groups))
+  if (is.null(parsed)) parsed <- pdc_parse_descriptors(tags, names(ctx$properties), names(ctx$groups))
   base_key <- paste(parsed$index, ifelse(is.na(parsed$weight), "", parsed$weight), sep = "|")
   column_key <- paste(base_key, parsed$modifier, ifelse(is.na(parsed$modifier_parameter), "", parsed$modifier_parameter), sep = "|")
   group_key <- paste(parsed$group, ifelse(is.na(parsed$group_parameter), "", parsed$group_parameter), sep = "|")
@@ -136,115 +100,4 @@ pdc_evaluate_protein <- function(protein, req, ctx) {
 pdc_evaluate_chunk <- function(proteins, req, ctx) {
   rows <- lapply(proteins, pdc_evaluate_protein, req = req, ctx = ctx)
   matrix(unlist(rows, use.names = FALSE), ncol = length(req$tags) + length(req$functions), byrow = TRUE)
-}
-
-# Contiguous chunks of similar total length, in input order.
-pdc_chunks <- function(proteins, count) {
-  sizes <- vapply(proteins, function(p) length(p$residues), numeric(1))
-  count <- max(1L, min(count, length(proteins)))
-  breaks <- cumsum(sizes) / sum(sizes)
-  index <- pmin(count, floor(breaks * count - 1e-9) + 1L)
-  unname(split(seq_along(proteins), index))
-}
-
-pdc_parallel_map <- function(chunks, proteins, req, ctx, workers, cluster) {
-  run <- function(chunk) pdc_evaluate_chunk(proteins[chunk], req, ctx)
-  if (is.null(cluster) && workers <= 1L) return(lapply(chunks, run))
-  own <- is.null(cluster)
-  if (own) {
-    cluster <- parallel::makePSOCKcluster(workers)
-    on.exit(parallel::stopCluster(cluster), add = TRUE)
-  }
-  path <- getNamespaceInfo("protdcal", "path")
-  dev <- isNamespaceLoaded("pkgload") && pkgload::is_dev_package("protdcal")
-  # Worker functions get the global environment: a closure over this frame
-  # would send every protein with every task.
-  setup <- function(path, dev) {
-    if (dev) pkgload::load_all(path, quiet = TRUE, export_all = FALSE, helpers = FALSE, attach_testthat = FALSE)
-    else loadNamespace("protdcal")
-    NULL
-  }
-  task <- function(part, req, ctx) utils::getFromNamespace("pdc_evaluate_chunk", "protdcal")(part, req, ctx)
-  environment(setup) <- environment(task) <- globalenv()
-  parallel::clusterCall(cluster, setup, path, dev)
-  parallel::clusterApply(cluster, lapply(chunks, function(chunk) proteins[chunk]), task, req = req, ctx = ctx)
-}
-
-#' Calculate ProtDCal descriptors with the R engine
-#'
-#' Calculates protein descriptors without Java. Every descriptor tag has the
-#' form `INDEX_MODIFIER_GROUP_INVARIANT` of ProtDCal (see
-#' [pdc_parse_descriptors()] and [pdc_catalog_r()]); a project gives the
-#' combinations of indices, groups and invariants to calculate.
-#'
-#' The R engine corrects the confirmed errors of ProtDCal 4.0, among them the
-#' GLN/GLU values of `IP`, `Pa`, `Pb` and `Z1`-`Z3` and the skewness `S` and
-#' kurtosis `K` (now the standard sample statistics G1 and G2); undefined
-#' results are `NA`. See [pdc_corrections()]. The values of ProtDCal 4.0,
-#' errors included, come from the JAR engine ([pdc_run()]).
-#'
-#' @param x Sequences (named character vector), FASTA or PDB files, a
-#'   directory, or proteins from [pdc_read_pdb()].
-#' @param descriptors Character vector of descriptor tags, or `NULL` when a
-#'   project is given.
-#' @param project A project from [pdc_project()] or [pdc_project_read()], or
-#'   the path of a `.proj` file. Its settings are used unless `settings`
-#'   overrides them.
-#' @param corrections Named logical vector that switches open corrections on
-#'   (see [pdc_corrections()]).
-#' @param properties Named list of custom residue properties: 20 values each,
-#'   named by one- or three-letter residue codes.
-#' @param groups Named list of custom groups: two-column matrices of position
-#'   ranges (from, to).
-#' @param settings Named list of calculation settings: `geometric_zero`,
-#'   `harmonic_zero` (0, 1 or 2), and the structure parameters `t_cont`,
-#'   `s_cont`, `percent_area`, `dHSG` and `n`.
-#' @param workers Number of parallel worker processes; each calculates all
-#'   descriptors of its share of the proteins.
-#' @param cluster Optional cluster from [parallel::makeCluster()]; overrides
-#'   `workers`.
-#' @return A data frame with the protein identifier in column `id` and one
-#'   column per descriptor, in the requested order. The attribute
-#'   `corrections` records the open corrections switched on or off.
-#' @export
-pdc_calculate <- function(x, descriptors = NULL, project = NULL, corrections = NULL,
-                          properties = list(), groups = list(), settings = list(), workers = 1L, cluster = NULL) {
-  if (is.null(descriptors) == is.null(project)) {
-    pdc_abort("Give either `descriptors` or `project`.", class = "protdcal_invalid_argument")
-  }
-  if (!is.null(project)) {
-    if (is.character(project)) project <- pdc_project_read(project, properties = properties, custom_groups = groups)
-    # A project read by the JAR wrapper's reader is read again by the R engine's.
-    if (inherits(project, "protdcal_project") && !is.null(project$path)) {
-      project <- pdc_project_read(project$path, properties = properties, custom_groups = groups)
-    }
-    if (!inherits(project, "pdc_project")) {
-      pdc_abort("`project` must be a project or the path of a .proj file.", class = "protdcal_invalid_argument")
-    }
-    properties <- c(project$properties, properties[setdiff(names(properties), names(project$properties))])
-    groups <- c(project$custom_groups, groups[setdiff(names(groups), names(project$custom_groups))])
-    calc <- project$settings[intersect(names(project$settings), names(pdc_default_settings()))]
-    settings <- c(settings, calc[setdiff(names(calc), names(settings))])
-    descriptors <- setdiff(pdc_project_descriptors(project), project$functions)
-  }
-  if (!is.numeric(workers) || length(workers) != 1L || is.na(workers) || workers < 1) {
-    pdc_abort("`workers` must be a positive whole number.", class = "protdcal_invalid_argument", argument = "workers")
-  }
-  ctx <- pdc_context(corrections, properties, groups, settings)
-  req <- pdc_compile_request(descriptors, ctx)
-  # Project functions are protein-level columns after the descriptors, in the
-  # order of ProtDCal 4.0; they need a structure (NA for sequences).
-  req$functions <- if (is.null(project)) character() else as.character(project$functions)
-  proteins <- pdc_as_proteins(x)
-  count <- if (is.null(cluster)) as.integer(workers) else length(cluster)
-  chunks <- pdc_chunks(proteins, if (count > 1L) 4L * count else 1L)
-  parts <- pdc_parallel_map(chunks, proteins, req, ctx, as.integer(workers), cluster)
-  values <- do.call(rbind, parts)
-  values <- values[order(unlist(chunks)), , drop = FALSE]
-  result <- data.frame(id = names(proteins), stringsAsFactors = FALSE)
-  result <- cbind(result, as.data.frame(values, stringsAsFactors = FALSE))
-  names(result) <- c("id", req$tags, req$functions)
-  rownames(result) <- NULL
-  attr(result, "corrections") <- ctx$fix
-  result
 }

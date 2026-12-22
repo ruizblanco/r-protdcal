@@ -1,24 +1,23 @@
 \name{pdc_calculate}
 \alias{pdc_calculate}
-\alias{pdc_corrections}
 \alias{pdc_catalog_r}
 \alias{pdc_parse_descriptors}
 \alias{pdc_read_fasta}
 \alias{pdc_read_pdb}
-\title{Calculate ProtDCal descriptors in R, without Java}
+\title{Calculate ProtDCal descriptors}
 \description{
-\code{pdc_calculate()} calculates ProtDCal descriptors with the package's own
-engine, which corrects the confirmed errors of ProtDCal 4.0. The values of
-ProtDCal 4.0, errors included, come from the JAR engine (\code{\link{pdc_run}}).
-Proteins can be calculated in parallel; each worker calculates all
+\code{pdc_calculate()} calculates ProtDCal descriptors with a calculation
+engine (see \code{\link{pdc_engine_r}}): by default the package's own R
+engine, which needs no Java and corrects the confirmed errors of ProtDCal 4.0;
+or the ProtDCal 4.0 JAR, which gives the values of ProtDCal 4.0, errors
+included. Both engines take the same request and give the same kind of
+result. Proteins can be calculated in parallel; each worker calculates all
 descriptors of its share of the proteins.
 }
 \usage{
-pdc_calculate(x, descriptors = NULL, project = NULL, corrections = NULL,
+pdc_calculate(x, descriptors = NULL, project = NULL, engine = pdc_engine_r(),
               properties = list(), groups = list(), settings = list(),
               workers = 1L, cluster = NULL)
-
-pdc_corrections(corrections = NULL)
 
 pdc_catalog_r(type = c("index", "modifier", "group", "invariant", "weight"))
 
@@ -45,9 +44,10 @@ pdc_read_pdb(paths)
   formulas of the help pages; the ProtDCal 4.0 values of \code{DGpack},
   \code{ln(kf)}, \code{DGscr} and \code{DGfold} could not be reproduced
   (D049 in \file{ENGINE_DISCREPANCIES.md}).}
-\item{corrections}{Named logical vector switching open corrections on,
-  named by the identifiers of \code{pdc_corrections()}, for example
-  \code{c(D005 = TRUE)}.}
+\item{engine}{The calculation engine: \code{pdc_engine_r()} (the default,
+  or \code{"r"}) or \code{pdc_engine_jar(jar)}; an engine description from
+  \code{\link{pdc_engine}} is taken as the JAR engine. See
+  \code{\link{pdc_engine_r}}.}
 \item{properties}{Named list of custom residue properties: 20 finite values
   each, named by one- or three-letter residue codes. Names start with a letter
   and contain only letters and digits.}
@@ -57,7 +57,9 @@ pdc_read_pdb(paths)
   \code{harmonic_zero} (0, 1 or 2: treatment of zeros in \code{G} and
   \code{M}), and for structures \code{t_cont}, \code{s_cont},
   \code{percent_area}, \code{dHSG} and \code{n}.}
-\item{workers}{Number of parallel worker processes.}
+\item{workers}{Number of parallel worker processes. The R engine splits the
+  proteins into four chunks per worker; the JAR engine into one per worker,
+  since each chunk starts Java.}
 \item{cluster}{Optional cluster from \code{parallel::makeCluster()}, used
   instead of \code{workers}.}
 \item{type}{Catalog part to list.}
@@ -65,17 +67,17 @@ pdc_read_pdb(paths)
 \item{paths}{File or directory paths.}
 }
 \details{
-\strong{Corrections.} The confirmed errors listed by \code{pdc_corrections()}
-are always corrected, among them the exchanged GLN/GLU values of \code{IP},
+\strong{Corrections (R engine).} The confirmed errors listed by
+\code{\link{pdc_corrections}()} are always corrected, among them the exchanged GLN/GLU values of \code{IP},
 \code{Pa}, \code{Pb} and \code{Z1}-\code{Z3}, the skewness \code{S} and
 kurtosis \code{K} (the standard sample statistics G1 and G2), 32-bit
 overflow, the doubled residues of chains not named A, and the use of -9999
 for undefined results (\code{NA} instead). Corrections still awaiting a
 decision of the ProtDCal author (status \code{open}) keep the 4.0 behavior
-unless switched on with \code{corrections}. The identifiers refer to the
+unless switched on with \code{pdc_engine_r(corrections = )}. The identifiers refer to the
 discrepancy register \code{ENGINE_DISCREPANCIES.md} of the package sources.
 
-\strong{Agreement with ProtDCal 4.0.} Where no correction applies, values
+\strong{Agreement of the engines.} Where no correction applies, values of the R engine
 agree with the 4.0 JAR to a relative difference of 1e-9 for sequences, except
 for the modifier \code{IB} next to zero index values and information content
 (\code{MI}, \code{SI}, \code{TI}) when a value lies exactly on a bin edge;
@@ -85,21 +87,29 @@ residues, or \code{KH<m>} on proteins shorter than m) the R engine returns
 the values its definition gives. It calculates every combination of index,
 group and invariant, including those 4.0 leaves out of its output.
 
-\strong{Structures.} Every structure index and group is calculated, and
-weighted contact indices such as \code{wNc(HP)} are allowed.
+\strong{Structures.} The R engine calculates every structure index and
+group, and allows weighted contact indices such as \code{wNc(HP)}. The JAR
+engine calculates sequences only, and only the descriptors of the JAR
+wrapper's allowlist (\code{\link{pdc_run}}); it refuses anything else before
+starting Java.
 }
 \value{
 \code{pdc_calculate()}: a data frame with column \code{id} and one column per
-descriptor in the requested order (then one per project function), with the
-attribute \code{corrections} (the open corrections and whether each is
-switched on). \code{pdc_corrections()}: a data frame of corrections and
-whether each is applied. \code{pdc_catalog_r()}: a data frame of
+descriptor in the requested order (then one per project function), and the
+attribute \code{engine}: a list naming the engine (\code{"r"} or
+\code{"jar"}) with its provenance, for the R engine its corrections, for the
+JAR engine the fingerprints of the JAR and of Java and of each run's input
+and output. Undefined values are \code{NA} with either engine.
+\code{pdc_catalog_r()}: a data frame of
 identifiers. \code{pdc_parse_descriptors()}: a data frame with one row per tag
 and its parts. \code{pdc_read_fasta()}: a named character vector.
 }
 \examples{
 seqs <- c(p1 = "MKTAYIAKQRQISFVKSHFSRQ", p2 = "GSHMLEDPV")
 pdc_calculate(seqs, c("Mw_NO_PRT_N1", "HP_AC2_NPR_Ar", "Z1_NO_PRT_K"))
-pdc_calculate(seqs, "Mw_AC2_PRT_N1", corrections = c(D004 = TRUE))
-pdc_corrections()
+pdc_calculate(seqs, "Mw_AC2_PRT_N1", engine = pdc_engine_r(c(D004 = TRUE)))
+\dontrun{
+pdc_calculate(seqs, "Mw_NO_PRT_N1", engine = pdc_engine_jar("ProtDCal.jar"),
+              workers = 2)
+}
 }

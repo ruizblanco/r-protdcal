@@ -1,9 +1,36 @@
 # r-protdcal
 
-Experimental R interface to ProtDCal. Development is in progress. A first,
-deliberately limited runner calculates sequence descriptors; 3D descriptors, a
-complete capability catalog, and inference-ready replay are not yet
-implemented.
+Experimental R interface to ProtDCal, with two calculation engines behind one
+front end. Development is in progress.
+
+```r
+seqs <- c(protein1 = "ACDEFGHIK", protein2 = "MKTAYIAKQR")
+pdc_calculate(seqs, c("Mw_NO_PRT_N1", "HP_AC2_NPR_Ar"))            # R engine
+pdc_calculate("structures/", project = "exploration.proj", workers = 4)
+pdc_calculate(seqs, "Mw_NO_PRT_N1", engine = pdc_engine_jar("path/to/ProtDCal.jar"))
+```
+
+- **R engine** (`pdc_engine_r()`, the default): written in R, no Java. It
+  calculates sequence and structure descriptors and the project functions,
+  allows weighted 3D indices, and corrects the confirmed errors of ProtDCal 4.0
+  (`pdc_corrections()`); corrections still awaiting the author's decision can
+  be switched on one by one. Undefined values are `NA`.
+- **JAR engine** (`pdc_engine_jar()`, kept as the legacy reference): the
+  ProtDCal 4.0 JAR run through the package's JAR wrapper, giving the values of
+  ProtDCal 4.0, errors included. Sequences only, and only descriptors whose JAR
+  output has been characterized.
+
+Both engines take the same request (tags or a project, custom properties and
+groups, settings) and are plugins of the same front end, which also runs
+proteins on parallel workers. `docs/ARCHITECTURE.md` describes the layout and
+its measured costs; `docs/R_ENGINE_REPORT.md` reports the R engine and its
+agreement with the JAR. Projects (`.proj`) are built with `pdc_project()` and
+read, written and converted to `.idl` with `pdc_project_read()`,
+`pdc_project_write()` and `pdc_project_to_idl()`.
+
+## JAR wrapper
+
+The JAR wrapper can also be used directly:
 
 ```r
 engine <- pdc_engine("path/to/ProtDCal.jar")
@@ -28,8 +55,9 @@ ProtDCal and the reference articles are not bundled in the R package. See
 `docs/R_PACKAGE_IMPLEMENTATION_PLAN.md` for the staged implementation plan and
 the required scientific and engine verification work.
 
-For the current checkpoint, blockers and exact next action, start with
-`docs/IMPLEMENTATION_STATUS.md`; consult `docs/TESTING.md` for the test baseline.
+For the current checkpoint of the JAR wrapper, blockers and exact next action,
+start with `docs/IMPLEMENTATION_STATUS.md`; for the R engine,
+`docs/R_ENGINE_PLAN.md`. Consult `docs/TESTING.md` for the test baseline.
 `docs/ENGINE_DISCREPANCIES.md` lists where the engine differs from its paper and
 help, including defects in some published descriptors.
 

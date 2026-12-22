@@ -54,7 +54,7 @@ test_that("corrections of the contact indices", {
   rwco <- pdc_calculate(path, "wRWCO(None)_NO_PRT_N1")[[2]]
   expect_equal(rwco, 2 * 151 / 76)
   # D036 (opt-in): wCO weighted by the sequence separation equals wCO(TopDist).
-  co <- pdc_calculate(path, c("wCO(None)_NO_PRT_N1", "wCO(TopDist)_NO_PRT_N1"), corrections = c(D036 = TRUE))
+  co <- pdc_calculate(path, c("wCO(None)_NO_PRT_N1", "wCO(TopDist)_NO_PRT_N1"), engine = pdc_engine_r(c(D036 = TRUE)))
   expect_equal(co[[2]], co[[3]])
 })
 

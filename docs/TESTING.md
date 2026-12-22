@@ -2,13 +2,15 @@
 
 ## Current checkpoint
 
-On the isolated Windows environment (R 4.4.3, the Conda OpenJDK 8 runtime, and the locally supplied ProtDCal 4.0 JAR), the complete suite last reported:
+On the isolated Windows environment (R 4.4.3, the Conda OpenJDK 8 runtime, and the locally supplied ProtDCal 4.0 JAR), the complete suite of branch `feature/native-r-engine` (both engines, checkpoint R12) last reported:
 
-- **157 test blocks**
-- **5,691 passing expectations**
+- **29 files, 208 test blocks**
+- **6,067 passing expectations**
 - **0 failures, warnings, or skips** (native integration required)
-- Run as eleven parallel parts
+- Native test files run in parts, the others in one batch (`bash .local/suite.sh`)
 - `R CMD check --no-manual`: 0 errors, 0 warnings, 1 NOTE (license stub)
+
+`dev` alone (checkpoint C04) reported 157 blocks and 5,691 expectations.
 
 The count is useful as a regression signal, but coverage is also recorded by dimensions and actual engine runs. The semantic tag matrix checks **73,416 combinations**: 21 documented sequence index IDs × 38 groups × 2 documented tag modifiers × 23 invariants × 2 tag orders. Parsing is chunked into assertions to keep diagnostics manageable.
 
@@ -35,6 +37,10 @@ The real-engine matrix executes 18 sequence indices across all 32 FASTA-compatib
 - `test-jar-output.R`, `test-jar-output-edge.R`: numeric locale grammar, exact schemas, identifiers, BOM/CRLF, sentinel policy, malformed TSV, and large/edge numeric tokens.
 - `test-jar-parsers.R`, `test-jar-specs.R`, `test-jar-tags.R`, `test-jar-parameters.R`: configuration parsing, semantic validation, parameter boundaries, and safety cases.
 - `test-core-environment.R`: validates the tracked Conda environment specification outside package builds.
+- `test-core-engines.R`: the shared front end `pdc_calculate()` with a test engine (order of proteins and columns, wrong shapes, non-finite values), both engines through the same interface, JAR values through the front end identical to `pdc_run()`, JAR equal to the R engine on uncorrected tags, JAR with workers equal to serial, custom resources and settings, refusals before Java starts, one kurtosis warning per calculation.
+- `test-core-project.R`: projects and IDL files shared by both engines: building, both dialects, template, expansion, round trips, JAR runs of written files.
+- `test-r-engine.R`, `test-r-structure.R`, `test-r-surface.R`, `test-r-energy.R`, `test-r-contacts.R`: the R engine against independent formulas and values read from the JAR; `test-r-engine-parity.R` against the JAR. See [R_ENGINE_REPORT.md](R_ENGINE_REPORT.md).
+- `helper-oracle.R`: runs the JAR without the wrapper's allowlist, for the R engine's parity tests only.
 
 Fixtures in `tests/testthat/fixtures/` are small synthetic inputs and output examples. The native integration test stages the engine, manifest dependencies, configuration resources, and FASTA into a disposable temporary workspace; it does not calculate inside or modify the original ProtDCal installation.
 

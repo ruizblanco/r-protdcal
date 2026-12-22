@@ -31,7 +31,7 @@ Standing rules carried over: record every engine-versus-documentation difference
 
 Everything is in the existing package `protdcal`. The R engine depends only on base R (`stats`, `utils`, `parallel`). `processx` and `digest` are needed only for the JAR wrapper and provenance.
 
-Files are grouped by role (R11): `R/core-*.R` is shared by both engines (input, grammar, projects, the calculation front end), `R/jar-*.R` is the JAR engine of `dev`, `R/r-*.R` is the R engine. Tests follow the same prefixes (`test-core-*`, `test-jar-*`, `test-r-*`).
+Files are grouped by role (R11): `R/core-*.R` is shared by both engines (input, grammar, projects, requests, the calculation front end), `R/jar-*.R` is the JAR engine of `dev`, `R/r-*.R` is the R engine. Tests follow the same prefixes (`test-core-*`, `test-jar-*`, `test-r-*`). Both engines are plugins of one front end (R12, `docs/ARCHITECTURE.md`).
 
 | Layer | File | Content |
 |---|---|---|
@@ -43,16 +43,20 @@ Files are grouped by role (R11): `R/core-*.R` is shared by both engines (input, 
 | Groups | `R/r-groups.R` | residue types, property groups, `PRT`, structure groups, custom range groups |
 | Operators | `R/r-operators.R` | 23 invariants, column-wise on a residue x descriptor matrix |
 | Corrections | `R/r-corrections.R` | registry of known JAR errors: applied or open |
-| Calculation | `R/r-calculate.R` | `pdc_calculate()`, per-protein evaluation, parallel workers, output formatting |
+| Engine interface | `R/core-engine.R` | the four plugin generics (prepare, run a chunk, chunk count, provenance) |
+| Request | `R/core-request.R` | tags or project, custom resources and settings resolved and validated once, for any engine |
+| Front end | `R/core-calculate.R` | `pdc_calculate()`: input, chunks, serial or parallel run, result table |
+| R engine | `R/r-calculate.R` | `pdc_engine_r()`, compiled request, per-protein evaluation |
+| JAR engine | `R/jar-backend.R` | `pdc_engine_jar()`: the request as a plan of the JAR wrapper, run and verified by `dev`'s code |
 | Projects | `R/core-project.R` | `pdc_project()`, template, reader/writer (strict JAR dialect and annotated dialect), expansion to tags, IDL read/write |
 
-**Per-protein evaluation.** A request is compiled once into unique indices (with weights), unique (index, modifier) pairs, groups and invariants. For one protein: the base matrix (residues x index columns) is calculated once; each modifier transforms whole matrices; for each group the rows are selected (in legacy visiting order when needed) and every requested invariant is calculated column-wise. This keeps R loops at the level of groups, not descriptors.
+**Per-protein evaluation.** A request is compiled once into unique indices (with weights), unique (index, modifier) pairs, groups and invariants. For one protein: the base matrix (residues x index columns) is calculated once; each modifier transforms whole matrices; for each group the rows are selected and every requested invariant is calculated column-wise. This keeps R loops at the level of groups, not descriptors.
 
 **Parallelism.** Proteins are split into ordered chunks; `workers = n` uses a PSOCK cluster (all platforms) or a user-supplied `cluster`. Each worker evaluates all descriptors of its proteins; results are bound in input order, so serial and parallel output are identical (tested).
 
 ## 3. Corrections
 
-The R engine has one behaviour. `pdc_corrections()` lists the registry: confirmed errors (status `applied`) are always corrected; for `open` entries the R engine follows the JAR until the author decides, and `corrections = c(Dxxx = TRUE)` switches one on. When an open entry is decided, its switch is removed and the decided behaviour becomes the only one.
+The R engine has one behaviour. `pdc_corrections()` lists the registry: confirmed errors (status `applied`) are always corrected; for `open` entries the R engine follows the JAR until the author decides, and `pdc_engine_r(corrections = c(Dxxx = TRUE))` switches one on. When an open entry is decided, its switch is removed and the decided behaviour becomes the only one.
 
 | ID | Correction | R engine | Basis |
 |---|---|---|---|
@@ -96,14 +100,14 @@ A project holds no engine setting: the engine is chosen when it is calculated. (
 | R09 | Performance and final report: benchmarks, parity matrix against the JAR, list of pending author decisions | report committed | done: R_ENGINE_REPORT.md, benchmarks/r-engine.R, benchmarks/parity-r-engine.R (172,152 values, 98.90 % exact); weighted 3D projects round-trip through both dialects and IDL; fixed the annotated writer (only the first weight was written) and the parallel closure (all proteins sent with every task) |
 
 | R10 | Remove the legacy mode (decision of 2026-12-22) | one behaviour; confirmed corrections always applied, open ones switchable; tests and parity on the descriptors without corrections | done: `mode` removed from `pdc_calculate()`, `pdc_corrections()` and the project functions; legacy code removed (Java hash-table order, legacy `S`/`K`, overflow, -9999, chain doubling, SUP = INT, D022 expansion, D049 -9999); GLN/GLU values in place in the generated tables; parity script labels each value with the correction that explains a difference (123,050 comparable values, 98.97 % exact) |
-| R11 | File layout for two maintained engines | files grouped by role (shared, JAR engine, R engine), documents in `docs/` | see below |
-| R12 | Engines as plugins of a shared wrapper: analysis and proof of concept | measured analysis in the report; one entry point for both engines | see below |
+| R11 | File layout for two maintained engines | files grouped by role (shared, JAR engine, R engine), documents in `docs/` | done: 55 files renamed (`core-`, `jar-`, `r-` for R files and tests), documents moved to `docs/`, no code change |
+| R12 | Engines as plugins of a shared wrapper: analysis and proof of concept | measured analysis in the report; one entry point for both engines | done: `pdc_calculate(engine = pdc_engine_r() \| pdc_engine_jar(jar))`, four S3 generics (`R/core-engine.R`), shared request and front end (`R/core-request.R`, `R/core-calculate.R`), JAR plugin on `dev`'s plan and run code (`R/jar-backend.R`, values identical to `pdc_run()`); `corrections` moved to `pdc_engine_r()`; `docs/ARCHITECTURE.md` with measurements (`benchmarks/engines.R`) and the migration plan M1-M8 |
 
 At every checkpoint: run the tests (`bash .local/suite.sh` and the new R-engine files), update this dashboard and `ENGINE_DISCREPANCIES.md`, commit on the branch, push the branch, rewrite `.local/RESUME_R_ENGINE.md`.
 
 ## 6. Testing against the JAR
 
-`tests/testthat/helper-oracle.R` runs the JAR in a disposable workspace with raw double precision (`decimalNumbers=-1`). Parity tests compare the R engine with the JAR at a relative tolerance of 1e-9 on the descriptors no correction applies to (undefined values agree: NA against -9999); 3D tolerances are set per index and justified in the report. Corrected definitions are tested against independent formulas (moments, AAindex values, cliquishness), never against the JAR. Engine-free unit tests cover every formula, so that the suite still checks the R engine where Java is absent.
+`tests/testthat/helper-oracle.R` runs the JAR in a disposable workspace with raw double precision (`decimalNumbers=-1`). Parity tests compare the R engine with the JAR at a relative tolerance of 1e-9 on the descriptors no correction applies to (undefined values agree: NA against -9999); 3D tolerances are set per index and justified in the report. Corrected definitions are tested against independent formulas (moments, AAindex values, cliquishness), never against the JAR. Engine-free unit tests cover every formula, so that the suite still checks the R engine where Java is absent. `test-core-engines.R` runs both engines through the shared front end; the JAR engine there goes through `dev`'s wrapper with its allowlist, while the oracle helper runs any tag.
 
 ## 7. Findings log (R engine work)
 

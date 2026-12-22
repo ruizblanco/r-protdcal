@@ -1,0 +1,64 @@
+\name{pdc_engine_r}
+\alias{pdc_engine_r}
+\alias{pdc_engine_jar}
+\alias{pdc_corrections}
+\title{Calculation engines}
+\description{
+\code{\link{pdc_calculate}} sends the same request to either of two
+engines. \code{pdc_engine_r()} is the package's own engine, written in R: it
+needs no Java, corrects the confirmed errors of ProtDCal 4.0, calculates
+structures and allows weighted contact indices. \code{pdc_engine_jar()} runs
+the ProtDCal 4.0 JAR through the package's JAR wrapper and gives the values of
+ProtDCal 4.0, errors included; it is kept as the reference engine.
+}
+\usage{
+pdc_engine_r(corrections = NULL)
+
+pdc_engine_jar(jar, java = NULL, decimals = -1L, timeout = 600L,
+               memory_mb = 1024L)
+
+pdc_corrections(corrections = NULL)
+}
+\arguments{
+\item{corrections}{Named logical vector switching open corrections on,
+  named by the identifiers of \code{pdc_corrections()}, for example
+  \code{c(D005 = TRUE)}. Confirmed corrections are always applied and cannot
+  be switched off: ProtDCal 4.0 values come from the JAR engine.}
+\item{jar}{Path of \file{ProtDCal.jar}, or an engine from
+  \code{\link{pdc_engine}}.}
+\item{java}{Java executable; by default the one found by
+  \code{\link{pdc_doctor}}.}
+\item{decimals}{Decimals written by the JAR; -1 for unrounded values.}
+\item{timeout}{Limit in seconds for each Java run.}
+\item{memory_mb}{Java heap of each run, in megabytes. With parallel workers,
+  each worker runs its own Java.}
+}
+\details{
+The JAR engine reuses the JAR wrapper (\code{\link{pdc_run}}) unchanged: the
+JAR and Java are fingerprinted once before any work, every tag must be on the
+wrapper's allowlist of descriptors whose JAR output has been characterized,
+custom resources are checked by the wrapper's rules, and every output table is
+verified before it is used. It calculates sequences only and refuses project
+functions. The kurtosis warning of \code{\link{pdc_run}} is given once per
+calculation.
+
+Engines are plugins of \code{pdc_calculate()}: an engine is an object with
+methods for four internal generics (prepare, run a chunk, number of chunks,
+provenance), described in \file{R/core-engine.R} and
+\file{docs/ARCHITECTURE.md} of the package sources.
+}
+\value{
+\code{pdc_engine_r()} and \code{pdc_engine_jar()}: engine objects for the
+\code{engine} argument of \code{pdc_calculate()}. \code{pdc_corrections()}: a
+data frame of corrections (identifier, subject, status \code{applied} or
+\code{open}) and whether each is applied.
+}
+\examples{
+pdc_corrections()
+seqs <- c(p1 = "MKTAYIAKQRQISFVKSHFSRQ")
+pdc_calculate(seqs, "Mw_AC2_PRT_N1", engine = pdc_engine_r(c(D004 = TRUE)))
+\dontrun{
+jar <- pdc_engine_jar("ProtDCal.jar")
+pdc_calculate(seqs, c("Mw_NO_PRT_N1", "HP_NO_NPR_Ar"), engine = jar)
+}
+}

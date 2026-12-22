@@ -42,7 +42,7 @@ test_that("formulas: help constants versus ProtDCal 4.0 constants", {
   x <- ifelse(seq_len(n) %in% c(1, n), 1, 2)
   fd <- rowSums(ifelse(sep > 1, sep / d^3, 0))
   expect_equal(-sum(fd / (n - 1 - x)), energy_jar[11], tolerance = 1e-12)
-  help <- pdc_calculate(energy_ubq(), "lnFD_NO_PRT_N1", corrections = c(D047 = TRUE))$lnFD_NO_PRT_N1
+  help <- pdc_calculate(energy_ubq(), "lnFD_NO_PRT_N1", engine = pdc_engine_r(c(D047 = TRUE)))$lnFD_NO_PRT_N1
   expect_equal(help, -sum(fd / (n - x)), tolerance = 1e-12)
 })
 

@@ -59,7 +59,7 @@ test_that("surface groups and indices on 1UBQ", {
   expect_identical(x$one_NO_SUP5_N1, 61)
   # D039: DA changes sign when the opt-in correction is on.
   da <- function(...) pdc_calculate(path, "DA_NO_PRT_N1", ...)$DA_NO_PRT_N1
-  expect_equal(da(corrections = c(D039 = TRUE)), -da())
+  expect_equal(da(engine = pdc_engine_r(c(D039 = TRUE))), -da())
   # The JAR gives 5224.16 for A (about 9 % more, D038).
   expect_equal(x$A_NO_PRT_N1, 5224.161, tolerance = 0.12)
 })
