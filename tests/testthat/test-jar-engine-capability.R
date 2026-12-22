@@ -13,7 +13,7 @@ test_that("observed FASTA index/group gaps are documented, not generic prohibiti
   compatibility <- pdc_catalog("compatibility")
   expect_equal(nrow(compatibility), 11L)
   expect_true(all(compatibility$validation_status == "engine_unavailable"))
-  expect_true(all(compatibility$evidence_jar_sha256 == "3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446"))
+  expect_true(all(compatibility$evidence_jar_sha256 == "ac3bb20911deeb4cce6b57026300e516cd4bed1e7526ed831a568c4e188e6a3c"))
   for (group in pdc_fasta_unavailable_index_group$group) {
     expect_s3_class(pdc_spec(indices = "Gw(U)", groups = group), "protdcal_spec")
   }

@@ -109,7 +109,7 @@ native_fixture_number <- function(value) {
 # Contract-characterization helpers (used by test-jar-native-contract.R).
 # Observations are scoped to the JAR fingerprint below and to the fixtures used.
 # ---------------------------------------------------------------------------
-native_characterized_jar_sha256 <- "3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446"
+native_characterized_jar_sha256 <- "ac3bb20911deeb4cce6b57026300e516cd4bed1e7526ed831a568c4e188e6a3c"
 
 native_contract_environment <- function() {
   env <- native_environment()

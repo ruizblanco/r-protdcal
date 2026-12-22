@@ -43,8 +43,8 @@ pdc_run(sequences, tags = NULL, project = NULL, engine, java = NULL,
 }
 \details{
 \strong{Scope.} This first runner is deliberately limited: protein sequences
-only, one engine process, the characterized ProtDCal 4.0 JAR only (other files
-are refused by fingerprint), and the modifiers \code{NO} and \code{ES}. It was
+only, one engine process, the characterized ProtDCal 4.5 JAR only (other files,
+4.0 included, are refused by fingerprint), and the modifiers \code{NO} and \code{ES}. It was
 tested on Windows with OpenJDK 8. Structures, 3D descriptors, other modifiers,
 parallel execution and saved feature sets are not available. Weighting 3D
 topographic indices with residue properties is forbidden and always refused.
@@ -52,8 +52,11 @@ topographic indices with residue properties is forbidden and always refused.
 \strong{Checks.} ProtDCal can report success after it dropped, renamed or
 truncated results. A table is therefore returned only if the engine ended
 normally without any message on its error stream or in its log, wrote exactly
-the expected files, and the table has exactly the requested columns, proteins
-and order, with a valid number in every cell. Harmless Java warnings also
+the expected files (the protein table, the log and the residue table that
+ProtDCal 4.5 always writes, which must hold one row per residue), and the
+table has exactly the requested columns, proteins and order, with a valid
+number in every cell. The residue table is not returned: its columns hold
+unmodified residue values under labels that do not identify the tag. Harmless Java warnings also
 cause a refusal.
 
 \strong{Values are the engine's own.} Known defects are reproduced, not

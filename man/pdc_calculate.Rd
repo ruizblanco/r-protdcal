@@ -8,8 +8,9 @@
 \description{
 \code{pdc_calculate()} calculates ProtDCal descriptors with a calculation
 engine (see \code{\link{pdc_engine_r}}): by default the package's own R
-engine, which needs no Java and corrects the confirmed errors of ProtDCal 4.0;
-or the ProtDCal 4.0 JAR, which gives the values of ProtDCal 4.0, errors
+engine, which needs no Java and corrects the confirmed errors of ProtDCal 4.0
+and 4.5; or the ProtDCal 4.5 JAR, which gives the values of ProtDCal 4.5 (the
+same as 4.0), errors
 included. Both engines take the same request and give the same kind of
 result. Proteins can be calculated in parallel; each worker calculates all
 descriptors of its share of the proteins.

@@ -6,7 +6,7 @@
 
 suppressMessages(pkgload::load_all(".", quiet = TRUE))
 args <- commandArgs(trailingOnly = TRUE)
-pdb_dir <- if (length(args) >= 1L) args[[1L]] else "ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Datasets/Pdb_Protein_Format"
+pdb_dir <- if (length(args) >= 1L) args[[1L]] else "ProtDCal_v4.5/Datasets/Pdb_Protein_Format"
 n_seq <- if (length(args) >= 2L) as.integer(args[[2L]]) else 2000L
 
 set.seed(1)

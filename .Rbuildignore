@@ -8,6 +8,7 @@
 ^\.tmp$
 ^article$
 ^ProtDCal_v4_Cluster$
+^ProtDCal_v4\.5$
 ^environment\.yml$
 ^docs$
 ^benchmarks$

@@ -73,7 +73,7 @@ pdc_resolve_corrections <- function(corrections = NULL) {
   }
   fixed <- intersect(names(corrections), pdc_correction_registry$id[pdc_correction_registry$status == "applied"])
   if (length(fixed)) {
-    pdc_abort(sprintf("%s %s always corrected by the R engine; the JAR engine gives the values of ProtDCal 4.0.",
+    pdc_abort(sprintf("%s %s always corrected by the R engine; the JAR engine gives the values of ProtDCal 4.5 (the same as 4.0).",
                       paste(fixed, collapse = ", "), if (length(fixed) == 1L) "is" else "are"),
               class = "protdcal_invalid_argument", argument = "corrections")
   }

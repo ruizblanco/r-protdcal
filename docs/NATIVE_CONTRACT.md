@@ -1,6 +1,6 @@
 # Native sequence execution contract (checkpoints C01-C04)
 
-**Scope.** Observed behavior of one ProtDCal 4.0 JAR (SHA-256 `3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446`) on Windows, OpenJDK 8, running **sequence-only FASTA** fixtures in `.proj` and `.idl` modes. Nothing here is a guarantee about other builds, platforms, structure (PDB) input, or scientific correctness. Statements in sections 1-5 are pinned by assertions in [tests/testthat/test-jar-native-contract.R](../tests/testthat/test-jar-native-contract.R) and those in sections 7-8 by [tests/testthat/test-jar-native-parameters.R](../tests/testthat/test-jar-native-parameters.R), except where marked untested or unknown; both files refuse to run (or are skipped if native integration is not *required*) when the JAR fingerprint differs. Re-characterize after any engine change.
+**Scope.** Observed behavior of the ProtDCal 4.5 JAR (SHA-256 `ac3bb20911deeb4cce6b57026300e516cd4bed1e7526ed831a568c4e188e6a3c`), characterized first on ProtDCal 4.0 (SHA-256 `3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446`) and re-run in full on 4.5 (section 13), on Windows, OpenJDK 8, running **sequence-only FASTA** fixtures in `.proj` and `.idl` modes. Nothing here is a guarantee about other builds, platforms, structure (PDB) input, or scientific correctness. Statements in sections 1-5 are pinned by assertions in [tests/testthat/test-jar-native-contract.R](../tests/testthat/test-jar-native-contract.R) and those in sections 7-8 by [tests/testthat/test-jar-native-parameters.R](../tests/testthat/test-jar-native-parameters.R), except where marked untested or unknown; both files refuse to run (or are skipped if native integration is not *required*) when the JAR fingerprint differs. Re-characterize after any engine change.
 
 The internal plan and workspace (section 11) enforce the input side of this contract. The public runner `pdc_run()` checks the output (section 12). Differences from the paper and help are collected in [ENGINE_DISCREPANCIES.md](ENGINE_DISCREPANCIES.md).
 
@@ -189,17 +189,36 @@ New engine facts:
 - **Killed from outside (Windows):** exit status 1, no message at all, no banner.
 - **In both cases the table keeps a clean beginning.** Rows are written one at a time, so the table alone looks valid.
 - **JVM that cannot start:** nonzero status, no output files.
-- **A successful run** writes exactly `<name>.log` (0 bytes) and `<name>_Prot.txt`, nothing on stderr, and on stdout the configuration line, `N proteins will be processed....` and the banner. The table ends with `\r\n`.
+- **A successful run** writes exactly `<name>.log` (0 bytes) and `<name>_Prot.txt` (4.5: and `<name>_AA.txt`, section 13), nothing on stderr, and on stdout the configuration line, `N proteins will be processed....` and the banner. The table ends with `\r\n`.
 - Custom property names starting with a lowercase `w` abort IDL runs, and `-9999` as a property value is left out of the sums (ENGINE_DISCREPANCIES.md D025, D026). The plan of C03 accepted both; it now refuses them.
 - A calculated result of exactly -9999 cannot be told from an undefined value.
 
 Checks, in order; the first failure raises an error that carries the raw run and never a table:
 
 1. status 0, blank stderr and run log, and the three stdout lines with the submitted number of proteins;
-2. exactly the two expected files;
+2. exactly the expected files: the table, the log and (4.5) the residue table, which must hold one row per residue in input order (section 13);
 3. no NUL bytes and a final `\r\n`, so a cut inside the last number is found;
 4. the strict reader: `FASTA_NAME`, exact columns, exact identifiers and order, a complete row for every protein, a valid finite number in every cell.
 
 A verified table that contains `K` columns is returned unchanged with one warning of class `protdcal_kurtosis_warning`, because the engine's `K` is not a kurtosis (ENGINE_DISCREPANCIES.md D017, D027). A refused run gives the error only.
 
 *Any* text on stderr is a refusal. Java 8 printed none; newer Java versions may print harmless warnings, which would then have to be examined.
+
+## 13. ProtDCal 4.5 (re-characterization, 2026-12-22)
+
+The package's characterized JAR is now ProtDCal 4.5 (`ProtDCal_v4.5/ProtDCal.jar`, git-ignored like 4.0). Its libraries, `parameter.cfg`, `PropertyIndices.idx`, `groups.gdm`, help pages and example projects are byte-identical to those of 4.0; 18 of its 399 classes differ (the command-line runner, tasks, workers, output writers, `BasicProperties`, `IndexTools`, some GUI classes). Release notes: the residue output can now be obtained from the command line; "small updates to improve the performance".
+
+**Same numbers.** Every test of sections 1-12 passes unchanged on 4.5 (`bash .local/suite.sh` with `PROTDCAL_TEST_JAR` set to 4.5). The 172,152 values of `benchmarks/parity-r-engine.R` (8 sequences, every sequence index, modifier, group and invariant; 6 structures, every structure index and weight) are identical, bit for bit, in 4.0 and 4.5; so are the residue tables read by `data-raw/residue-tables.R`. The errors of ENGINE_DISCREPANCIES.md are all still present. A compiled development build of ProtDCal (`.local/old_java_code/protdcal_code1`, git-ignored; same 399 class names, different bytes from both releases, no residue output) gives the same 172,152 values as well.
+
+**Speed.** No measurable change: 60 sequences x 900 descriptors 25.0-27.0 s (4.0) and 28.7-30.3 s (4.5); six structures 5.8-6.0 s in both.
+
+**New: the residue table.** Every run, in IDL and project mode, also writes `<name>_AA.txt` (4.0 wrote only the log and the protein table from the command line):
+
+- Line 1 `****...PARAMETERS...****`, line 2 the parameters (`t_cont`, `n`, `a`, `dHSG`, `s_cont`, `Windex`), line 3 the header `AA` and one column per index; these three lines end in `\n`, the residue rows in `\r\n`.
+- One row per residue, in input order, named `<protein>_<chain>_<residue>_<number>`; FASTA residues get chain `A` and numbers 1..n. Values use the requested decimals.
+- The columns are the **unmodified** residue values of the indices, each labelled `<index>_NO` whatever the modifier: `HP_AC2`, `HP_GR1`, `HP_KH3`, `HP_IB` and `HP_ES` each give a column `HP_NO` equal to the unmodified values. In IDL runs consecutive tags of the same index share one column, so `Mw_NO, HP_NO, Mw_AC2` gives the columns `Mw_NO, HP_NO, Mw_NO`; a project gives one column per index. (ENGINE_DISCREPANCIES.md D054.)
+- Structures whose chain is not `A` list every residue twice (2CI2: 130 rows for 65 residues), as in D032.
+- An IDL with `Gc(F)` throws `NullPointerException` in `OutputWriterSpecific.printAALine` after the header: the residue table stops there, the log and stderr hold the stack traces, the protein table is complete and the status is 0 (D055). The wrapper refuses `Gc(F)` anyway.
+
+**Package changes.** `pdc_characterized_jars`, the evidence fingerprint of the catalog and the test pin are the 4.5 fingerprint (4.0 is no longer accepted by the wrapper, which never guesses about uncharacterized builds). `pdc_run()` requires the three files and checks the residue table: no NUL bytes, a final `\r\n`, the banner and header, and exactly one row per residue with the expected name, in order, with as many fields as the header. The residue table is fingerprinted in the provenance (`residue_sha256`) but not returned, because its labels do not identify the values.
+

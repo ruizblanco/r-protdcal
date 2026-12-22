@@ -13,11 +13,12 @@ pdc_calculate(seqs, "Mw_NO_PRT_N1", engine = pdc_engine_jar("path/to/ProtDCal.ja
 - **R engine** (`pdc_engine_r()`, the default): written in R, no Java. It
   calculates sequence and structure descriptors and the project functions,
   allows weighted 3D indices, and corrects the confirmed errors of ProtDCal 4.0
+  and 4.5
   (`pdc_corrections()`); corrections still awaiting the author's decision can
   be switched on one by one. Undefined values are `NA`.
 - **JAR engine** (`pdc_engine_jar()`, kept as the legacy reference): the
-  ProtDCal 4.0 JAR run through the package's JAR wrapper, giving the values of
-  ProtDCal 4.0, errors included. Sequences only, and only descriptors whose JAR
+  ProtDCal 4.5 JAR run through the package's JAR wrapper, giving the values of
+  ProtDCal 4.5, errors included (bit-identical to 4.0). Sequences only, and only descriptors whose JAR
   output has been characterized.
 
 Both engines take the same request (tags or a project, custom properties and
@@ -39,7 +40,8 @@ result$data
 ```
 
 `pdc_run()` accepts exact tags or a combination of indices, groups and
-invariants. It works with the characterized ProtDCal 4.0 JAR only, was tested
+invariants. It works with the characterized ProtDCal 4.5 JAR only (4.0 is no
+longer accepted; it gives the same values), was tested
 on Windows only, and returns a table only if it is complete and exactly the one
 requested. See `?pdc_run` for its scope, checks and errors.
 

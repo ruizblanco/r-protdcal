@@ -67,7 +67,7 @@ engine_shared_tags <- c("Mw_NO_PRT_N1", "Mw_NO_PRT_Ar", "HP_NO_NPR_Ar", "HP_ES_P
 test_that("the JAR engine runs through the shared front end without changing the wrapper's values", {
   env <- native_contract_environment()
   jar <- pdc_engine_jar(env$jar, java = env$java)
-  expect_output(print(jar), "ProtDCal 4.0")
+  expect_output(print(jar), "ProtDCal 4.5")
   got <- pdc_calculate(engine_seqs, engine_shared_tags, engine = jar)
   # The adapter returns exactly what the wrapper returns, -9999 as NA.
   direct <- pdc_run(engine_seqs, engine_shared_tags, engine = pdc_engine(env$jar), java = env$java, decimals = -1,

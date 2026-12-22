@@ -3,7 +3,7 @@
 # Rules come from NATIVE_CONTRACT.md and apply to the characterized JAR only.
 
 pdc_plan_schema <- 1L
-pdc_characterized_jars <- "3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446"
+pdc_characterized_jars <- "ac3bb20911deeb4cce6b57026300e516cd4bed1e7526ed831a568c4e188e6a3c"
 pdc_max_bins <- 10000L
 # The engine reads custom property values by position, in this order.
 pdc_property_order <- c("ALA", "ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "GLY", "HIS", "ILE",

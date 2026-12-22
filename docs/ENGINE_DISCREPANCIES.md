@@ -2,13 +2,19 @@
 
 **Purpose.** Every known difference between what the ProtDCal engine does and what its paper, supplement, tutorial or help says, so that a corrected documentation can be written or the engine fixed. The JAR wrapper (`pdc_run`) reproduces the engine and never corrects values silently. The R engine (`pdc_calculate`, branch `feature/native-r-engine`) always applies the confirmed corrections and follows 4.0 where the intended behaviour is still open; each open correction can be switched on (`pdc_corrections()`). The R engine has no mode that reproduces the errors: the values of 4.0 come from the JAR wrapper, maintained as the legacy engine. A difference is not automatically a bug: the author decides what was intended.
 
-**Engine tested:** ProtDCal 4.0, JAR SHA-256 `3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446`, OpenJDK 8, Windows, FASTA input only. 3D behavior is untested (C07).
+**Engine tested:** ProtDCal 4.0, JAR SHA-256 `3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446`, OpenJDK 8, Windows; FASTA input for the wrapper's characterization, structures through the R engine's comparisons. **Re-tested on ProtDCal 4.5** (JAR SHA-256 `ac3bb20911deeb4cce6b57026300e516cd4bed1e7526ed831a568c4e188e6a3c`, now the package's characterized JAR, 2026-12-22): every entry below applies unchanged to 4.5, which gives bit-identical values (see "ProtDCal 4.5" below); "4.0" in the entries means both releases. D054 and D055 are new in 4.5.
 
-**Sources.** *Paper*: Ruiz-Blanco et al. 2015, BMC Bioinformatics 16:162. *SI*: its supplement, tables SM-1 to SM-15 (formulas read from the rendered pages). *Tutorial*: PDC_Tutorial.pdf. *Help*: HTML pages and formula images shipped with v4.0.
+**Sources.** *Paper*: Ruiz-Blanco et al. 2015, BMC Bioinformatics 16:162. *SI*: its supplement, tables SM-1 to SM-15 (formulas read from the rendered pages). *Tutorial*: PDC_Tutorial.pdf. *Help*: HTML pages and formula images shipped with v4.0 (identical in v4.5).
 
-**Evidence.** `[C]` = tests/testthat/test-jar-native-contract.R, `[P]` = test-jar-native-parameters.R, `[F]` = test-jar-native-formulas.R, `[X]` = test-jar-native-execution.R, `[R]` = test-jar-native-run.R, `[M]` = test-jar-moments.R (mathematics only, no engine), `[E]` = test-r-engine.R (R engine, values read from the JAR), `[Q]` = test-r-engine-parity.R (R engine against the JAR), `[S]` = test-r-structure.R and test-r-surface.R (structures). "Bytecode" means that the cause was also read in the disassembled class file.
+**Evidence.** `[C]` = tests/testthat/test-jar-native-contract.R, `[P]` = test-jar-native-parameters.R, `[F]` = test-jar-native-formulas.R, `[X]` = test-jar-native-execution.R, `[R]` = test-jar-native-run.R, `[M]` = test-jar-moments.R (mathematics only, no engine), `[E]` = test-r-engine.R (R engine, values read from the JAR), `[Q]` = test-r-engine-parity.R (R engine against the JAR), `[S]` = test-r-structure.R and test-r-surface.R (structures), `[A]` = benchmarks/residue-parity.R (residue values of the 4.5 residue table against the R engine, five chain-A structures and 2CI2). "Bytecode" means that the cause was also read in the disassembled class file.
 
 **Status:** *confirmed* = source location and engine behavior both checked; *suspected* = one side still open.
+
+## ProtDCal 4.5 and the development code
+
+- **4.5 against 4.0.** Same libraries, resources, help and examples; 18 of 399 classes differ (command-line runner, tasks, workers, output writers, `BasicProperties`, `IndexTools`, GUI). The complete test suite of the JAR wrapper passes unchanged on 4.5, including the tests that recover the errors D016, D017, D018 and D027 from the output; the 172,152 values of `benchmarks/parity-r-engine.R` and the residue tables read by `data-raw/residue-tables.R` are bit-identical. No error of this register is fixed in 4.5. New in 4.5: the residue table `<name>_AA.txt` from the command line (NATIVE_CONTRACT.md section 13), with D054 and D055.
+- **Development code** (`.local/old_java_code`, supplied by the author, git-ignored). `protdcal_code1` is a compiled build (399 `.class` files, the class names of 4.0 and 4.5, different bytes from both; no Java sources) and `protdcal_code2` the PHP web front end of the ProtDCal server (job submission scripts, no engine code). Decompiling the classes to read the implementation was refused by the permission system on 2026-12-22 (as for the JAR on 2026-12-21), so the causes below remain established black-box. Run as a black box, the development build gives the same 172,152 values as 4.0 and 4.5: every error measured here predates the 4.0 release.
+- **The residue table as evidence `[A]`.** The 4.5 residue table exposes the unmodified residue values of each index, which settles several questions per residue instead of per group: see D032, D038, D048 and "Verified agreement".
 
 ## Summary
 
@@ -51,7 +57,7 @@
 | D035 | Torsion-angle classes and their weights | documentation differs | `wPhiH`...`wPsiI` | confirmed |
 | D036 | `wCO` without sequence separation; project and IDL disagree | implementation bug or documentation error | `wCO` | confirmed |
 | D037 | Weights and modifiers of 3D indices | undocumented restrictions, failures | weighted 3D indices | confirmed |
-| D038 | Accessible areas about 7-12 % larger than a numerical surface with the same radii | undocumented, cause unknown | `A`, `DA`, `DAnp`, `INT`, `SUP`, `wSp` and the energies built on areas | measured |
+| D038 | Accessible areas larger than a numerical surface with the same radii: 7-12 % per protein, up to +173 % per residue | undocumented, cause unknown | `A`, `DA`, `DAnp`, `INT`, `SUP`, `wSp` and the energies built on areas | measured per residue |
 | D039 | Sign of `DA` and `DAnp`; hydrogens in the non-polar area | documentation differs | `DA`, `DAnp` | confirmed |
 | D040 | `SUP<p>` holds the internal residues | implementation bug | `SUP` | confirmed |
 | D041 | Several `INT`/`SUP` tags in one IDL run share one group | implementation bug | `INT`, `SUP` in IDL | confirmed |
@@ -61,12 +67,14 @@
 | D045 | `DGel`: kel = 7.607573 and the radius of gyration | documentation differs | `DGel` | confirmed |
 | D046 | `DGLJ`: kLJ = 63.9809 | documentation differs | `DGLJ` | confirmed |
 | D047 | `lnFD` divides by N - 1 - x | documentation differs | `lnFD` | confirmed |
-| D048 | `wDHBd`: more buried backbone atoms than a standard surface gives | undocumented, follows D038 | `wDHBd` | measured |
+| D048 | `wDHBd`: more buried backbone atoms than a standard surface gives | undocumented, follows D038 | `wDHBd` | measured per residue |
 | D049 | Project functions: constants and relations of 4.0 | documentation differs, partly unresolved | `DGfold`, `DGwat`, `DGconf`, `DGpack`, `ln(kf)`, `DGscr`, `DGHBd` | measured |
 | D050 | `wCLQ` divides by the connected pairs only | implementation bug | `wCLQ` | confirmed |
 | D051 | Local contacts of `wFLC`, `wNLC` start at a separation of 2 | documentation differs | `wFLC`, `wNLC` | confirmed |
 | D052 | `wRWCO` is not calculated | implementation bug | `wRWCO` | confirmed |
 | D053 | Weights `Ap`, `NumAtoms`, `Psi`, `Phi` undocumented | undocumented | weighted 3D indices | measured |
+| D054 | 4.5 residue table: unmodified values, every column labelled `_NO` | documentation differs | `<name>_AA.txt` of 4.5 | confirmed |
+| D055 | 4.5: `Gc(F)` in an IDL stops the residue table | implementation bug | `<name>_AA.txt` of 4.5 | confirmed |
 
 ## Entries that change numbers
 
@@ -305,6 +313,7 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Source:** nothing suggests that the chain identifier matters for a one-chain structure.
 - **Engine:** for a PDB file whose chain identifier is not `A` (and not blank), every residue appears twice in `PRT`, in the residue-type and in the property groups: the same 1UBQ coordinates relabelled as chain `B` give a count of 152 instead of 76, `A_NO_PRT_N1` 10448.32 instead of 5224.16, the same `Ar`, and `Mw_NO_PRT_K` 10781.85 instead of 2806.10. The secondary-structure groups are not affected. Four of the 16 example structures shipped with ProtDCal 4.0 are concerned (1DIV_c, 1LMB_red, 1rlq_C, 2CI2). (R engine probes, 2026-12-21.)
 - **Type:** implementation bug. **Impact:** sums, norms and most invariants of those structures; values of different structures are not comparable.
+- **4.5 residue table `[A]`:** such structures list every residue twice (2CI2: 130 rows for 65 residues), and the residue values of pairwise indices (`DGel`, `DGLJ`, `wNc`, `wCO`, `wLCO`, `wCTP`, `wR2`, `HBd`, `W(F)`) count both copies of each partner, so they differ from the single chain for 0-55 % of the residues; residue-local values (`Mw`, `HP`, `Psi`, `lnFD`, `DGtor`, `wFLC`, `wNLC`) are the same in both copies.
 - **R engine:** counts each residue once, whatever the chain (D032 applied).
 
 ### D033 - Blank chain identifiers lose the secondary structure
@@ -335,7 +344,8 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 ### D038 - Accessible areas larger than a numerical surface with the same radii
 - **Source:** help *A*: solvent accessible surface area of each residue; no algorithm, radii or probe given.
 - **Engine:** on atoms 50 A apart (each fully exposed) the area is exactly 4 pi (r + 1.4)^2 with r = 1.9 for carbon, 1.7 for N and for the carbonyl-type carbons (backbone `C`, `ARG CZ`, `ASN CG`, `ASP CG`, `GLN CD`, `GLU CD`), 1.8 for S and `TYR CZ`, 1.4 for O, plus one hydrogen of radius 1.2 per residue placed from N along the C=O vector of the previous residue (not normalized). In folded proteins the totals are larger than a numerical surface (icosahedral tessellation, 642 points) with the same atoms: 1UBQ 5224.2 against 4795, 1CSP 4714.9 against 4398, 1SHG 4286.9 against 3883, 1N88 6847.2 against 6356. The excess is concentrated in exposed residues; no tested variant (hydrogen position, burial radius, neighbour cut-off, exclusions within a residue or between neighbours, tessellation level) reproduces it. `[S]`
-- **Type:** undocumented. **R engine:** uses the standard numerical surface; values agree exactly for isolated atoms and residues and approximately (−7 to −10 % in `A`) for proteins. Groups `INT`/`SUP` and `wSp` follow from the relative area and agree when no residue lies close to the threshold (1UBQ, 1CSP, 1SHG at 5 %).
+- **Per residue (4.5 residue table, `[A]`):** of 404 residues of 1UBQ, 1CSP, 1SHG, 1N88 and 1BNI_A, 76 have exactly the area of the numerical surface, 291 are larger in the JAR (median excess 5 %, 90th percentile 32 %, maximum +173 %; 1UBQ ALA46 131.0 against 69.7 Å², GLU24 171.8 against 114.7) and 35 are smaller by at most 1.6 Å². The excess is therefore not a scale factor: some atoms of some residues are buried less, as if a few neighbouring atoms did not occlude them. On 1UBQ, none of these variants reproduces the residue areas: neighbour cell lists of 2.8-4.0 A from the origin or from the minimum, floor or truncation (as a too-small neighbour search in CDK's `NumericalSurface` would do); six placements of the amide hydrogen (own, previous or next carbonyl, unit or full vector, bisector, none); occluders limited to residues whose C-alpha atoms or centroids are within 6-12 A; occluders without the residues i − 1, i + 1 or both (both gives 129.6 for ALA46 but doubles the total). Indices that use only the residue values of other indices, not the areas, agree per residue (`W(F)`, `Gw(F)`, `wSp` except three residues near the threshold).
+- **Type:** undocumented. **R engine:** uses the standard numerical surface; values agree exactly for isolated atoms and residues and approximately (−7 to −10 % in `A`) for proteins. Groups `INT`/`SUP` and `wSp` follow from the relative area and agree when no residue lies close to the threshold (1UBQ, 1CSP, 1SHG at 5 %). With the source code, the occluder selection of the JAR's surface routine is the first thing to read.
 
 ### D039 - Sign of `DA` and `DAnp`; hydrogens in the non-polar area
 - **Source:** help *DA*: "the difference between the parametric area of a residue in a fully exposed protein state and the area of this residue in a folded state", i.e. A(U) − A(F); *DAnp*: the same for the non-polar area, "area of all atoms but nitrogen and oxygen".
@@ -384,6 +394,7 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 ### D048 - `wDHBd`: more buried backbone atoms than a standard surface gives
 - **Source:** help *wDHBd*: ΔHbd_i = ω_i (δ_N + δ_O), δ_X = 0.5 when the backbone atom X has no accessible area and no hydrogen bond.
 - **Engine:** `wDHBd(None)` `N1` is 19.5, 20, 15.5 and 30.5 for 1UBQ, 1CSP, 1SHG and 1N88; the help's rule with the hydrogen bonds of `HBd` (exact) and a standard numerical surface gives 10, 12.5, 10.5 and 25.5, although the JAR's areas are larger overall (D038). No variant tried (area threshold, bonds of either kind) fits. `HBd` places the amide hydrogen 1 A from N, whereas the surface calculation places it at the full C=O vector (D038). `[S]`
+- **Per residue (4.5 residue table, `[A]`):** 62-75 % of the residues of the five chain-A structures agree; the others differ by ±0.5 (95 residues +0.5 and 28 −0.5 in the JAR, one −1), i.e. by one backbone atom, in both directions, although the JAR's areas are mostly larger. The atom-level burial rule of `wDHBd` is therefore not the area of D038 either.
 - **Type:** undocumented, follows D038. **R engine:** the help's rule with its own areas; approximate.
 
 ### D049 - Project functions: constants and relations of 4.0
@@ -418,6 +429,16 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Engine:** besides properties, the JAR accepts `TopDist`, `Ap`, `NumAtoms`, `Psi` and `Phi` (D037). `TopDist` is the sequence separation |i − j| of the pair (exact for `wNc`, `wCO`, `wLCO`, `wCTP`, `wCLQ`, `wFLC`, `wNLC`); `wCO(TopDist)` is therefore Plaxco's contact order (compare D036). In `wR2`, `TopDist` acts as some per-residue weight that is neither i, i − 1 nor the distance to the middle of the chain. `Ap` behaves like a per-residue weight of about 1,000 (1UBQ `wNc(Ap)` 158,744,715 for 151 contacts), not the property `Ap` nor the area of the isolated residue; `NumAtoms` is close to, but not exactly, the number of atoms of each residue with hydrogens; `Psi` and `Phi` leave `wR2` unchanged and are neither products, sums nor differences of the angles in contact sums. `[S]`
 - **Type:** undocumented. **R engine:** accepts `TopDist` for pair-weighted indices and refuses `Ap` (as a weight), `NumAtoms`, `Psi`, `Phi`; every residue property, TAE and custom property is accepted as a weight.
 
+### D054 - 4.5 residue table: unmodified values, every column labelled `_NO`
+- **Source:** help *Getting started* and *Output of the calculation*: `[name]_AA.txt` stores "all the descriptors for each residue of each protein"; its lines start with "PDB CN RES NUM" followed by "the indices that were calculated". The release notes of 4.5: the residue output "can now be obtained by executing ProtDCal from the command line interface".
+- **Engine (4.5, command line):** the columns are the residue values of the indices **without their modifier**, each labelled `<index>_NO`: for `HP_AC2`, `HP_GR1`, `HP_KH3`, `HP_IB` and `HP_ES` the column is `HP_NO` and equals the unmodified values (22-residue sequence; the R engine's modified values differ). In IDL runs consecutive tags of the same index share one column and non-consecutive ones repeat it (`Mw_NO_PRT_N1`, `HP_NO_PRT_N1`, `Mw_AC2_PRT_N1` give `Mw_NO`, `HP_NO`, `Mw_NO`); projects give one column per index. FASTA residues are named with chain `A`. The banner and header end in `\n`, the rows in `\r\n`. NATIVE_CONTRACT.md section 13.
+- **Type:** documentation differs: the residue values of modified descriptors are not in the file, and a label does not say which tag a column belongs to. Whether the GUI writes modified values could not be tested (the package runs the command line only).
+- **Package:** the wrapper checks that the residue table is complete but does not return it.
+
+### D055 - 4.5: `Gc(F)` in an IDL stops the residue table
+- **Engine (4.5):** an IDL containing `Gc(F)` throws `NullPointerException` at `OutputWriterSpecific.printAALine` (line 337) for every protein: the residue table stops after its header, the log fills with stack traces, while the protein table is complete (with the 0.0 values of D044), the success banner is printed and the status is 0. 4.0 wrote no residue table and ran without the exception.
+- **Type:** implementation bug, new in 4.5 (the residue writer has no value for an index that is not calculated, D044). **Package:** the wrapper refuses `Gc(F)` and would refuse the run (messages in the log, incomplete residue table).
+
 ### D022 - Residue-type groups accept few operators
 - **Source:** any index, group and operator can be combined (Paper pp. 5-6).
 - **Engine:** for an unmodified built-in index, residue-type groups give only `N1`-`N3`; other requests vanish without a message. Exceptions: `W(U)`, custom properties and `ES` accept every operator. `Gw(U)` additionally gives nothing for ALA, CYS, GLY, ILE, LEU, MET, PHE, PRO, VAL, `ALR` and `UFR`. `[X]` and test-jar-native-plan.R, which checks all 26,496 combinations of 18 indices.
@@ -450,4 +471,5 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - `W(F)`, `Gw(F)`, `DGw` agree exactly where the surface classification agrees (1UBQ, 1CSP, 1SHG, 1N88 except `W(F)` of one non-polar residue); `Gs(F)` and `DGs` follow the areas (D038). `[S]`
 - `HBd`, `DGel`, `DGLJ`, `DGtor` and `lnFD` agree to 1e-14 on five chain-A proteins (D045-D047 constants) and on doubled chains (2CI2, 1UBQ as chain B), where pairwise sums count both copies of each partner. `[S]`
 - `DGconf` agrees exactly; `DGwat` follows the areas; the other functions are not reproduced (D049). `[S]`
+- **Per residue (4.5 residue table, `[A]`, five chain-A structures):** `Mw`, `HP`, `Gw(U)`, `W(U)`, `Phi`, `Psi`, `DGtor`, `lnFD`, `DGel`, `DGLJ`, `Gw(F)`, `wNc` (weights `None`, `HP`), `wCO`, `wLCO`, `wCTP`, `wFLC`, `wNLC` and `wR2` agree for every residue; `W(F)` and `wSp` except three residues the JAR classes as superficial (areas, D038); `HBd` except four residues of 1BNI_A, where two borderline hydrogen bonds differ (L14-H18 found only by the R engine, E29-L33 only by the JAR; totals equal); `A`, `DA`, `Gs(F)` for 76 of 404 residues (D038); `wDHBd` for 62-75 % (D048); `wCLQ` and `wRWCO` differ by design (D050, D052). `DAnp` differs by about 1e-6 everywhere because the R engine stores its unfolded non-polar areas to five decimals.
 - `wNc`, `wCO`, `wLCO`, `wCTP`, `wCLQ`, `wFLC`, `wNLC` and `wR2` agree to 1e-14 for three proteins and the weights `None`, `HP`, `Mw` and `TopDist` (pair indices), and on doubled chains, where 4.0 scales `wNc` by 2 and `wCO`, `wLCO`, `wCTP`, `wR2` by 0.5. `[S]`

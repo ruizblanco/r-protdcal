@@ -3,6 +3,10 @@
 
 pdc_run_table <- "request/request_Prot.txt"
 pdc_run_log <- "request/request.log"
+# ProtDCal 4.5 always writes the residue table as well (NATIVE_CONTRACT.md,
+# section 13). It is checked for completeness but not returned: its columns
+# hold unmodified residue values under labels that do not identify them.
+pdc_run_residues <- "request/request_AA.txt"
 
 # Every failure carries the raw run, so that nothing has to be repeated to
 # diagnose it. No failure returns a table.
@@ -57,12 +61,38 @@ pdc_output_differences <- function(plan, bytes) {
        malformed_ids = ids[lengths(rows[-1L]) != length(header) + 1L])
 }
 
+# The residue table must be whole: a two-line banner, a header, and one row per
+# residue, in input order, named <id>_A_<residue>_<position>.
+pdc_check_residue_table <- function(run) {
+  bytes <- run$files[[pdc_run_residues]]
+  refuse <- function(reason) {
+    pdc_run_error(run, paste("The residue table is", reason), class = c("protdcal_incomplete_output", "protdcal_output_error"))
+  }
+  if (any(bytes == as.raw(0L)) || !identical(utils::tail(bytes, 2L), charToRaw("\r\n"))) refuse("cut or damaged.")
+  # The banner and header end in LF, the rows in CRLF.
+  lines <- strsplit(rawToChar(bytes), "\r?\n")[[1L]]
+  sequences <- run$plan$sequences
+  residues <- strsplit(unname(sequences), "", fixed = TRUE)
+  expected <- unlist(Map(function(id, letters) {
+    paste(id, "A", pdc_aa3[match(letters, pdc_aa1)], seq_along(letters), sep = "_")
+  }, names(sequences), residues), use.names = FALSE)
+  if (length(lines) != length(expected) + 3L || !startsWith(lines[[1L]], "****") || !startsWith(lines[[3L]], "AA\t")) {
+    refuse(sprintf("incomplete: %d rows for %d residues.", max(0L, length(lines) - 3L), length(expected)))
+  }
+  rows <- strsplit(lines[-(1:3)], "\t", fixed = TRUE)
+  width <- length(strsplit(lines[[3L]], "\t", fixed = TRUE)[[1L]])
+  ids <- vapply(rows, `[[`, character(1), 1L)
+  if (!identical(ids, expected) || any(lengths(rows) != width)) refuse("incomplete or out of order.")
+  invisible(NULL)
+}
+
 pdc_check_table <- function(run, sentinel) {
-  if (!setequal(names(run$files), c(pdc_run_table, pdc_run_log))) {
+  if (!setequal(names(run$files), c(pdc_run_table, pdc_run_log, pdc_run_residues))) {
     pdc_run_error(run, sprintf("The engine did not write exactly the expected files (found: %s).",
                                if (length(run$files)) paste(names(run$files), collapse = ", ") else "none"),
                   class = "protdcal_output_files")
   }
+  pdc_check_residue_table(run)
   bytes <- run$files[[pdc_run_table]]
   path <- tempfile("pdc-table-")
   on.exit(unlink(path), add = TRUE)
@@ -98,7 +128,7 @@ pdc_warn_kurtosis <- function(descriptors) {
   shown <- paste(utils::head(kurtosis, 3L), collapse = ", ")
   if (length(kurtosis) > 3L) shown <- sprintf("%s and %d more", shown, length(kurtosis) - 3L)
   message <- paste0(
-    "The kurtosis `K` of ProtDCal 4.0 is not a kurtosis (", shown, "). The engine sums squared running totals ",
+    "The kurtosis `K` of ProtDCal 4.0 and 4.5 is not a kurtosis (", shown, "). The engine sums squared running totals ",
     "instead of fourth powers, so the value grows with about the square of the group size, depends on the order ",
     "of residue types, and hardly reflects the shape of the distribution; groups of more than 1,292 residues are further ",
     "corrupted by integer overflow. The values are returned as the engine calculated them. See ?pdc_run.")
@@ -114,7 +144,8 @@ pdc_provenance <- function(run, started, elapsed) {
        engine = plan$engine, request = plan$request, descriptors = plan$descriptors, settings = plan$settings,
        resources = plan$resources, limits = plan$limits,
        input_sha256 = vapply(pdc_render_inputs(plan), sha, character(1)),
-       output_sha256 = sha(run$files[[pdc_run_table]]), started = started, elapsed_seconds = elapsed)
+       output_sha256 = sha(run$files[[pdc_run_table]]), residue_sha256 = sha(run$files[[pdc_run_residues]]),
+       started = started, elapsed_seconds = elapsed)
 }
 
 # `...` reaches pdc_execute_plan() and exists for tests only.

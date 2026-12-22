@@ -2,7 +2,7 @@
 #
 # Usage: Rscript benchmarks/parity-r-engine.R [out_dir]
 # Needs PROTDCAL_TEST_JAR and PROTDCAL_TEST_JAVA (see tests/testthat/helper-oracle.R)
-# and the example structures of ProtDCal_v4_Cluster.
+# and the example structures of the ProtDCal distribution (ProtDCal_v4.5).
 #
 # Every compared value is labelled with the correction that explains a
 # difference (column `correction`: D016/D017 for S and K, D018 for the GLN/GLU
@@ -18,7 +18,7 @@ source("tests/testthat/helper-oracle.R")
 args <- commandArgs(trailingOnly = TRUE)
 out_dir <- if (length(args)) args[[1L]] else ".local/parity"
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
-pdb_dir <- "ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Datasets/Pdb_Protein_Format"
+pdb_dir <- "ProtDCal_v4.5/Datasets/Pdb_Protein_Format"
 
 set.seed(42)
 sequences <- vapply(c(31, 47, 60, 85, 120, 150, 210, 333), function(n) paste(sample(pdc_aa1, n, replace = TRUE), collapse = ""), "")

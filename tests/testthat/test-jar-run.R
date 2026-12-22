@@ -8,9 +8,17 @@ run_stdout <- c(" Log file has been created.", "Parameters configuration has bee
                 "3 proteins will be processed....",
                 " *** Calculations for these configurations concluded correctly ***", "..::Thanks for using ProtDCal::..")
 crlf <- function(lines) charToRaw(paste0(lines, "\r\n", collapse = ""))
+# The residue table ProtDCal 4.5 writes for the sequences of raw_run().
+run_residues <- c("****************************PARAMETERS************************************",
+                  "\tt_cont: 4.0\tn: 3.0\ta: 5.0\tdHSG: 9.4\ts_cont: 8.0\tWindex: None", "AA\tMw_NO\tHP_NO",
+                  "a_A_ALA_1\t71.000\t1.800", "a_A_CYS_2\t103.000\t2.500", "a_A_ASP_3\t115.000\t-3.500",
+                  "a_A_GLU_4\t129.000\t-3.500", "b c_A_ALA_1\t71.000\t1.800", "d_A_GLY_1\t57.000\t-0.400",
+                  "d_A_GLY_2\t57.000\t-0.400")
+# As the engine writes it: banner and header end in LF, rows in CRLF.
+aa_bytes <- function(lines) c(charToRaw(paste0(lines[1:3], "\n", collapse = "")), if (length(lines) > 3L) crlf(lines[-(1:3)]))
 raw_run <- function(table = run_table, bytes = crlf(table), stdout = run_stdout, stderr = "", log = raw(), status = 0L, tags = run_tags,
-                    files = NULL) {
-  if (is.null(files)) files <- stats::setNames(list(log, bytes), c(pdc_run_log, pdc_run_table))
+                    files = NULL, residues = aa_bytes(run_residues)) {
+  if (is.null(files)) files <- stats::setNames(list(log, bytes, residues), c(pdc_run_log, pdc_run_table, pdc_run_residues))
   structure(list(plan = build_plan(c(a = "ACDE", "b c" = "A", d = "GG"), list(tags = tags)), status = status,
                  stdout = paste(stdout, collapse = "\r\n"), stderr = stderr, files = files, verified = FALSE),
             class = "protdcal_raw_run")
@@ -77,8 +85,27 @@ test_that("missing and additional output files are refused", {
   expect_refused(raw_run(files = list()), "protdcal_output_files", "found: none")
   expect_refused(raw_run(files = files[pdc_run_log]), "protdcal_output_files")
   expect_refused(raw_run(files = files[pdc_run_table]), "protdcal_output_files")
-  expect_refused(raw_run(files = c(files, list("request/request_AA.txt" = raw()))), "protdcal_output_files", "request_AA.txt")
-  expect_refused(raw_run(files = stats::setNames(files, c(pdc_run_log, "other/other_Prot.txt"))), "protdcal_output_files")
+  expect_refused(raw_run(files = files[c(pdc_run_log, pdc_run_table)]), "protdcal_output_files", "request_Prot.txt")
+  expect_refused(raw_run(files = c(files, list("request/extra.txt" = raw()))), "protdcal_output_files", "extra.txt")
+  expect_refused(raw_run(files = stats::setNames(files, c(pdc_run_log, "other/other_Prot.txt", pdc_run_residues))),
+                 "protdcal_output_files")
+})
+
+test_that("an incomplete residue table is refused (ProtDCal 4.5)", {
+  incomplete <- "protdcal_incomplete_output"
+  expect_refused(raw_run(residues = aa_bytes(run_residues[-10L])), incomplete, "6 rows for 7 residues")
+  expect_refused(raw_run(residues = aa_bytes(run_residues[1:3])), incomplete, "cut or damaged")
+  expect_refused(raw_run(residues = crlf(run_residues[1:3])), incomplete, "0 rows for 7 residues")
+  expect_refused(raw_run(residues = raw()), incomplete, "cut or damaged")
+  expect_refused(raw_run(residues = utils::head(aa_bytes(run_residues), -2L)), incomplete, "cut or damaged")
+  expect_refused(raw_run(residues = aa_bytes(run_residues[c(1:3, 5L, 4L, 6:10)])), incomplete, "out of order")
+  expect_refused(raw_run(residues = crlf(replace(run_residues, 8L, "b c_A_ALA_1\t71.000"))), incomplete)
+  expect_refused(raw_run(residues = crlf(replace(run_residues, 8L, "b c_A_GLY_1\t71.000\t1.800"))), incomplete)
+  expect_refused(raw_run(residues = c(charToRaw(paste0(run_residues[2:3], "\n", collapse = "")), crlf(run_residues[-(1:3)]))), incomplete)
+  # CRLF throughout is accepted as well.
+  expect_s3_class(reconcile(raw_run(residues = crlf(run_residues))), "protdcal_result")
+  # The residue table is fingerprinted with the protein table.
+  expect_match(reconcile(raw_run())$provenance$residue_sha256, "^[0-9a-f]{64}$")
 })
 
 test_that("incomplete tables are refused with the missing parts named", {

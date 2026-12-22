@@ -5,7 +5,8 @@
 # wrapper's own code (R/jar-workspace.R, R/jar-run.R). The wrapper's rules are
 # kept whole: its fail-closed allowlist of descriptor tags, its validation of
 # resources, its fingerprint of the JAR and of Java, and its checks of the
-# output table. Values are those of ProtDCal 4.0, errors included; -9999 is
+# output table. Values are those of ProtDCal 4.5, the same as 4.0, errors
+# included; -9999 is
 # returned as NA.
 
 # The JAR engine (help: pdc_engine). `decimals = -1` asks for unrounded values.
@@ -19,7 +20,7 @@ pdc_engine_jar <- function(jar, java = NULL, decimals = -1L, timeout = 600L, mem
 }
 
 print.pdc_engine_jar <- function(x, ...) {
-  cat("<ProtDCal JAR engine: values of ProtDCal 4.0>\n")
+  cat("<ProtDCal JAR engine: values of ProtDCal 4.5 (the same as 4.0)>\n")
   cat("JAR:", x$jar, "\n")
   invisible(x)
 }

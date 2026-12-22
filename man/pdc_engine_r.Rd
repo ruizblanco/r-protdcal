@@ -6,10 +6,11 @@
 \description{
 \code{\link{pdc_calculate}} sends the same request to either of two
 engines. \code{pdc_engine_r()} is the package's own engine, written in R: it
-needs no Java, corrects the confirmed errors of ProtDCal 4.0, calculates
+needs no Java, corrects the confirmed errors of ProtDCal 4.0 and 4.5, calculates
 structures and allows weighted contact indices. \code{pdc_engine_jar()} runs
-the ProtDCal 4.0 JAR through the package's JAR wrapper and gives the values of
-ProtDCal 4.0, errors included; it is kept as the reference engine.
+the ProtDCal 4.5 JAR through the package's JAR wrapper and gives the values of
+ProtDCal 4.5, errors included (bit-identical to 4.0); it is kept as the
+reference engine.
 }
 \usage{
 pdc_engine_r(corrections = NULL)
@@ -23,7 +24,7 @@ pdc_corrections(corrections = NULL)
 \item{corrections}{Named logical vector switching open corrections on,
   named by the identifiers of \code{pdc_corrections()}, for example
   \code{c(D005 = TRUE)}. Confirmed corrections are always applied and cannot
-  be switched off: ProtDCal 4.0 values come from the JAR engine.}
+  be switched off: ProtDCal 4.5 values come from the JAR engine.}
 \item{jar}{Path of \file{ProtDCal.jar}, or an engine from
   \code{\link{pdc_engine}}.}
 \item{java}{Java executable; by default the one found by

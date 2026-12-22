@@ -9,7 +9,7 @@ pdc_engine_r <- function(corrections = NULL) {
 print.pdc_engine_r <- function(x, ...) {
   on <- names(x$corrections)[x$corrections]
   cat("<ProtDCal R engine>\n")
-  cat("Confirmed errors of ProtDCal 4.0 corrected; open corrections switched on:",
+  cat("Confirmed errors of ProtDCal 4.0 and 4.5 corrected; open corrections switched on:",
       if (length(on)) paste(on, collapse = ", ") else "none", "\n")
   invisible(x)
 }

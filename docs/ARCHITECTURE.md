@@ -95,6 +95,11 @@ tokens and sentinel mask), and the default precision is unrounded
 
 ## 3. Runtime
 
+Measured with the ProtDCal 4.0 JAR. Since checkpoint R13 the JAR engine is
+ProtDCal 4.5, which gives bit-identical values and no measurable change in
+speed (`NATIVE_CONTRACT.md` section 13); the wrapper additionally checks the
+residue table that 4.5 writes.
+
 `benchmarks/engines.R`, Windows 11, 8 logical cores, R 4.4.3 and OpenJDK of
 the Conda environment. Request: 500 random sequences (median 245
 residues) and 900 descriptors that both engines calculate (every sequence

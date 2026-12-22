@@ -2,8 +2,9 @@
 
 Branch `feature/native-r-engine` (not merged). This report is for the author of
 ProtDCal, to review before merging into `dev`. It says what was built, how the
-R engine compares with ProtDCal 4.0 (the JAR), how the two engines share the
-package, and which decisions are still open. Details of every difference are
+R engine compares with ProtDCal (the JAR: 4.5 since checkpoint R13, which gives
+the same values as 4.0), how the two engines share the package, and which
+decisions are still open. Details of every difference are
 in `ENGINE_DISCREPANCIES.md` (D-numbers); the plan, checkpoints and findings
 log are in `R_ENGINE_PLAN.md`; the layout and its measured costs are in
 `ARCHITECTURE.md`.
@@ -18,8 +19,9 @@ The package now has two engines behind one front end:
   3D indices, always corrects the confirmed errors of 4.0, and gives `NA` for
   undefined values. Corrections still awaiting your decision keep the 4.0
   behaviour unless switched on.
-- **JAR engine** (`pdc_engine_jar()`): `dev`'s wrapper of the 4.0 JAR,
-  unchanged, kept as the legacy engine for the values of 4.0, errors included.
+- **JAR engine** (`pdc_engine_jar()`): `dev`'s wrapper of the ProtDCal JAR,
+  now 4.5 (section 1.1), kept as the legacy engine for the values of 4.0 and
+  4.5, errors included.
   Sequences only, and only descriptors whose JAR output has been characterized.
 
 The R engine's former legacy mode, which imitated the errors of 4.0, was
@@ -32,6 +34,39 @@ removed on 2026-12-22 (your decision): the values of 4.0 come from the JAR.
 | Projects and IDL | `R/core-project.R` | `.proj` reading and writing (4.0 format and an annotated dialect), comprehensive template, expansion, IDL files |
 | R engine | `R/r-*.R` | 15 property indices, 146 TAE indices, `Gw(U)`, `Gs(U)`, `W(U)`, custom properties; modifiers `NO`, `AC`, `GR`, `KH`, `IB`, `ES`; residue, property, custom and structure groups; the 23 invariants; torsions, surface (`A`, `DA`, `DAnp`, `INT`, `SUP`, `wSp`, `W(F)`, `Gw(F)`, `Gs(F)`, `DGs`, `DGw`), energies (`HBd`, `wDHBd`, `DGel`, `DGLJ`, `DGtor`, `lnFD`, `Gc(F)`), contact indices with any weight, project functions; corrections registry |
 | JAR engine | `R/jar-*.R` | `dev`'s wrapper (catalog, tags, files, specs, diagnostics, plan, workspace, run, output) and the plugin adapter `R/jar-backend.R` |
+
+### 1.1 ProtDCal 4.5 replaces 4.0 (checkpoint R13)
+
+ProtDCal 4.5 (`ProtDCal_v4.5/`, git-ignored like 4.0) is now the JAR the
+package accepts. It was tested before the switch:
+
+- **Same values.** The whole test suite of the JAR wrapper passes unchanged on
+  4.5, including the tests that recover the errors D016, D017, D018 and D027
+  from the output. The 172,152 values of the parity comparison and the residue
+  tables of the R engine are bit-identical in 4.0 and 4.5. None of the errors
+  in the register is fixed in 4.5.
+- **No measurable speed-up** on the benchmark requests, despite the release
+  notes.
+- **New: the residue table** `<name>_AA.txt`, written by every command-line
+  run. The wrapper now requires it and checks that it has one row per
+  residue, in order. It holds the unmodified residue values of each index,
+  all labelled `_NO` whatever the modifier (D054), and an IDL with `Gc(F)`
+  breaks it with an exception (D055); it is therefore checked but not returned.
+- **Residue-level evidence.** The residue table gives the JAR's per-residue
+  values for the first time (`benchmarks/residue-parity.R`). On five chain-A
+  structures every structure index that is not built on areas agrees with the
+  R engine for every residue (sequence indices, torsions, `DGel`, `DGLJ`,
+  `DGtor`, `lnFD`, `Gw(F)`, the contact indices except the corrected `wCLQ`
+  and `wRWCO`); `HBd` differs by two borderline bonds in 1BNI_A. The areas
+  differ per residue by up to +173 %, not by a common factor: the JAR buries
+  some atoms less, which no tested hypothesis explains (D038).
+- **The development code you supplied** (`.local/old_java_code`) contains a
+  compiled build and the web server's PHP front end, but no Java sources.
+  Reading the compiled classes needs a decompiler, which the permission system
+  refused; run as a black box, the development build gives the same 172,152
+  values as 4.0 and 4.5, so every error measured here predates 4.0. With your
+  approval of the decompilation, or with the Java sources, the remaining
+  causes can be read directly (section 6).
 
 ### Interface
 
@@ -152,7 +187,7 @@ wrapper's checks).
 | 2,000 random sequences (median 250 residues) | R | 1 | 2,000 | 1,080 | 27.5 |
 | | R | 2 | 2,000 | 1,080 | 21.8 |
 | | R | 4 | 2,000 | 1,080 | 16.2 |
-| | JAR 4.0 | 1 | 2,000 | 1,080 | 58.5 |
+| | JAR 4.0 (4.5: no measurable change) | 1 | 2,000 | 1,080 | 58.5 |
 | 16 example structures | R | 1 | 16 | 555 | 21.6 |
 | | R | 2 | 16 | 555 | 17.8 |
 | | R | 4 | 16 | 555 | 13.6 |
@@ -214,20 +249,31 @@ public entry point (`pdc_calculate()`) with `pdc_run()` folded into it (M6),
 and the Java option `-XX:+UseSerialGC` for the JAR engine (M7), which changes
 `dev`'s fixed Java command.
 
-**Could not be reproduced without the source** (decompiling the JAR was not
-permitted in this work, so it was probed as a black box):
+**Could not be reproduced without the source** (decompiling the JAR, and on
+2026-12-22 the compiled development build you supplied, was not permitted in
+this work, so both were probed as black boxes):
 
 - D038: accessible areas of folded proteins are 7-12 % larger in the JAR than
   a numerical surface with the same radii (isolated atoms and residues agree
-  exactly). Everything built on areas agrees only approximately.
-- D048: `wDHBd` counts more buried backbone atoms than the help's rule gives.
+  exactly); per residue (4.5 residue table) 76 of 404 residues agree and the
+  others are up to 173 % larger, as if some neighbouring atoms did not occlude.
+  Everything built on areas agrees only approximately.
+- D048: `wDHBd` differs by one backbone atom (±0.5) on 25-38 % of the
+  residues, in both directions.
 - D049: the 4.0 values of `DGpack`, `ln(kf)`, `DGscr`, `DGfold`.
 - D053: the JAR weights `Ap`, `NumAtoms`, `Psi`, `Phi` (and `TopDist` in
   `wR2`) are refused.
 - D001 ties: a value exactly on a bin edge can fall in the other bin.
 
-If the source code of 4.0 can be consulted, D038, D048, D049 and D053 are the
-first candidates; each is a small, well-delimited question.
+If the source code can be consulted (Java sources, or permission to decompile
+the development build or the JAR), D038, D048, D049 and D053 are the first
+candidates; each is a small, well-delimited question. For D038 the question is
+which atoms the surface routine lets occlude an atom.
+
+**ProtDCal 4.5**: approve the switch of the JAR engine to 4.5 (4.0 is no
+longer accepted by the wrapper), and decide whether the residue table should
+carry the modified values and identifying labels (D054) and whether D055
+should be fixed in a 4.5.x release.
 
 ## 7. Tests
 
@@ -243,7 +289,7 @@ first candidates; each is a small, well-delimited question.
 | `test-r-contacts.R` | every contact index and weight, corrections D036/D050/D052 | no |
 | `test-jar-*.R` | `dev`'s tests of the JAR wrapper, unchanged | partly |
 
-Full suite (`bash .local/suite.sh`, JAR required): 29 files, 208 blocks, 6,067
-expectations passed, none failed or skipped. `R CMD check`: one NOTE about the
-License field, inherited from `dev` (tests inside the check: 6,046 passed, 2
-skipped where the JAR or the example data are needed).
+Full suite (`bash .local/suite.sh`, JAR engine ProtDCal 4.5 required): 29 files,
+209 blocks, 6,116 expectations passed, none failed or skipped (checkpoint R13).
+`R CMD check`: one NOTE about the License field, inherited from `dev` (tests inside
+the check: 6,095 passed, 2 skipped where the JAR or the example data are needed).

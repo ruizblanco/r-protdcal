@@ -1,4 +1,5 @@
-# Reference oracle: runs the original ProtDCal 4.0 JAR in a disposable
+# Reference oracle: runs the configured ProtDCal JAR (4.5; 4.0 gives the same
+# values) in a disposable
 # workspace and returns its numbers at full precision. It is used to measure
 # the native R engine against the JAR (where no correction applies) and by the
 # extraction scripts in data-raw/. It is test and development tooling only:

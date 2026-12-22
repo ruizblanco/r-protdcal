@@ -59,7 +59,7 @@ pdc_registry <- function() {
   result$catalog_version <- pdc_catalog_version
   result$evidence_jar_sha256 <- ifelse(
     result$validation_status %in% c("engine_unavailable", "engine_characterized_limited", "engine_characterized_fixture"),
-    "3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446",
+    "ac3bb20911deeb4cce6b57026300e516cd4bed1e7526ed831a568c4e188e6a3c",
     NA_character_
   )
   assign("value", result, envir = pdc_registry_cache)
