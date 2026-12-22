@@ -216,3 +216,20 @@ test_that("strict project files run unchanged in ProtDCal 4.0 with the predicted
     expect_identical(bad[!grepl("_(MI|TI)50$", bad)], character(), info = modifier)
   }
 })
+
+test_that("weighted 3D indices give the same values from a project, either dialect, and its IDL", {
+  path <- testthat::test_path("fixtures", "1UBQ.pdb")
+  project <- pdc_project(c("A", "wNc", "wCLQ", "wR2"), groups = c("PRT", "HEX"), invariants = c("N1", "MX"), modifier = "AC2",
+                         weights = list(wNc = c("HP", "EP1", "TopDist"), wCLQ = "None", wR2 = c("Mw", "Z1")), input = "pdb")
+  direct <- pdc_calculate(path, project = project)
+  expect_identical(ncol(direct), 29L)
+  for (dialect in c("protdcal4", "annotated")) {
+    file <- tempfile(fileext = ".proj")
+    pdc_project_write(project, file, dialect = dialect)
+    expect_identical(pdc_calculate(path, project = file), direct, info = dialect)
+  }
+  idl <- tempfile(fileext = ".idl")
+  pdc_project_to_idl(project, idl)
+  from_idl <- pdc_calculate(path, pdc_idl_read(idl))
+  expect_identical(unlist(from_idl[1, names(direct)[-1L]]), unlist(direct[1, -1L]))
+})

@@ -167,14 +167,17 @@ pdc_parallel_map <- function(chunks, proteins, req, ctx, workers, cluster) {
   }
   path <- getNamespaceInfo("protdcal", "path")
   dev <- isNamespaceLoaded("pkgload") && pkgload::is_dev_package("protdcal")
-  parallel::clusterCall(cluster, function(path, dev) {
+  # Worker functions get the global environment: a closure over this frame
+  # would send every protein with every task.
+  setup <- function(path, dev) {
     if (dev) pkgload::load_all(path, quiet = TRUE, export_all = FALSE, helpers = FALSE, attach_testthat = FALSE)
     else loadNamespace("protdcal")
     NULL
-  }, path, dev)
-  parallel::clusterApply(cluster, lapply(chunks, function(chunk) proteins[chunk]),
-                         function(part, req, ctx) utils::getFromNamespace("pdc_evaluate_chunk", "protdcal")(part, req, ctx),
-                         req = req, ctx = ctx)
+  }
+  task <- function(part, req, ctx) utils::getFromNamespace("pdc_evaluate_chunk", "protdcal")(part, req, ctx)
+  environment(setup) <- environment(task) <- globalenv()
+  parallel::clusterCall(cluster, setup, path, dev)
+  parallel::clusterApply(cluster, lapply(chunks, function(chunk) proteins[chunk]), task, req = req, ctx = ctx)
 }
 
 #' Calculate ProtDCal descriptors with the R engine

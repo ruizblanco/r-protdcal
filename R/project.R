@@ -385,6 +385,7 @@ pdc_project_annotated_lines <- function(project, describe = TRUE) {
   note <- function(ids, text) {
     if (!describe) return(ids)
     width <- max(nchar(ids), 12L)
+    text <- rep_len(text, length(ids))
     ifelse(is.na(text) | !nzchar(text), ids, sprintf("%-*s # %s", width, ids, text))
   }
   index_lines <- unlist(lapply(pdc_project_index_order(project), function(index) {
