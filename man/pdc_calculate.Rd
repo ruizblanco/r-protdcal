@@ -83,7 +83,9 @@ kurtosis \code{K} (the standard sample statistics G1 and G2), 32-bit
 overflow, the doubled residues of chains not named A, and the use of -9999
 for undefined results (\code{NA} instead), information content with
 exactly k bins (the maximum in the last), and \code{G} and \code{M}, which
-are \code{NA} for empty and all-zero groups. Modifiers act on each chain of
+are \code{NA} for empty and all-zero groups (\code{G} takes the sign of
+the majority of the non-zero values), and custom ranges that end after the
+last residue keep their residues up to the end. Modifiers act on each chain of
 a structure separately. A modifier that cannot be applied
 to a residue (no neighbour at the distance, a chain shorter than the
 operator, a zero denominator) returns the residue's unmodified value. Corrections still awaiting a
@@ -124,8 +126,8 @@ and its parts. \code{pdc_read_fasta()}: a named character vector.
 \examples{
 seqs <- c(p1 = "MKTAYIAKQRQISFVKSHFSRQ", p2 = "GSHMLEDPV")
 pdc_calculate(seqs, c("Mw_NO_PRT_N1", "HP_AC2_NPR_Ar", "Z1_NO_PRT_K"))
-pdc_calculate(seqs, "Mw_NO_tail_N1", groups = list(tail = c(18, 25)),
-              engine = pdc_engine_r(c(D030 = TRUE)))
+# A range past the last residue keeps the residues up to the end (D030).
+pdc_calculate(seqs, "Mw_NO_tail_N1", groups = list(tail = c(18, 25)))
 \dontrun{
 pdc_calculate(seqs, "Mw_NO_PRT_N1", engine = pdc_engine_jar("ProtDCal.jar"),
               workers = 2)

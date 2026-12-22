@@ -31,7 +31,7 @@ The acronyms are those of both engines (D011 below).
 | `Ar` | $Ar = \dfrac{1}{N} \sum_{i=1}^{N} L_i$ | Arithmetic mean (power mean with $\alpha = 1$). |
 | `P2` | $P2 = \left( \dfrac{1}{N} \sum_{i=1}^{N} L_i^2 \right)^{1/2}$ | Quadratic mean ($\alpha = 2$). |
 | `P3` | $P3 = \operatorname{sign}(T) \, |T|^{1/3}$, with $T = \dfrac{1}{N} \sum_{i=1}^{N} L_i^3$ | Cubic mean ($\alpha = 3$), signed as `N3` in Table SM-6. |
-| `G` | $G = (-1)^{n_-} \prod_{i:\, L_i \ne 0} |L_i|^{1/N'}$ | Geometric mean. $n_-$ is the number of negative values (D024). |
+| `G` | $G = \sigma \prod_{i:\, L_i \ne 0} |L_i|^{1/N'}$ | Geometric mean. $\sigma = -1$ when more of the non-zero values are negative than positive, $\sigma = 1$ otherwise (D024). |
 | `M` | $M = N' \Big/ \sum_{i:\, L_i \ne 0} \dfrac{1}{L_i}$ | Harmonic mean ($\alpha = -1$). |
 
 In `G` and `M`, zeros are left out of the product and of the sum of
@@ -99,21 +99,31 @@ For values (0, 2, 4, 8), option 1 gives `G` = 0 in the JAR and
 $64^{1/4} = 2.83$ in the R engine; `M` is 4.571 in both.
 :::
 
-## Geometric mean of a negative product (D024)
+## Sign of the geometric mean (D024)
 
 ::: {.decision}
-**Decision (2026-12-22).** `G` of a group with an odd number of negative
-values is negative, for any $N$: the $N'$-th root of the absolute product,
-with the sign of the product, as in the legacy engine.
+**Decision (2026-12-22).** The magnitude of `G` is the geometric mean of the
+absolute values of the non-zero values; its sign is that of the majority of
+the non-zero values: negative when more of them are negative than positive,
+positive otherwise (also for a tie).
 :::
 
 Table SM-7 takes the $N$-th root of the product, which is not a real number
 when the product is negative and $N$ is even. Taking the root of the absolute
 value alone would make `G` the same for $(-2, 3)$ and $(2, 3)$: all
-information about the signs would be lost. Keeping the sign of the product
-preserves what the signs say about the group: `G` is negative exactly when
-the group has an odd number of negative values. The magnitude, $|G|$, is the
-geometric mean of the absolute values.
+information about the signs would be lost. A sign is therefore kept, and the
+sign of the majority says whether the group is dominated by negative or by
+positive values, as the sign of `Ar` does for the arithmetic mean.
+
+::: {.legacy}
+**Legacy engine.** The JAR gives `G` the sign of the product: negative when
+the number of negative values is odd. That sign depends on the parity of a
+count rather than on the values: $(-1, -2, -3, -4, 5)$ gives a positive `G`
+and $(1, 2, 3, 4, -5)$ a negative one, and over a residue-type group of an
+index that is negative for that residue, `G` alternates in sign with the
+number of such residues. Both engines give the same magnitude, so legacy
+values can be converted when the signs of the values are known.
+:::
 
 ## Order of the two mean options in projects (D002)
 
@@ -173,8 +183,9 @@ md_table(data.frame(Invariant = c("Ar", "P2", "P3", "G", "M"),
                     check.names = FALSE))
 ```
 
-`Ar`, `P2` and `P3` do not depend on the option. `G` is negative because the
-group has three negative values (D024).
+`Ar`, `P2` and `P3` do not depend on the option. `G` is negative because
+three of the five non-zero values are negative (D024; the legacy engine gives
+the same sign here, from the product of three negative values).
 
 For the all-zero group of the sequence `NN`, `G` and `M` are
 `r paste(unique(run(0, "NN")[4:5]), collapse = ", ")` under every option;

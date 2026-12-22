@@ -4,8 +4,9 @@
 # ECI, Pt (D018; ECI and Pt are compared below with the JAR's columns).
 # Undefined values (NA here, -9999 in 4.0, D026) agree. Agreement means a
 # relative difference of at most 1e-9. The corrections that only the data
-# trigger (D003, D007, D028, D029) are identified so that any other
-# difference fails.
+# trigger (D003, D007, D028, D029, D030) are identified so that any other
+# difference fails; so is D024, the sign of G (the majority of the non-zero
+# values in R, the sign of the product in the JAR), with the JAR's magnitude.
 
 parity_sequences <- function(lengths, seed) {
   set.seed(seed)
@@ -29,6 +30,17 @@ parity_compare <- function(sequences, tags, ...) {
   m <- as.matrix(r[, -1L])
   rownames(m) <- r$id
   list(bad = bad, r = m[cbind(rownames(bad), tags[bad[, 2L]])], jar = jar[bad])
+}
+
+# D024: G with the JAR's magnitude and the other sign.
+parity_g_sign <- function(tags, r, jar) {
+  grepl("_G$", tags) & !is.na(r) & sign(r) == -sign(jar) & abs(abs(r) - abs(jar)) <= 1e-9 * pmax(1, abs(jar))
+}
+
+# D024: the sign of G in the R engine, from the group's values.
+parity_majority_sign <- function(x) {
+  x <- x[x != 0]
+  if (sum(x < 0) > sum(x > 0)) -1 else 1
 }
 
 # Information content as ProtDCal 4.0 computes it (D001): the bin edges advance
@@ -97,11 +109,13 @@ test_that("values equal ProtDCal 4.0 for sequence descriptors without correction
     parity_gr_unit_sum(sequences[[id]], stats::setNames(pdc_residue_properties[[index]], pdc_aa1), 2L)
   }, bad_ids[unit_sum], bad_index[unit_sum])
   all_zero <- grepl("_G$", bad_tags) & is.na(cmp$r) & cmp$jar == 0
-  known <- grepl("^Gw\\(U\\)_IB_", bad_tags) | short | unit_sum | all_zero
+  g_sign <- parity_g_sign(bad_tags, cmp$r, cmp$jar)
+  known <- grepl("^Gw\\(U\\)_IB_", bad_tags) | short | unit_sum | all_zero | g_sign
   expect_gt(sum(unit_sum), 0L)
+  expect_gt(sum(g_sign), 0L)
   expect_identical(bad_tags[!known], character())
-  # D003, D007 and D028 are identified exactly; D029 stays rare.
-  expect_lt(sum(known & !short & !unit_sum & !all_zero), 0.01 * length(tags) * length(sequences))
+  # D003, D007, D024 and D028 are identified exactly; D029 stays rare.
+  expect_lt(sum(known & !short & !unit_sum & !all_zero & !g_sign), 0.01 * length(tags) * length(sequences))
 })
 
 test_that("information content differs from ProtDCal 4.0 only by its bins (D001)", {
@@ -169,6 +183,8 @@ test_that("G and M with zeros differ from ProtDCal 4.0 only as D003 corrects the
       for (g in 1:3) {
         gtag <- tags[2L * g - 1L]
         mtag <- tags[2L * g]
+        x <- values[[id]][list(seq_along(values[[id]]), 1:3, seq_along(values[[id]]))[[g]]]
+        sign_r <- parity_majority_sign(x)
         if (all_zero[g, id]) {
           # Undefined in R; the JAR gives G = 0 and M = -9999.
           expect_true(is.na(m[id, gtag]) && is.na(m[id, mtag]))
@@ -176,15 +192,17 @@ test_that("G and M with zeros differ from ProtDCal 4.0 only as D003 corrects the
         } else if (means[1] == 1 && zeros[g, id]) {
           # Option 1: the JAR gives G = 0 when a value is 0; R skips it, as option 0.
           expect_identical(unname(jar[id, gtag]), 0)
+          expect_identical(unname(sign(m[id, gtag])), sign_r)
           expect_equal(unname(m[id, c(gtag, mtag)]),
                        unname(as.matrix(pdc_calculate(sequences[id], c(gtag, mtag), properties = list(z = z), groups = groups)[, -1L]))[1L, ])
           expect_equal(unname(m[id, mtag]), unname(jar[id, mtag]), tolerance = 1e-9)
         } else {
-          expect_equal(unname(m[id, c(gtag, mtag)]), unname(jar[id, c(gtag, mtag)]), tolerance = 1e-9)
+          # G: the JAR's magnitude, with the sign of the majority (D024).
+          expect_equal(unname(m[id, c(gtag, mtag)]), unname(c(sign_r * abs(jar[id, gtag]), jar[id, mtag])), tolerance = 1e-9)
         }
       }
     }
-    if (means[1] != 1) expect_equal(unname(m[, "z_AC1_PRT_G"]), unname(jar[, "z_AC1_PRT_G"]), tolerance = 1e-9)
+    if (means[1] != 1) expect_equal(abs(unname(m[, "z_AC1_PRT_G"])), abs(unname(jar[, "z_AC1_PRT_G"])), tolerance = 1e-9)
   }
 })
 
@@ -204,9 +222,12 @@ test_that("ECI and Pt differ from ProtDCal 4.0 only by their residue values (D01
     r <- pdc_calculate(sequences, sub(paste0("^", index, "_"), paste0(index, "j_"), tags), properties = custom)
     names(r)[-1L] <- tags
     bad <- parity_differences(r, jar)
-    # D028: GR2 differs only where the JAR's neighbours sum to exactly 1.
+    m <- as.matrix(r[, -1L])
+    rownames(m) <- r$id
+    # D028: GR2 differs only where the JAR's neighbours sum to exactly 1; D024: sign of G.
     hit <- vapply(sequences, parity_gr_unit_sum, logical(1), values = custom[[1L]], k = 2L)
-    allowed <- grepl("_GR2_", tags[bad[, 2L]]) & hit[rownames(bad)]
+    allowed <- (grepl("_GR2_", tags[bad[, 2L]]) & hit[rownames(bad)]) |
+      parity_g_sign(tags[bad[, 2L]], m[cbind(rownames(bad), tags[bad[, 2L]])], jar[bad])
     expect_identical(sum(!allowed), 0L, info = index)
     # ...and its built-in column does not.
     expect_gt(nrow(parity_differences(pdc_calculate(sequences, tags), jar)), 0L, label = index)
@@ -231,8 +252,19 @@ test_that("custom properties, custom groups and settings equal ProtDCal 4.0", {
                       }),
                       params = list(geometricMeanOption = means[1], armonicMeanOption = means[2]))$tables$a
     r <- pdc_calculate(sequences, tags, properties = properties, groups = groups, settings = settings)
+    m <- as.matrix(r[, -1L])
+    rownames(m) <- r$id
     bad <- parity_differences(r, jar)
-    expect_identical(tags[bad[, 2L]], character(), info = paste(means, collapse = "/"))
+    bad_tags <- tags[bad[, 2L]]
+    g_sign <- parity_g_sign(bad_tags, m[cbind(rownames(bad), bad_tags)], jar[bad])
+    # D030: on the 9-residue protein the range 8-15 of `mid` ends after the
+    # last residue; the JAR ignores it, the R engine keeps positions 8-9.
+    d030 <- rownames(bad) == "s9" & grepl("_mid_", bad_tags)
+    expect_identical(bad_tags[!g_sign & !d030], character(), info = paste(means, collapse = "/"))
+    mid <- grep("_mid_", tags, value = TRUE)
+    legacy <- pdc_calculate(sequences["s9"], mid, properties = properties, groups = list(mid = c(3, 4)), settings = settings)
+    expect_equal(abs(unlist(legacy[1, -1L])), abs(jar["s9", mid]), tolerance = 1e-9, ignore_attr = TRUE)
+    expect_false(isTRUE(all.equal(unlist(r[r$id == "s9", mid]), jar["s9", mid], check.attributes = FALSE)))
   }
 })
 

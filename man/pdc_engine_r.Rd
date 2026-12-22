@@ -23,7 +23,7 @@ pdc_corrections(corrections = NULL)
 \arguments{
 \item{corrections}{Named logical vector switching open corrections on,
   named by the identifiers of \code{pdc_corrections()}, for example
-  \code{c(D030 = TRUE)}. Confirmed corrections are always applied and cannot
+  \code{c(D039 = TRUE)}. Confirmed corrections are always applied and cannot
   be switched off: ProtDCal 4.5 values come from the JAR engine.}
 \item{jar}{Path of \file{ProtDCal.jar}, or an engine from
   \code{\link{pdc_engine}}.}
@@ -57,8 +57,7 @@ data frame of corrections (identifier, subject, status \code{applied} or
 \examples{
 pdc_corrections()
 seqs <- c(p1 = "MKTAYIAKQRQISFVKSHFSRQ")
-pdc_calculate(seqs, "Mw_NO_tail_N1", groups = list(tail = c(18, 25)),
-              engine = pdc_engine_r(c(D030 = TRUE)))
+pdc_engine_r(c(D039 = TRUE))  # sign of DA and DAnp as in the help
 \dontrun{
 jar <- pdc_engine_jar("ProtDCal.jar")
 pdc_calculate(seqs, c("Mw_NO_PRT_N1", "HP_NO_NPR_Ar"), engine = jar)

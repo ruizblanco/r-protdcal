@@ -30,13 +30,14 @@ pdc_information <- function(x, k) {
 # in N (option 1 is an alias of option 0, decided); option 2 removes them
 # from N. ProtDCal gives G = 0 for an all-zero
 # group and, with option 1, for any group with a zero.
-# A negative product keeps its sign whatever N (D024, decided as in ProtDCal):
-# the sign carries the information on the signs of the values.
+# Sign (D024, corrected): G is negative when most of the non-zero values are
+# negative (a tie gives a positive G); its magnitude is the geometric mean of
+# the absolute values. ProtDCal gives G the sign of the product.
 pdc_geometric <- function(x, option) {
   nonzero <- x[x != 0]
   if (!length(nonzero)) return(NA_real_)
   m <- if (option == 2L) length(nonzero) else length(x)
-  negative <- sum(nonzero < 0) %% 2 == 1
+  negative <- sum(nonzero < 0) > sum(nonzero > 0)
   # Roots before the product, as in ProtDCal 4.0, which therefore never overflows.
   (if (negative) -1 else 1) * prod(abs(nonzero)^(1 / m))
 }

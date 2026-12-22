@@ -49,16 +49,16 @@
 | D021 | `t_cont` and `s_cont` exchanged on a help page | documentation error | user settings for 3D | suspected |
 | D022 | Residue groups accept few operators | undocumented (decided: R engine calculates all, trivial columns removed on request) | missing descriptors | confirmed, decided |
 | D023 | Custom properties shadowed by hidden names | undocumented | custom properties | suspected |
-| D024 | `G` of negative values | ambiguous source (decided: the engine is intended) | `G` of signed indices | confirmed, decided |
+| D024 | `G` of negative values | ambiguous source (decided: sign of the majority) | `G` of signed indices | confirmed, corrected in the R engine |
 | D025 | Custom property names starting with `w` | implementation bug | IDL runs abort | confirmed |
 | D026 | -9999 is both a value and a code | undocumented | custom properties; results equal to -9999 | confirmed |
 | D028 | `GR` keeps x when the neighbours sum to exactly 1 | implementation bug | rare `GR` values | confirmed, corrected per the modifier rule |
 | D029 | `IB` next to zero values | undocumented | `IB` of indices with zeros | confirmed, rule read in the source; decided: modifier rule |
-| D030 | Custom range ending after the last residue | undocumented | custom groups, short proteins | confirmed |
+| D030 | Custom range ending after the last residue | undocumented (decided: truncated at the last residue) | custom groups, short proteins | confirmed, corrected in the R engine |
 | D031 | TAE section of projects is `cdk:`, not `cdk indices:` | documentation error | TAE in projects | confirmed |
-| D032 | Chains other than `A` counted twice | implementation bug | every descriptor of `PRT`, residue and property groups of such structures | confirmed |
-| D033 | Blank chain identifiers lose the secondary structure | implementation bug | `HEX`, `SHT`, `TRN`, `RCL` | confirmed |
-| D034 | Residues counted once per secondary-structure record | implementation bug | `SHT`, `TRN`, `HEX` with repeated or overlapping records | confirmed |
+| D032 | Chains other than `A` counted twice | implementation bug | every descriptor of `PRT`, residue and property groups of such structures | confirmed, R correction decided |
+| D033 | Blank chain identifiers lose the secondary structure | implementation bug | `HEX`, `SHT`, `TRN`, `RCL` | confirmed, R correction decided |
+| D034 | Residues counted once per secondary-structure record | implementation bug | `SHT`, `TRN`, `HEX` with repeated or overlapping records | confirmed, R correction decided |
 | D035 | Torsion-angle classes and their weights | documentation differs | `wPhiH`...`wPsiI` | confirmed |
 | D036 | `wCO` without sequence separation; project and IDL disagree | implementation bug or documentation error | `wCO` | confirmed |
 | D037 | Weights and modifiers of 3D indices | undocumented restrictions, failures | weighted 3D indices | confirmed |
@@ -303,7 +303,8 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Source:** SI Table SM-7: the Nth root of the product; undefined for a negative product and even N.
 - **Engine:** the Nth root of the absolute product with the sign of the product: -1.98 for -3, -1, 0, 2, 5, -2 with the zero skipped but counted (N = 6). Observed in one probe, not pinned by a test.
 - **Type:** ambiguous source. **Impact:** `G` of signed indices.
-- **Decision (2026-12-22):** the engine is intended: the root of the absolute product with the sign of the product, for any N. With the absolute value alone all information on the signs would be lost; the sign of `G` tells whether the group has an odd number of negative values. Documented in `docs/tables/sm07-means.Rmd`. **R engine:** follows 4.0, without a switch. `[E]` (-sqrt(6) for -3 and 2)
+- **Decision (2026-12-22, revised the same day):** a sign is kept, since with the absolute value alone all information on the signs would be lost, but it is the sign of the majority of the non-zero values, not of the product: `G` is negative when more of the non-zero values are negative than positive, positive otherwise (also for a tie). Its magnitude is the geometric mean of the absolute values, as in 4.0. (The first decision of the round kept the sign of the product.) Documented in `docs/tables/sm07-means.Rmd`, with a note on the legacy engine.
+- **R engine:** applied correction, without a switch. Same magnitude as the JAR; the sign differs where the parity of the number of negative values and the majority disagree: -3, -3, 2 gives -(18)^(1/3) (JAR positive), -3, 2, 2 gives 12^(1/3) (JAR negative), -3, 2 gives sqrt(6) (tie; JAR negative). Over a residue-type group of an index negative for that residue, `G` is now constant in sign. 523 of the 172,152 values of `benchmarks/parity-r-engine.R`. `[E]`, `[Q]` (every differing `G` has the JAR's magnitude)
 
 ### D026 - `-9999` is both a number and the code for undefined
 - **Source:** help *User properties* gives no restriction on residue values; help *Basic environment* mentions -9999 only as the output for a missing mean.
@@ -329,7 +330,8 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Source:** help *User groups* describes ranges of positions; the case of a protein shorter than the range is not described.
 - **Engine:** a range whose end lies after the last residue is ignored completely, wherever it is in the group; a range that starts inside the protein and ends at its last residue is used. On a 20-residue protein, `18 0 25 0` gives an empty group (-9999), `19 0 20 0` gives two residues, and `3 0 4 0` plus `18 0 25 0` gives only positions 3-4. `[Q]`
 - **Type:** undocumented. **Impact:** custom groups on proteins of different lengths.
-- **R engine:** reproduces it; the open correction `D030` keeps the residues of the range up to the end of the protein.
+- **Decision (2026-12-22):** the range keeps its residues up to the end of the protein. Documented in `docs/tables/sm11-groups.Rmd`, with a note on the legacy engine.
+- **R engine:** applied correction, without a switch (previously the open correction `D030`). A range that starts after the end contributes nothing. `[E]`; `[Q]` (on a 9-residue protein with the range 8-15, the JAR's values equal the R engine's without that range).
 
 ## Entries about labels, options and failures
 
@@ -391,16 +393,19 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Type:** implementation bug. **Impact:** sums, norms and most invariants of those structures; values of different structures are not comparable.
 - **4.5 residue table `[A]`:** such structures list every residue twice (2CI2: 130 rows for 65 residues), and the residue values of pairwise indices (`DGel`, `DGLJ`, `wNc`, `wCO`, `wLCO`, `wCTP`, `wR2`, `HBd`, `W(F)`) count both copies of each partner, so they differ from the single chain for 0-55 % of the residues; residue-local values (`Mw`, `HP`, `Psi`, `lnFD`, `DGtor`, `wFLC`, `wNLC`) are the same in both copies.
 - **R engine:** counts each residue once, whatever the chain (D032 applied).
+- **Decision (2026-12-22):** the R engine keeps its correction; documented in `docs/tables/sm11-groups.Rmd`, with a note on the legacy engine.
 
 ### D033 - Blank chain identifiers lose the secondary structure
 - **Source:** blank chain identifiers are valid PDB; nothing restricts them.
 - **Engine:** with a blank chain identifier every HELIX, SHEET and TURN record is reported as "not valid for the range", so `HEX`, `SHT` and `TRN` are empty (-9999) and `RCL` holds every residue. 1UBQ with its chain blanked: `HEX`, `SHT`, `TRN` -9999, `RCL` 76 residues. Three of the 16 example structures are concerned (1FNF_10, 1FNF_9, 1RFA).
 - **Type:** implementation bug. **R engine:** reads the records (D033 applied).
+- **Decision (2026-12-22):** the R engine keeps its correction; documented in `docs/tables/sm11-groups.Rmd`, with a note on the legacy engine.
 
 ### D034 - Residues counted once per secondary-structure record
 - **Source:** help *Topographic groups*: `SHT` holds "all residues in beta sheet conformation", and so on.
 - **Engine:** a group is the concatenation of the ranges of its records, so a strand listed in two sheets (closing strands of barrels) and overlapping turns count twice: 1UBQ has 36 `TRN` members for 19 residues, 1CSP 51 `SHT` members for 33 residues. A record whose first or last residue does not exist is skipped with an `ERROR`. A digit chain identifier is read as part of the residue number in HELIX records (1LMB_red: "not valid for the range 49 - 423").
-- **Type:** implementation bug (multiple counting); undocumented record handling. **R engine:** counts each residue once (D034 applied).
+- **Type:** implementation bug (multiple counting); undocumented record handling. **R engine:** counts each residue once (D034 applied); like the JAR it skips a record whose first or last residue is not in the structure, and it reads a digit chain identifier as a chain.
+- **Decision (2026-12-22):** the R engine keeps its correction; documented in `docs/tables/sm11-groups.Rmd`, with a note on the legacy engine.
 
 ### D035 - Torsion-angle classes and their weights
 - **Source:** help *Torsion angles*: helix phi -87 to -27, psi -77 to -17; sheet phi -159 to -99, psi 94 to 154; irregular phi below -159 or over -27, psi 15 to 94 or below -77. Each class index is delta_i * w_i.
@@ -573,7 +578,7 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Refined (R engine work, IDL and projects):** the restriction concerns only the modifier `NO` and the 15 property indices plus `Gs(U)`. `Gw(U)`, `W(U)`, TAE and custom properties give every invariant on residue groups, and so does every index with `AC`, `GR`, `KH`, `IB` or `ES`. `Gw(U)` gives nothing at all for the residue types without water molecules and for `ALR`, `UFR`, with `NO` only. `[Q]` (test-core-project.R)
 - **R engine:** calculates these combinations when asked by tag; the expansion of a project keeps them.
 - **Decision (2026-12-22):** the restriction aimed to prevent trivial combinations, but its list was never documented and would be hard to maintain as indices, modifiers or invariants are added. The R engine calculates every combination, from tags and from projects, and instead offers to remove trivial columns by their values: `pdc_calculate(..., drop_trivial = TRUE)` (names in the attribute `trivial`) or `pdc_trivial_columns(x)` for any result of `pdc_calculate()` or `pdc_run()`. A column is trivial when it has no defined value (`NA`, -9999), or when its defined values are all equal within a relative tolerance of 1e-10; with one protein only empty columns are trivial. Documented in `docs/tables/sm11-groups.Rmd`, with the legacy list and the dependence on the data set. `[E]` (test-core-engines.R)
-- **Comparison:** on 20 random sequences (SM-11 worked example, 420 columns), 113 of the 114 combinations left out by the JAR are trivial; the exception is `G` of an index negative for the residue type (`HP_NO_TRP_G`, its sign follows the parity of the count, D024); `I50` of a residue type is not trivial either when a protein has only one such residue (D060). 23 further columns are trivial only in that data set (for example `MX`, `MN` over `PRT` when every protein contains every residue type). The JAR keeps `N1`-`N3` over residue types, which vary with the count.
+- **Comparison:** on 20 random sequences (SM-11 worked example, 420 columns), all 114 combinations left out by the JAR are trivial (before the revised D024, `HP_NO_TRP_G` was not: its sign followed the parity of the count); `I50` of a residue type is not trivial when a protein has only one such residue (D060). 23 further columns are trivial only in that data set (for example `MX`, `MN` over `PRT` when every protein contains every residue type). The JAR keeps `N1`-`N3` over residue types, which vary with the count.
 
 ### D023 - Hidden built-in names
 - **Source:** help *User properties* does not mention reserved names.

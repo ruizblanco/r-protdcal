@@ -25,7 +25,7 @@ test_that("the front end resolves engines and keeps the order of proteins and co
   expect_error(pdc_as_engine("jar"), "needs its file", class = "protdcal_invalid_argument")
   expect_error(pdc_as_engine(42), "must be", class = "protdcal_invalid_argument")
   expect_s3_class(pdc_as_engine(pdc_engine("ProtDCal.jar")), "pdc_engine_jar")
-  expect_output(print(pdc_engine_r(c(D030 = TRUE))), "D030")
+  expect_output(print(pdc_engine_r(c(D039 = TRUE))), "D039")
   expect_error(pdc_engine_r(c(D018 = FALSE)), "always corrected", class = "protdcal_invalid_argument")
 
   engine <- register_test_engine()
@@ -51,10 +51,10 @@ test_that("the front end resolves engines and keeps the order of proteins and co
 })
 
 test_that("the R engine records its corrections", {
-  got <- pdc_calculate(engine_seqs, "Mw_AC12_PRT_N1", engine = pdc_engine_r(c(D030 = TRUE)))
+  got <- pdc_calculate(engine_seqs, "Mw_AC12_PRT_N1", engine = pdc_engine_r(c(D039 = TRUE)))
   info <- attr(got, "engine")
   expect_identical(info$engine, "r")
-  expect_true(info$corrections[["D030"]])
+  expect_true(info$corrections[["D039"]])
   expect_identical(sum(info$corrections), 1L)
   expect_identical(pdc_calculate(engine_seqs, "Mw_NO_PRT_N1", engine = "r")[, 2L],
                    pdc_calculate(engine_seqs, "Mw_NO_PRT_N1")[, 2L])
@@ -96,7 +96,14 @@ test_that("the JAR engine takes custom resources and settings from the shared re
   for (settings in list(list(), list(geometric_zero = 1L, harmonic_zero = 2L))) {
     a <- pdc_calculate(engine_seqs, tags, engine = jar, properties = list(Hyd = hyd), groups = groups, settings = settings)
     b <- pdc_calculate(engine_seqs, tags, properties = list(Hyd = hyd), groups = groups, settings = settings)
-    for (tag in tags) expect_equal(a[[tag]], b[[tag]], tolerance = 1e-9, info = paste(tag, length(settings)))
+    for (tag in setdiff(tags, "HP_NO_PRT_G")) expect_equal(a[[tag]], b[[tag]], tolerance = 1e-9, info = paste(tag, length(settings)))
+    # D024: the same magnitude; the R engine's sign is that of the majority of the values.
+    expect_equal(abs(a$HP_NO_PRT_G), abs(b$HP_NO_PRT_G), tolerance = 1e-9)
+    majority <- vapply(engine_seqs, function(x) {
+      v <- pdc_residue_properties$HP[match(strsplit(x, "")[[1L]], pdc_aa1)]
+      if (sum(v < 0) > sum(v > 0)) -1 else 1
+    }, numeric(1))
+    expect_identical(unname(sign(b$HP_NO_PRT_G)), unname(majority))
   }
   # A project gives the same request.
   project <- pdc_project(indices = c("Mw", "HP"), groups = c("PRT", "NPR"), invariants = c("N1", "Ar"))

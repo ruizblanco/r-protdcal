@@ -8,7 +8,8 @@
 # difference (column `correction`: D016/D017 for S and K, D001 for information
 # content, D018 for the GLN/GLU properties and DGel (through ECI), D032-D034 for
 # chains and secondary-structure records, D040 SUP, D050 wCLQ, D052 wRWCO, and
-# where the data trigger them D028 GR, D029 IB and D003 G of an all-zero group),
+# where the data trigger them D028 GR, D029 IB, D003 G of an all-zero group
+# and D024 G with the JAR's magnitude and the other sign),
 # or "none" when the R engine is meant to give the JAR's value. Undefined values agree (NA in R, -9999 in the JAR: D026).
 # Writes every value to <out_dir>/parity-values.csv and a summary per index
 # and input kind, over the values labelled "none", to
@@ -112,6 +113,10 @@ batch_compare <- function(tags, sequences = NULL, pdb = NULL, input) {
       # D003: G of an all-zero group is undefined in R and 0 in the JAR.
       d <- out[[length(out)]]
       out[[length(out)]]$correction[d$correction == "none" & grepl("_G$", d$tag) & is.na(d$r) & d$jar == 0] <- "D003"
+      # D024: the sign of G is the majority's in R, the product's in the JAR.
+      flip <- grepl("_G$", d$tag) & !is.na(d$r) & sign(d$r) == -sign(d$jar) &
+        abs(abs(d$r) - abs(d$jar)) <= 1e-9 * pmax(1, abs(d$jar))
+      out[[length(out)]]$correction[d$correction == "none" & flip] <- "D024"
     }
   }
   do.call(rbind, out)

@@ -193,7 +193,8 @@ test_that("strict project files run unchanged in ProtDCal 4.0 with the predicted
   # 4.0 leaves some combinations of residue groups out (D022); values are
   # compared where no correction applies (no S, K: D016, D017; no Z1 with
   # GLN or GLU: D018; no MI, TI: D001). With option 1, 4.0 gives G = 0 for a
-  # group with a zero (Gw(U)); R skips the zero (D003).
+  # group with a zero (Gw(U)); R skips the zero (D003). The sign of G is the
+  # majority's in R and the product's in 4.0 (D024): same magnitude.
   skip_if_not(oracle_available(), "ProtDCal JAR not configured")
   seqs <- c(a = "MKTAYIAKQRQISFVKSHFSRQ", b = "GSHMLEDPVAAWKL", c = "ACDEFGHIKLMNPQRSTVWY")
   zz <- stats::setNames(seq(0.5, 10, by = 0.5), pdc_aa1)
@@ -221,7 +222,9 @@ test_that("strict project files run unchanged in ProtDCal 4.0 with the predicted
     d003 <- grepl("_G$", bad)
     for (tag in bad[d003]) {
       differs <- is.na(rel[, tag]) | rel[, tag] > 1e-9
-      expect_true(all(jar[differs, tag] == 0), info = paste(modifier, tag))
+      x <- m[rownames(jar), tag][differs]
+      j <- jar[differs, tag]
+      expect_true(all(j == 0 | (!is.na(x) & abs(abs(x) - abs(j)) <= 1e-9 * pmax(1, abs(j)))), info = paste(modifier, tag))
     }
     expect_identical(bad[!grepl("_(MI|TI)50$", bad) & !d003], character(), info = modifier)
   }

@@ -177,7 +177,8 @@ and its IDL give identical values (tested), which the JAR does not guarantee
 | D001 | applied | Information content uses k + 1 bins: the maximum gets a bin of its own (R: k bins, the maximum in the last) |
 | D003 | applied | Mean option 1 does not print -9999; G of an all-zero group is 0 (R: G, M undefined for empty and all-zero groups, zeros otherwise skipped but counted) |
 | D058 | applied | Modifiers lose structures with several chains in IDL runs (R: each chain modified separately) |
-| D030 | open | A custom range that ends after the last residue is ignored instead of truncated |
+| D024 | applied | G takes the sign of the product (R: the sign of the majority of the non-zero values) |
+| D030 | applied | A custom range that ends after the last residue is ignored instead of truncated |
 | D039 | open | DA and DAnp are A - A(unfolded); the help describes A(unfolded) - A |
 | D036 | open | wCO ignores the sequence separation of the contact order |
 
@@ -185,7 +186,7 @@ D002 (options field 2 for `G`, field 3 for `M`), D004 (AC and GR keep the
 value of residues without a neighbour), D005 (KH: square root of the
 geometric mean of each segment), D006 (IB factor (N - 1)/2, the per-residue
 form of SM-10), D011 (`Ar` arithmetic, `M` harmonic), D015 (signed `N1`,
-`N3`), D024 (signed geometric mean), D047 (lnFD divides by N - 1 - x, as in
+`N3`), D047 (lnFD divides by N - 1 - x, as in
 SI Table SM-3) and D060 (I50 of one residue is its value) were decided as
 intended: the R engine keeps ProtDCal's behaviour without a switch, and
 asking for one is an error that says so. Two general rules decided by the author apply to all
@@ -196,7 +197,7 @@ Applied corrections cannot be switched off (`pdc_engine_r(c(D018 = FALSE))` is
 an error that points to the JAR engine). The decided corrections are
 documented table by table in `docs/tables/` (R Markdown counterparts of the
 SI tables, with notes on the legacy engine); SM-4, SM-6 to SM-11 are written. Open corrections are switched on with
-`pdc_engine_r(corrections = c(D030 = TRUE))`.
+`pdc_engine_r(corrections = c(D039 = TRUE))`.
 
 D022 (decided): the R engine calculates every combination of index,
 modifier, group and invariant, from tags and from projects, where the JAR
@@ -221,15 +222,16 @@ the chain-B structure 2CI2; every structure index, weights `None`, `HP`, `Mw`,
 the correction that explains a difference, if any; values and a per-index
 summary are written to `.local/parity/`.
 
-**Result: 172,152 values. 67,516 are labelled with an applied correction
+**Result: 172,152 values. 68,039 are labelled with an applied correction
 (D018 42,028, with `ECI`, `Pt` and `DGel`; D016/D017 15,568; D001 5,608;
-D032 1,320; D029 1,188; D028 972; D034 300; D050 240; D052 240; D003 52).
-D028, D029 and D003 are labelled only where the data trigger them (`GR` with
-neighbours summing to exactly 1, `IB` with a zero sum, `G` of an all-zero
-group); 91.7 % of the D001 values still equal the JAR's (the maximum alone in
-the last bin). Of the 104,636 values no correction touches, 99.02 % are
+D032 1,320; D029 1,188; D028 972; D024 523; D034 300; D050 240; D052 240;
+D003 52). D028, D029, D003 and D024 are labelled only where the data trigger
+them (`GR` with neighbours summing to exactly 1, `IB` with a zero sum, `G` of
+an all-zero group, `G` with the JAR's magnitude and the other sign); 91.7 % of the D001 values still equal the JAR's (the maximum alone in
+the last bin). Of the 104,113 values no correction touches, 99.02 % are
 exact (relative difference ≤ 1e-9) and 99.23 % within 1 %.** (Rerun on
-2026-12-22 after the fourth round of decisions; the information-content
+2026-12-22 after the revised D024; before it, 104,636 comparable values,
+99.02 % exact. After the fourth round of decisions the information-content
 values, almost all exact before, are now labelled D001. Before the first
 round, with the JAR's columns, `ECI` and `Pt` were exact everywhere and
 `DGel` behaved like `DGLJ`.)
@@ -307,16 +309,17 @@ Summary of `ARCHITECTURE.md`:
 ## 6. Decisions for the author
 
 **Decided so far (2026-12-22)**: D001, D002, D003, D004, D005, D006, D007,
-D011, D013, D015, D016, D017, D018 (with `ECI` and `Pt`), D022, D024, D027,
-D028, D029, D047, D058, D060, and the two general rules (register header);
+D011, D013, D015, D016, D017, D018 (with `ECI` and `Pt`), D022, D024 (sign
+of the majority), D027, D028, D029, D030, D032, D033, D034, D047, D058, D060,
+and the two general rules (register header);
 documented in `docs/tables/`.
 
-**Confirm the applied corrections**: D026 (`NA` for undefined), D032, D033,
-D034 (chain and secondary-structure handling), D040 (`SUP`), D044 (`Gc(F)`),
-D050 (`wCLQ`), D052 (`wRWCO`).
+**Confirm the applied corrections**: D026 (`NA` for undefined), D040
+(`SUP`), D044 (`Gc(F)`), D050 (`wCLQ`), D052 (`wRWCO`). D032-D034 (chain and
+secondary-structure handling) are confirmed.
 
-**Decide the open corrections**: D030 (custom ranges past the end), D036
-(`wCO` without sequence separation), D039 (sign of `DA`, `DAnp`).
+**Decide the open corrections**: D036 (`wCO` without sequence separation),
+D039 (sign of `DA`, `DAnp`).
 
 **Constants and formulas** where the help and the JAR disagree: D042 (kw),
 D045 (kel and the radius), D046 (kLJ), D043 (W(F) gate on residue i), D051
@@ -368,6 +371,6 @@ should be fixed in a 4.5.x release.
 | `test-jar-*.R` | `dev`'s tests of the JAR wrapper, unchanged | partly |
 
 Full suite (`bash .local/suite.sh`, JAR engine ProtDCal 4.5 required): 29 files,
-217 blocks, 6,230 expectations passed, none failed or skipped (after the D022 decision, 2026-12-22).
+217 blocks, 6,266 expectations passed, none failed or skipped (after D024 revised, D030 and D032-D034, 2026-12-22).
 `R CMD check`: one NOTE about the License field, inherited from `dev` (tests inside
 the check: 6,095 passed, 2 skipped where the JAR or the example data are needed).

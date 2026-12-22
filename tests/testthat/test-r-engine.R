@@ -161,6 +161,9 @@ test_that("invariants reproduce the JAR's edge cases and undefined values", {
   jar[jar == -9999] <- NA
   # G of an all-zero group is undefined (D003; the JAR gives 0).
   jar["allzero", inv == "G"] <- NA
+  # G takes the sign of the majority of the non-zero values (D024; the JAR
+  # the sign of the product): two (-3, 2) is a tie, four (2, -3, 5, 2) mostly positive.
+  jar[c("two", "four"), inv == "G"] <- abs(jar[c("two", "four"), inv == "G"])
   values <- list(four = c(2, -3, 5, 2), zeros = c(0, 0, 0, 2), negodd = c(-3, -3, -3, 2))
   for (id in names(values)) {
     jar[id, inv == "S"] <- published_skewness(values[[id]])
@@ -214,7 +217,7 @@ test_that("groups hold their residues in sequence order", {
   expect_identical(pdc_group_rows(protein, "CYS", NA, engine_ctx()), integer())
 })
 
-test_that("G and M: zeros skipped, empty and all-zero groups undefined (D003), sign kept (D024)", {
+test_that("G and M: zeros skipped, empty and all-zero groups undefined (D003); sign of G by majority (D024)", {
   s <- custom_values(c(0, 2, -3), c("A", "R", "N"))
   tags <- c("s_NO_PRT_G", "s_NO_PRT_M")
   run <- function(g, h, sequence = "AARN") {
@@ -222,11 +225,12 @@ test_that("G and M: zeros skipped, empty and all-zero groups undefined (D003), s
                          settings = list(geometric_zero = g, harmonic_zero = h))[, -1L])
   }
   # Options 0 and 1: zeros left out of the product and the sum, counted in N.
-  # JAR, option 1: G = 0 when a value is 0; M as with option 0.
-  expect_equal(run(0, 0), c(-(6^(1 / 4)), 4 / (1 / 2 - 1 / 3)), ignore_attr = TRUE)
+  # JAR, option 1: G = 0 when a value is 0; M as with option 0. One positive
+  # and one negative value: no majority, G positive (JAR: negative product).
+  expect_equal(run(0, 0), c(6^(1 / 4), 4 / (1 / 2 - 1 / 3)), ignore_attr = TRUE)
   expect_identical(run(1, 1), run(0, 0))  # option 1: an alias of option 0 (decided)
   # Option 2: zeros removed from N.
-  expect_equal(run(2, 2), c(-(6^(1 / 2)), 2 / (1 / 2 - 1 / 3)), ignore_attr = TRUE)
+  expect_equal(run(2, 2), c(6^(1 / 2), 2 / (1 / 2 - 1 / 3)), ignore_attr = TRUE)
   # An all-zero group is undefined under every option (JAR: G = 0, M = -9999).
   for (option in 0:2) expect_true(all(is.na(run(option, option, "AAA"))))
   # A sum of reciprocals of 0 leaves M undefined, as in the JAR.
@@ -235,8 +239,13 @@ test_that("G and M: zeros skipped, empty and all-zero groups undefined (D003), s
   # No overflow: roots are taken before the product (JAR: Mw_AC1_PRT_G finite).
   long <- paste(rep("W", 400), collapse = "")
   expect_equal(pdc_calculate(c(p = long), "Mw_NO_PRT_G")$Mw_NO_PRT_G, 186)
-  # A negative product keeps its sign, also for even N (D024, decided as in ProtDCal).
-  expect_equal(pdc_calculate(c(p = "RN"), "s_NO_PRT_G", properties = list(s = s))$s_NO_PRT_G, -sqrt(6))
+  # D024: G is negative when most non-zero values are negative, whatever the
+  # sign of the product (JAR: the sign of the product).
+  g <- function(sequence) pdc_calculate(c(p = sequence), "s_NO_PRT_G", properties = list(s = s))$s_NO_PRT_G
+  expect_equal(g("NNR"), -(18^(1 / 3)))       # two negative, one positive (JAR: positive)
+  expect_equal(g("NRR"), 12^(1 / 3))          # one negative, two positive (JAR: negative)
+  expect_equal(g("NNNR"), -(54^(1 / 4)))      # three negative (JAR: negative as well)
+  expect_equal(g("RN"), sqrt(6))              # tie: positive
   expect_error(pdc_calculate(c(p = "AR"), "Mw_NO_PRT_G", settings = list(geometric_zero = 3)), class = "protdcal_invalid_argument")
 })
 
@@ -289,17 +298,17 @@ test_that("opt-in corrections change only their own descriptors", {
     other <- pdc_calculate(seqs, tags, engine = pdc_engine_r(stats::setNames(TRUE, id)), groups = groups)
     names(base)[-1L][vapply(names(base)[-1L], function(t) !isTRUE(all.equal(base[[t]], other[[t]])), logical(1))]
   }
-  expect_identical(changed("D030"), "Mw_NO_tail_N1")
+  expect_identical(changed("D039"), character())  # structures only
   # Decided as ProtDCal's behaviour: no switch.
-  for (id in c("D002", "D004", "D005", "D006", "D011", "D015", "D024", "D047", "D060")) {
+  for (id in c("D002", "D004", "D005", "D006", "D011", "D015", "D047", "D060")) {
     expect_error(pdc_engine_r(stats::setNames(TRUE, id)), "decided by the author", class = "protdcal_invalid_argument")
   }
   expect_error(pdc_corrections(c(D999 = TRUE)), "Unknown corrections", class = "protdcal_invalid_argument")
-  for (id in c("D017", "D001", "D003", "D058")) {
+  for (id in c("D017", "D001", "D003", "D058", "D024", "D030")) {
     expect_error(pdc_engine_r(stats::setNames(FALSE, id)), "always corrected", class = "protdcal_invalid_argument")
   }
-  registry <- pdc_corrections(c(D030 = TRUE))
-  expect_identical(registry$applied, registry$status == "applied" | registry$id == "D030")
+  registry <- pdc_corrections(c(D039 = TRUE))
+  expect_identical(registry$applied, registry$status == "applied" | registry$id == "D039")
 })
 
 test_that("custom properties and groups are validated and used", {
@@ -308,11 +317,11 @@ test_that("custom properties and groups are validated and used", {
   got <- pdc_calculate(c(p = "ACACA"), c("s_NO_first_N1", "s_NO_split_N1", "s_NO_far_N1", "Mw_NO_split_Ar"),
                        properties = list(s = s), groups = g)
   expect_identical(unlist(got[, -1L], use.names = FALSE), c(30, 10 + 20 + 10, NA, (71 + 103 + 71) / 3))
-  # D030: a range ending after the last residue is ignored (JAR), or truncated.
+  # D030: a range ending after the last residue keeps its residues up to the
+  # end (the JAR ignores the whole range and gives 10); a range that starts
+  # after the end is empty.
   tail <- list(tail = rbind(c(1, 1), c(4, 9)))
-  expect_identical(pdc_calculate(c(p = "ACACA"), "s_NO_tail_N1", properties = list(s = s), groups = tail)$s_NO_tail_N1, 10)
-  expect_identical(pdc_calculate(c(p = "ACACA"), "s_NO_tail_N1", engine = pdc_engine_r(c(D030 = TRUE)), properties = list(s = s),
-                                 groups = tail)$s_NO_tail_N1, 40)
+  expect_identical(pdc_calculate(c(p = "ACACA"), "s_NO_tail_N1", properties = list(s = s), groups = tail)$s_NO_tail_N1, 40)
   three <- stats::setNames(rep(1, 20), pdc_aa3)
   expect_identical(pdc_calculate(c(p = "AC"), "t_NO_PRT_N1", properties = list(t = three))$t_NO_PRT_N1, 2)
   bad_properties <- list(list(Mw = s), list(`1x` = s), list(a_b = s), list(s = s[-1]), list(s = replace(s, 1, NA)),

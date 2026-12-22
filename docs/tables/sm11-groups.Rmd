@@ -104,8 +104,6 @@ for another reason:
 - `I50` of a residue-type group is 0 for two or more residues of that type and
   the residue's value for one (D060), so it varies with the number of such
   residues and is kept.
-- `G` of an index whose value for a residue type is negative changes sign with
-  the parity of the number of such residues (D024), and is kept.
 
 Decide which columns to drop on the whole data set, or on the training set of
 a model, and drop the same columns elsewhere; results calculated in parts
@@ -126,8 +124,8 @@ restricted indices and invariants):
   with a modifier (`AC`, `GR`, `KH`, `IB`, `ES`) give every invariant.
 
 The list is documented nowhere and does not follow from the values: it keeps
-`N1`, which varies with the number of residues, and removes `I50` and `G`,
-which can vary (see above). In an IDL run a left-out tag also shifts the
+`N1`, which varies with the number of residues, and removes `I50`, which can
+vary (see above). In an IDL run a left-out tag also shifts the
 labels of later information-content columns (D010). The JAR wrapper of the
 package refuses the left-out tags before running Java.
 :::
@@ -160,16 +158,77 @@ md_table(data.frame(
               sum(!legacy_out & trivial)), check.names = FALSE))
 ```
 
-Left out by the legacy engine but kept here:
-`r paste0("\x60", tags[legacy_out & !trivial], "\x60", collapse = ", ")`.
-Removed here although the legacy engine gives them:
-`r paste0("\x60", tags[!legacy_out & trivial], "\x60", collapse = ", ")`.
+```{r example-lists, results = "asis"}
+quote_tags <- function(x) if (length(x)) paste0("`", x, "`", collapse = ", ") else "none"
+cat("Left out by the legacy engine but kept here: ", quote_tags(tags[legacy_out & !trivial]), ".\n\n",
+    "Removed here although the legacy engine gives them: ", quote_tags(tags[!legacy_out & trivial]), ".\n", sep = "")
+```
+
+## Custom ranges beyond the last residue (D030)
+
+::: {.decision}
+**Decision (2026-12-22).** A range that ends after the last residue keeps its
+residues up to the end of the protein.
+:::
+
+A custom group is the union of its ranges of sequence positions. Positions
+after the last residue are left out, so a range that starts inside the protein
+and ends after it keeps its residues up to the end, and a range that starts
+after the end contributes nothing. A group without any residue has undefined
+invariants (`NA`).
+
+::: {.legacy}
+**Legacy engine.** The JAR ignores a range whose end lies after the last
+residue completely, wherever it starts; a range that ends exactly at the last
+residue is used. On a 20-residue protein, `18 0 25 0` gives an empty group
+(-9999) instead of positions 18-20, and `3 0 4 0` plus `18 0 25 0` gives only
+positions 3-4. The same group therefore covers different parts of proteins of
+different lengths.
+:::
+
+## Structures: chains and secondary-structure records (D032-D034)
+
+::: {.decision}
+**Decision (2026-12-22).** The R engine keeps its corrections: every residue
+is counted once in every group, whatever its chain identifier (D032); the
+`HELIX`, `SHEET` and `TURN` records of a chain with a blank identifier are
+read like any other (D033); and a residue listed in several records of the
+same kind is a member of `HEX`, `SHT` or `TRN` once (D034).
+:::
+
+The structure groups follow from the records: `HEX`, `SHT` and `TRN` hold the
+residues between the first and last residue of their records, and `RCL` the
+residues in no record. Both engines skip a record whose first or last residue
+is not in the structure. The R engine reads the chain identifier from its
+column, so a digit identifier is a chain like any other.
+
+::: {.legacy}
+**Legacy engine.**
+
+- *Chains other than `A` (D032).* The JAR's reader stores the residues of a
+  chain whose identifier is not `A` (and not blank) a second time, so every
+  residue appears twice in `PRT`, in the residue-type groups and in the
+  property groups (the secondary-structure groups are not affected). 1UBQ
+  relabelled as chain B gives 152 residues instead of 76, twice the `N1` of
+  every index, the same `Ar`, and a different `K`; pairwise indices
+  (`DGel`, `DGLJ`, `HBd`, the contact indices) count both copies of each
+  partner. Four of the 16 example structures of ProtDCal are concerned
+  (1DIV_c, 1LMB_red, 1rlq_C, 2CI2).
+- *Blank chain identifiers (D033).* Every record is rejected as "not valid
+  for the range": `HEX`, `SHT` and `TRN` are empty (-9999) and `RCL` holds
+  every residue. Three example structures are concerned (1FNF_10, 1FNF_9,
+  1RFA).
+- *Overlapping records (D034).* A group is the concatenation of the ranges of
+  its records, so a residue listed in two records counts twice: 1UBQ has 36
+  `TRN` members for 19 residues, 1CSP 51 `SHT` members for 33 (strands listed
+  in two sheets). A digit chain identifier is read as part of the residue
+  number in `HELIX` records, which are then rejected.
+:::
 
 ## Still to agree
 
 ::: {.pending}
-D030 (custom ranges that end after the last residue; open correction),
-D032-D034 (chain and secondary-structure records), D040 (`SUP<p>`) and D041
+D040 (`SUP<p>` holds the interior residues in the legacy engine) and D041
 (several `INT`/`SUP` thresholds in one run). The R engine's current behaviour
 is described in the register.
 :::

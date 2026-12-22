@@ -97,7 +97,8 @@ test_that("values equal ProtDCal 4.0 on its example structures where no correcti
   # D017). Undefined values are NA here and -9999 in 4.0 (D026). Secondary-
   # structure groups are left out where 4.0 ignores the records of a blank
   # chain (D033) or counts residues of overlapping records twice (D034).
-  # G of an all-zero group (Gw(U), W(U)) is NA here and 0 in 4.0 (D003).
+  # G of an all-zero group (Gw(U), W(U)) is NA here and 0 in 4.0 (D003); the
+  # sign of G is the majority's here and the product's in 4.0 (D024).
   files <- file.path(dir, c("1BNI_A.pdb", "1CSP.pdb", "1E0L_W30.pdb", "1FNF_9.pdb", "1N88.pdb", "1RFA.pdb", "1RIS.pdb", "1SHG.pdb", "1UBQ.pdb"))
   g <- expand.grid(inv = c("N1", "Ar", "MX", "V", "Q2", "G"), grp = c("PRT", "NPR", "HEX", "SHT", "RCL"),
                    mod = c("NO", "AC2", "ES"), idx = c("Mw", "Gw(U)", "W(U)", "SIK", "Phi", "Psi", "wPhiH(HP)", "wPsiS(Mw)", "wPsiI(None)"),
@@ -112,6 +113,8 @@ test_that("values equal ProtDCal 4.0 on its example structures where no correcti
     rel <- abs(m - j) / pmax(1, abs(j))
     rel[is.na(m) & j == -9999] <- 0
     rel[is.na(m) & j == 0 & endsWith(names(m), "_G")] <- 0
+    flip <- endsWith(names(m), "_G") & !is.na(m) & abs(abs(m) - abs(j)) <= 1e-9 * pmax(1, abs(j))
+    rel[flip] <- 0
     protein <- pdc_read_pdb(f)[[1L]]
     records <- protein$structure$secondary
     skip <- c(HEX = "H", SHT = "E", RCL = "")
