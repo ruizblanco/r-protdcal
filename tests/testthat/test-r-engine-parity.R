@@ -1,6 +1,6 @@
 # The R engine against ProtDCal 4.0 (sequences), for the descriptors no
 # correction applies to: no S or K (D016, D017, D027) and none of IP, Pa, Pb,
-# Z1-Z3, ECI (D018; ECI is compared below with the JAR's table). Undefined values (NA here, -9999 in 4.0, D026) agree.
+# Z1-Z3, ECI, Pt (D018; ECI and Pt are compared below with the JAR's columns). Undefined values (NA here, -9999 in 4.0, D026) agree.
 # Agreement means a relative difference of at most 1e-9. Two known gaps are
 # pinned so that any other difference fails:
 #   * D029: IB next to zero index values (seen with Gw(U)),
@@ -42,7 +42,7 @@ test_that("values equal ProtDCal 4.0 for sequence descriptors without correction
   sequences <- parity_sequences(c(1, 4, 5, 7, 12, 30, 78, 150), seed = 1)
   invariants <- c("N1", "N2", "N3", "Ar", "P2", "P3", "M", "G", "V", "CV", "Q3", "RA", "MN", "Q1", "MX", "DE",
                   "Q2", "I50", "SI5", "MI7", "TI50")
-  tags <- parity_tags(c("Mw", "HP", "ISA", "Pt", "Ap", "L1-9", "DHf", "Xi", "Gw(U)", "Gs(U)", "W(U)", "SIK", "EP3", "Energy"),
+  tags <- parity_tags(c("Mw", "HP", "ISA", "Ap", "L1-9", "DHf", "Xi", "Gw(U)", "Gs(U)", "W(U)", "SIK", "EP3", "Energy"),
                       c("NO", "AC1", "AC3", "GR2", "KH3", "IB", "ES"),
                       c("PRT", "AHR", "NPR", "PCR", "NCR", "UFR", "PLR", "BSR", "ARM", "ALA", "LYS"), invariants)
   bad <- parity_compare(sequences, tags)
@@ -56,19 +56,25 @@ test_that("values equal ProtDCal 4.0 for sequence descriptors without correction
   expect_lt(sum(known), 0.01 * length(tags) * length(sequences))
 })
 
-test_that("ECI differs from ProtDCal 4.0 only by the exchanged GLN and GLU values (D018)", {
+test_that("ECI and Pt differ from ProtDCal 4.0 only by their residue values (D018)", {
   skip_if_not(oracle_available(), "ProtDCal JAR not configured")
   sequences <- parity_sequences(c(5, 12, 30, 78), seed = 3)
-  tags <- parity_tags("ECI", c("NO", "AC1", "GR2", "KH3", "ES"), c("PRT", "PCR", "NCR", "UFR", "GLU"),
-                      c("N1", "Ar", "G", "V", "MX", "I50"))
-  jar <- oracle_idl(list(a = tags), sequences = sequences)$tables$a
-  # The R engine with the JAR's column as a custom property gives the JAR's values...
-  jar_eci <- pdc_residue_properties$ECI[c(1:5, 7L, 6L, 8:20)]
-  r <- pdc_calculate(sequences, sub("^ECI_", "ECIj_", tags), properties = list(ECIj = stats::setNames(jar_eci, pdc_aa1)))
-  names(r)[-1L] <- tags
-  expect_identical(nrow(parity_differences(r, jar)), 0L)
-  # ...and its built-in column, with GLN and GLU in place, does not.
-  expect_gt(nrow(parity_differences(pdc_calculate(sequences, tags), jar)), 0L)
+  # The JAR's columns: ECI with GLN and GLU exchanged, Pt of unknown source.
+  jar_columns <- list(ECI = pdc_residue_properties$ECI[c(1:5, 7L, 6L, 8:20)],
+                      Pt = c(0.78, 0.88, 1.28, 1.41, 0.8, 1, 0.97, 1.64, 0.69, 0.51, 0.59, 0.96, 0.39, 0.58, 1.91, 1.33,
+                             1.03, 0.75, 1.05, 0.47))
+  for (index in names(jar_columns)) {
+    tags <- parity_tags(index, c("NO", "AC1", "GR2", "KH3", "ES"), c("PRT", "PCR", "NCR", "UFR", "GLU"),
+                        c("N1", "Ar", "G", "V", "MX", "I50"))
+    jar <- oracle_idl(list(a = tags), sequences = sequences)$tables$a
+    # The R engine with the JAR's column as a custom property gives the JAR's values...
+    custom <- stats::setNames(list(stats::setNames(jar_columns[[index]], pdc_aa1)), paste0(index, "j"))
+    r <- pdc_calculate(sequences, sub(paste0("^", index, "_"), paste0(index, "j_"), tags), properties = custom)
+    names(r)[-1L] <- tags
+    expect_identical(nrow(parity_differences(r, jar)), 0L, info = index)
+    # ...and its built-in column does not.
+    expect_gt(nrow(parity_differences(pdc_calculate(sequences, tags), jar)), 0L, label = index)
+  }
 })
 
 test_that("custom properties, custom groups and settings equal ProtDCal 4.0", {

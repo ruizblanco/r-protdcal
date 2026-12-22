@@ -159,7 +159,7 @@ and its IDL give identical values (tested), which the JAR does not guarantee
 
 | ID | Status | 4.0 behaviour (the JAR engine) |
 |---|---|---|
-| D018 | applied | GLN and GLU values exchanged in IP, Pa, Pb, Z1, Z2, Z3, ECI |
+| D018 | applied | GLN and GLU values exchanged in IP, Pa, Pb, Z1, Z2, Z3, ECI; Pt of unknown source (R: Levitt LEVM780103) |
 | D016 | applied | Skewness S divides by n(n - 2) instead of (n - 1)(n - 2) |
 | D017 | applied | Kurtosis K sums squared running totals; depends on the order of residues |
 | D027 | applied | Sizes in S and K multiplied as 32-bit integers (overflow above 1,292 residues for K) |
@@ -181,9 +181,12 @@ and its IDL give identical values (tested), which the JAR does not guarantee
 | D039 | open | DA and DAnp are A - A(unfolded); the help describes A(unfolded) - A |
 | D047 | open | lnFD divides by N - 1 - x; the help gives N - x |
 | D036 | open | wCO ignores the sequence separation of the contact order |
+| D060 | open | I50 of a one-residue group is the value itself; the SI's P75 - P25 gives 0 |
 
 Applied corrections cannot be switched off (`pdc_engine_r(c(D018 = FALSE))` is
-an error that points to the JAR engine). Open corrections are switched on with
+an error that points to the JAR engine). The decided corrections are
+documented table by table in `docs/tables/` (R Markdown counterparts of the
+SI tables, with notes on the legacy engine); SM-4 and SM-8 are written. Open corrections are switched on with
 `pdc_engine_r(corrections = c(D005 = TRUE))`.
 
 Constants and rules recovered from the JAR where it differs from the help
@@ -202,16 +205,16 @@ the chain-B structure 2CI2; every structure index, weights `None`, `HP`, `Mw`,
 the correction that explains a difference, if any; values and a per-index
 summary are written to `.local/parity/`.
 
-**Result: 172,152 values. 54,480 are changed by an applied correction (D018
-36,812, with `ECI` and `DGel`; D016/D017 15,568; D032 1,320; D034 300; D050
-240; D052 240). Of the 117,672 values no correction touches, 98.93 % are exact
-(relative difference ≤ 1e-9) and 99.14 % within 1 %.** (Rerun on 2026-12-22
-after `ECI` joined D018; before, with the JAR's `ECI`, `ECI` was exact
-everywhere and `DGel` behaved like `DGLJ`.)
+**Result: 172,152 values. 59,696 are changed by an applied correction (D018
+42,028, with `ECI`, `Pt` and `DGel`; D016/D017 15,568; D032 1,320; D034 300;
+D050 240; D052 240). Of the 112,456 values no correction touches, 98.88 % are
+exact (relative difference ≤ 1e-9) and 99.10 % within 1 %.** (Rerun on
+2026-12-22 after `ECI` and `Pt` joined D018; before, with the JAR's columns,
+`ECI` and `Pt` were exact everywhere and `DGel` behaved like `DGLJ`.)
 
 | Agreement (values without corrections) | Indices |
 |---|---|
-| exact everywhere | `Mw`, `ISA`, `Pt`, `Xi`, `Ap`, `Gs(U)`; every contact index (`wNc`, `wCO`, `wLCO`, `wCTP`, `wFLC`, `wNLC`, `wR2`; `wCLQ` and `wRWCO` are corrected) with every weight; torsion classes `wPhi*`, `wPsi*`; `Gw(F)`, `DGw` |
+| exact everywhere | `Mw`, `ISA`, `Xi`, `Ap`, `Gs(U)`; every contact index (`wNc`, `wCO`, `wLCO`, `wCTP`, `wFLC`, `wNLC`, `wR2`; `wCLQ` and `wRWCO` are corrected) with every weight; torsion classes `wPhi*`, `wPsi*`; `Gw(F)`, `DGw` |
 | exact except named cases (≥ 99.7 %) | `HP`, `DHf`, `L1-9`, TAE indices: `CV` and `DE` of groups whose values are all equal (the JAR's variance is rounding noise there), `IB` next to zero values (D029), information content when a value lies exactly on a bin edge (D001 ties) |
 | 95-99.5 % | `Gw(U)`, `W(U)` (`IB`, D001 ties); `DGLJ`, `DGtor`, `lnFD`, `Phi`, `Psi` (exact on `PRT` and secondary-structure groups, differ on `INT` groups, whose membership follows the areas, D038) |
 | follow the areas (D038) | `HBd` 89 %, `W(F)` 82 %, `wSp` 87 % (residues near the surface threshold); `A`, `DA`, `DAnp`, `Gs(F)`, `DGs` approximate (typically 7-12 % for `A`) |
@@ -225,7 +228,7 @@ the 4.0 values.
 Through the shared front end (`benchmarks/engines.R`), the two engines give
 the same values (relative difference at most 6.1e-13) on 450,000 values of
 500 proteins × 900 common sequence descriptors, except the D018 indices
-(`IP`, `Pa`, `Pb`, `Z1`-`Z3`, `ECI`: 66.2 % of their 175,000 values differ),
+(`IP`, `Pa`, `Pb`, `Z1`-`Z3`, `ECI`, `Pt`: 68.9 % of their 200,000 values differ),
 and `NA` in the same places.
 
 ## 4. Performance
@@ -343,6 +346,6 @@ should be fixed in a 4.5.x release.
 | `test-jar-*.R` | `dev`'s tests of the JAR wrapper, unchanged | partly |
 
 Full suite (`bash .local/suite.sh`, JAR engine ProtDCal 4.5 required): 29 files,
-210 blocks, 6,122 expectations passed, none failed or skipped (after the ECI correction, 2026-12-22).
+211 blocks, 6,131 expectations passed, none failed or skipped (after the first round of decisions, 2026-12-22).
 `R CMD check`: one NOTE about the License field, inherited from `dev` (tests inside
 the check: 6,095 passed, 2 skipped where the JAR or the example data are needed).

@@ -59,7 +59,7 @@ test_that("the catalog lists every family and the residue tables are complete", 
 
 test_that("GLN and GLU have their own values in IP, Pa, Pb, Z1-Z3 and ECI (D018)", {
   seqs <- c(q = "Q", e = "E")
-  tags <- paste0(c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "ECI", "Mw", "HP", "ISA"), "_NO_PRT_N1")
+  tags <- paste0(c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "ECI", "Mw", "HP", "ISA", "Pt"), "_NO_PRT_N1")
   got <- pdc_calculate(seqs, tags)
   # JAR: GLN 3.22 1.44 0.75 3.08 0.39 -0.07 1.31 and GLU 5.65 1.27 0.80 2.18 0.53 -1.14 1.36
   # (exchanged; ECI confirmed by the author against Collantes and Dunn 1995).
@@ -67,6 +67,10 @@ test_that("GLN and GLU have their own values in IP, Pa, Pb, Z1-Z3 and ECI (D018)
   expect_identical(unlist(got[2, 2:8], use.names = FALSE), c(3.22, 1.44, 0.75, 3.08, 0.39, -0.07, 1.31))
   # Mw and HP are correct in the JAR; so is ISA (confirmed against the same source).
   expect_identical(unlist(got[, 9:11], use.names = FALSE), c(128, 129, -3.5, -3.5, 19.53, 30.19))
+  # Pt: Levitt's LEVM780103 (JAR: GLN 1.00, GLU 0.97, of unknown source).
+  expect_identical(got$Pt_NO_PRT_N1, c(0.98, 0.99))
+  expect_identical(pdc_residue_properties$Pt, c(0.77, 0.88, 1.28, 1.41, 0.81, 0.98, 0.99, 1.64, 0.68, 0.51, 0.58, 0.96, 0.41,
+                                                0.59, 1.91, 1.32, 1.04, 0.76, 1.05, 0.47))
   expect_error(pdc_corrections(c(D018 = FALSE)), "always corrected", class = "protdcal_invalid_argument")
 })
 
@@ -90,10 +94,15 @@ test_that("modifiers reproduce residue values read from the JAR", {
     got <- pdc_apply_modifier(x, m[[1L]], as.integer(m[[2L]]), ctx)[, 1L]
     expect_equal(got, unname(jar[name, ]), tolerance = 1e-6, info = name)
   }
-  # GR keeps x_i when the neighbours sum to exactly 1 (JAR: Pt of KPAVNQIIQPVV, position 11).
-  pt <- matrix(pdc_index_values(one_protein("KPAVNQIIQPVV"), "Pt", NA, "property", ctx))
-  expect_equal(pdc_apply_modifier(pt, "GR", 2L, ctx)[11L, 1L], 0.47)
-  expect_equal(pdc_apply_modifier(pt, "GR", 2L, engine_ctx(c(D004 = TRUE)))[11L, 1L], 0.47 / 24)
+  # GR keeps x_i when the neighbours sum to exactly 1 (JAR: Pt of KPAVNQIIQPVV, position 11,
+  # with the JAR's Pt column; the R engine's Pt is Levitt's LEVM780103, D018).
+  jar_pt <- stats::setNames(c(0.78, 0.88, 1.28, 1.41, 0.8, 1, 0.97, 1.64, 0.69, 0.51, 0.59, 0.96, 0.39, 0.58, 1.91, 1.33,
+                              1.03, 0.75, 1.05, 0.47), pdc_aa1)
+  pt_ctx <- engine_ctx(properties = list(ptj = jar_pt))
+  pt <- matrix(pdc_index_values(one_protein("KPAVNQIIQPVV"), "ptj", NA, "custom", pt_ctx))
+  expect_equal(pdc_apply_modifier(pt, "GR", 2L, pt_ctx)[11L, 1L], 0.47)
+  expect_equal(pdc_apply_modifier(pt, "GR", 2L, engine_ctx(c(D004 = TRUE), properties = list(ptj = jar_pt)))[11L, 1L],
+               0.47 / 24)
 })
 
 test_that("IB with zero neighbourhoods follows the closest rule found (D029)", {
@@ -161,6 +170,20 @@ test_that("S and K are the standard G1 and G2, without overflow (D016, D017, D02
   y <- unname(values[strsplit(long, "")[[1L]]])
   expect_equal(pdc_calculate(c(p = long), "v_NO_PRT_K", properties = list(v = values))$v_NO_PRT_K, published_kurtosis(y),
                tolerance = 1e-10)
+  # Its S overflows from 46,342 residues (n(n - 2) as a 32-bit integer).
+  longer <- paste(rep_len(pdc_aa1, 46342), collapse = "")
+  z <- unname(values[strsplit(longer, "")[[1L]]])
+  expect_equal(pdc_calculate(c(p = longer), "v_NO_PRT_S", properties = list(v = values))$v_NO_PRT_S, published_skewness(z),
+               tolerance = 1e-10)
+  expect_true(is.na(suppressWarnings(46342L * 46340L)))  # what 32-bit sizes would give
+})
+
+test_that("I50 of a one-residue group: the value itself as in ProtDCal 4.0, 0 with D060", {
+  got <- pdc_calculate(c(a = "W", b = "WA"), c("Mw_NO_PRT_I50", "Mw_NO_PRT_Q1", "Mw_NO_PRT_Q3"))
+  expect_identical(got$Mw_NO_PRT_I50, c(186, 115))
+  fixed <- pdc_calculate(c(a = "W", b = "WA"), "Mw_NO_PRT_I50", engine = pdc_engine_r(c(D060 = TRUE)))
+  expect_identical(fixed$Mw_NO_PRT_I50, c(0, 115))
+  expect_identical(got$Mw_NO_PRT_Q3 - got$Mw_NO_PRT_Q1, fixed$Mw_NO_PRT_I50)
 })
 
 test_that("groups hold their residues in sequence order", {

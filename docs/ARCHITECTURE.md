@@ -133,8 +133,7 @@ the index catalog for empty custom resources; both were removed.
 **Agreement.** Through the same front end, the two engines agree to a relative
 difference of 6.1e-13 on all 450,000 values of this request except those of
 the D018 indices (`IP`, `Pa`, `Pb`, `Z1`-`Z3`, `ECI`, the GLN/GLU values corrected by
-the R engine; 66 % of their values differ, those of proteins with GLN or
-GLU), and give `NA` in exactly the same places.
+the R engine, and `Pt`, replaced by Levitt's scale; 69 % of their values differ), and give `NA` in exactly the same places.
 
 **Where the JAR's time goes.** Of a 200-protein run of this request, 85 s are
 spent inside Java and 0.2 s in the wrapper's checks of the output table: the

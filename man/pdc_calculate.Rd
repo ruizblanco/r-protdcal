@@ -71,7 +71,8 @@ pdc_read_pdb(paths)
 \strong{Corrections (R engine).} The confirmed errors listed by
 \code{\link{pdc_corrections}()} are always corrected, among them the exchanged GLN/GLU values of \code{IP},
 \code{Pa}, \code{Pb}, \code{Z1}-\code{Z3} and \code{ECI} (also used by
-\code{DGel}), the skewness \code{S} and
+\code{DGel}) and the turn propensity \code{Pt} (Levitt's scale LEVM780103
+in place of a column of unknown source), the skewness \code{S} and
 kurtosis \code{K} (the standard sample statistics G1 and G2), 32-bit
 overflow, the doubled residues of chains not named A, and the use of -9999
 for undefined results (\code{NA} instead). Corrections still awaiting a

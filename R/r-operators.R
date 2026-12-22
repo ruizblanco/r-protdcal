@@ -61,9 +61,10 @@ pdc_quartile <- function(sorted, p) {
 
 # Sample skewness G1 and excess kurtosis G2, as published (SI Table SM-8).
 # ProtDCal 4.0 divides S by n(n - 2) (D016), sums squared running totals in K
-# (D017) and multiplies sizes as 32-bit integers (D027).
+# (D017) and multiplies sizes as 32-bit integers (D027). Here the sizes are
+# doubles, so their products cannot overflow (R integers are 32-bit too).
 pdc_skewness <- function(x) {
-  n <- nrow(x)
+  n <- as.double(nrow(x))
   d <- sweep(x, 2L, colMeans(x))
   v <- colSums(d^2) / (n - 1)
   out <- n * colSums(d^3) / ((n - 1) * (n - 2) * v^1.5)
@@ -72,7 +73,7 @@ pdc_skewness <- function(x) {
 }
 
 pdc_kurtosis <- function(x) {
-  n <- nrow(x)
+  n <- as.double(nrow(x))
   d2 <- sweep(x, 2L, colMeans(x))^2
   total <- colSums(d2)
   v <- total / (n - 1)
@@ -111,8 +112,9 @@ pdc_aggregate <- function(x, specs, ctx) {
       Q1 = pdc_quartile(get("sorted"), 0.25),
       Q2 = pdc_quartile(get("sorted"), 0.5),
       Q3 = pdc_quartile(get("sorted"), 0.75),
-      # ProtDCal 4.0 gives the value itself for a group of one residue.
-      I50 = if (n == 1L) x[1L, ] else get("Q3") - get("Q1"),
+      # ProtDCal 4.0 gives the value itself for a group of one residue (D060;
+      # the SI's P75 - P25 gives 0).
+      I50 = if (n == 1L && !ctx$fix[["D060"]]) x[1L, ] else get("Q3") - get("Q1"),
       MN = get("sorted")[1L, ],
       MX = get("sorted")[n, ],
       RA = get("MX") - get("MN"),

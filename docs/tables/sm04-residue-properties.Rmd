@@ -1,0 +1,197 @@
+---
+title: "Table SM-4 (R engine). Structural and physico-chemical amino acid properties"
+subtitle: "Counterpart of Table SM-4 of the supporting information of Ruiz-Blanco et al. (2015)"
+date: "Draft, 2026-12-22"
+output:
+  html_document:
+    css: tables.css
+    toc: true
+    mathjax: default
+---
+
+```{r setup, include = FALSE}
+source("_setup.R")
+
+# Table SM-4 of the supporting information. The legacy engine (ProtDCal JAR
+# 4.0 and 4.5) has exactly these values for the eleven properties it defines
+# (register: "Verified agreement"); Vm and At it does not define (D013).
+sm4 <- utils::read.table(header = TRUE, check.names = FALSE, text = "
+code Mw HP IP ECI Vm Z1 Z2 Z3 ISA At Pa Pb Pt
+ALA 71 1.8 6.01 0.05 88.6 0.07 -1.73 0.09 62.9 281.103 1.29 0.9 0.78
+ARG 156 -4.5 10.76 1.69 173.4 2.88 2.52 -3.44 52.98 642.81 0.96 0.99 0.88
+ASN 114 -3.5 5.41 1.31 114.1 3.22 1.45 0.84 17.87 424.35 0.9 0.76 1.28
+ASP 115 -3.5 2.77 1.25 111.1 3.64 1.13 2.36 18.46 414.11 1.04 0.72 1.41
+CYS 103 2.5 5.07 0.15 108.5 0.71 -0.97 4.13 78.51 349.851 1.11 0.74 0.8
+GLN 128 -3.5 3.22 1.31 143.8 3.08 0.39 -0.07 19.53 510.436 1.44 0.75 1
+GLU 129 -3.5 5.65 1.36 138.4 2.18 0.53 -1.14 30.19 496.493 1.27 0.8 0.97
+GLY 57 -0.4 5.97 0.02 60.1 2.23 -5.36 0.3 19.93 216.465 0.56 0.92 1.64
+HIS 137 -3.2 7.59 0.56 153.2 2.41 1.74 1.11 87.38 531.47 1.22 1.08 0.69
+ILE 113 4.5 6.02 0.09 166.7 -4.44 -1.68 -1.03 149.77 461.549 0.97 1.45 0.51
+LEU 113 3.8 5.98 0.01 166.7 -4.19 -1.03 -0.98 154.35 474.874 1.3 1.02 0.59
+LYS 128 -3.9 9.74 0.53 168.6 2.84 1.41 -3.14 102.78 537.414 1.23 0.77 0.96
+MET 131 1.9 5.74 0.34 162.9 -2.49 -0.27 -0.41 132.22 513.692 1.47 0.97 0.39
+PHE 147 2.8 5.48 0.14 189.9 -4.92 1.3 0.45 189.42 595.661 1.07 1.32 0.58
+PRO 97 -1.6 6.48 0.16 112.7 -1.22 0.88 2.23 122.35 369.134 0.52 0.64 1.91
+SER 87 -0.8 5.68 0.56 89 1.96 -1.63 0.57 19.75 322.375 0.82 0.95 1.33
+THR 101 -0.7 5.87 0.65 116.1 0.92 -2.09 -1.4 59.44 376.294 0.82 1.21 1.03
+TRP 186 -0.9 5.89 1.08 227.8 -4.75 3.65 0.85 179.16 718.156 0.99 1.14 0.75
+TYR 163 -1.3 5.66 0.72 193.6 -1.39 2.32 0.01 132.16 630.633 0.72 1.25 1.05
+VAL 99 4.2 5.97 0.07 140 -2.69 -2.53 -1.29 120.91 400.581 0.91 1.49 0.47
+")
+stopifnot(identical(sm4$code, pdc_aa3))
+
+props <- c("Mw", "HP", "IP", "ECI", "Z1", "Z2", "Z3", "ISA", "Pa", "Pb", "Pt")
+engine <- as.data.frame(pdc_residue_properties[props], check.names = FALSE)
+legacy <- sm4[props]
+
+# Why a value differs from SM-4 and the legacy engine.
+reason <- matrix("", 20, length(props), dimnames = list(pdc_aa3, props))
+reason[c("GLN", "GLU"), c("IP", "ECI", "Z1", "Z2", "Z3", "Pa", "Pb")] <- "a"
+reason[engine$Pt != legacy$Pt, "Pt"] <- "b"
+# The document stops if the R engine's table differs anywhere else.
+stopifnot(identical(unname(as.matrix(engine) != as.matrix(legacy)), unname(reason != "")))
+```
+
+The built-in residue properties of the R engine, one value per amino acid.
+A property index of a residue is the value of its amino acid; modifiers,
+groups and invariants then work on these values. The values are read from
+the package, so the table always shows what the R engine uses.
+
+The R engine differs from Table SM-4 of the supporting information, and from
+the legacy engine (the ProtDCal JAR, versions 4.0 and 4.5, which has exactly
+the values of SM-4), in the cells marked in bold. The identifiers (D018, ...)
+refer to the register of discrepancies, `docs/ENGINE_DISCREPANCIES.md`.
+
+## Table
+
+```{r table}
+cells <- vapply(props, function(p) {
+  text <- num(engine[[p]])
+  ifelse(reason[, p] == "", text, sprintf("**%s**<sup>%s</sup>", text, reason[, p]))
+}, character(20))
+md_table(data.frame(Residue = pdc_aa3, cells, check.names = FALSE), align = c("l", rep("r", length(props))))
+```
+
+<sup>a</sup> GLN and GLU are exchanged in SM-4 and in the legacy engine; the R
+engine has them in place (D018).
+<sup>b</sup> Levitt's turn scale LEVM780103 (D018); SM-4 and the legacy engine
+have a column of unknown source.
+
+| Acronym | Property | Source |
+|---|---|---|
+| `Mw` | Molar weight of the residue (g/mol) | Lehninger (2005) |
+| `HP` | Hydrophobicity (hydropathy) scale | Kyte and Doolittle (1982); AAindex KYTJ820101 |
+| `IP` | Isoelectric point | Lehninger (2005) |
+| `ECI` | Electronic charge index | Collantes and Dunn (1995) |
+| `Z1` | z-scale 1, related to hydrophilicity | Hellberg et al. (1987) |
+| `Z2` | z-scale 2, related to steric features | Hellberg et al. (1987) |
+| `Z3` | z-scale 3, related to electronic features | Hellberg et al. (1987) |
+| `ISA` | Isotropic surface area | Collantes and Dunn (1995) |
+| `Pa` | Normalized frequency of alpha helix, with weights | Levitt (1978); AAindex LEVM780101 |
+| `Pb` | Normalized frequency of beta sheet, with weights | Levitt (1978); AAindex LEVM780102 |
+| `Pt` | Normalized frequency of reverse turn, with weights | Levitt (1978); AAindex LEVM780103 |
+
+## GLN and GLU (D018)
+
+Seven columns of SM-4 have the values of glutamine and glutamic acid
+exchanged. The R engine has them in place:
+
+- `Pa`, `Pb` and `Z1`-`Z3` agree with their sources (AAindex, z-scales)
+  except for the two exchanged rows.
+- `IP`: chemistry decides. Glutamic acid has the acidic side chain and the
+  low isoelectric point (3.22), glutamine the neutral one (5.65).
+- `ECI`: checked by the author against Collantes and Dunn (1995). `ISA`, from
+  the same source, is correct.
+
+A probable cause: sorted by English name, glutamic acid comes before
+glutamine, while by three-letter code GLN comes before GLU. These are the
+only two amino acids for which the two orders differ.
+
+::: {.decision}
+**Decision (2026-12-22).** For `Pt`, whose source table in SM-4 is unknown,
+the R engine uses the closest of Levitt's scales, LEVM780103 (normalized
+frequency of reverse turn, with weights).
+:::
+
+`Pt` of SM-4 matches none of Levitt's turn scales. It differs from
+LEVM780103 in 13 residues: GLN and GLU are the other way round (1.00 and 0.97
+in SM-4; 0.98 and 0.99 in LEVM780103), and 11 others differ by 0.01 or 0.02.
+It differs from the unweighted scale LEVM780106 in all 20.
+
+Because `ECI` is also the charge in the electrostatic energy `DGel` (Table
+SM-1), the correction changes `DGel` of every structure that contains GLN or
+GLU.
+
+::: {.legacy}
+**Legacy engine.** The JAR has the values of SM-4. These are the cells in
+which it differs from the R engine:
+
+```{r legacy}
+changed <- which(reason != "", arr.ind = TRUE)
+md_table(data.frame(
+  Property = props[changed[, 2L]],
+  Residue = pdc_aa3[changed[, 1L]],
+  `SM-4 and legacy engine` = num(as.matrix(legacy)[changed]),
+  `R engine` = num(as.matrix(engine)[changed]),
+  check.names = FALSE))
+```
+
+Descriptors of these properties from the JAR can be reproduced in the R
+engine by supplying the legacy column as a custom property, and the other way
+round.
+:::
+
+## `Vm` and `At` (D013)
+
+SM-4 also lists the residue volume `Vm` (Zamyatin 1972) and the solvent
+accessible area of the fully exposed residue `At`. Neither engine defines
+them: the JAR reports them as undefined and the R engine refuses them.
+
+::: {.pending}
+**Open: author decision needed.** Whether the R engine should define `Vm`
+and `At` with the values of SM-4, reproduced below. Neither column has been
+checked against its source.
+:::
+
+```{r undefined}
+md_table(data.frame(Residue = pdc_aa3, Vm = num(sm4$Vm), At = num(sm4$At)), align = c("l", "r", "r"))
+```
+
+## Other residue properties
+
+Both engines also define these properties, which SM-4 does not describe.
+Their values are those of the legacy engine; their sources are not documented.
+
+```{r other}
+other <- c("Ap", "L1-9", "DHf", "Xi")
+md_table(data.frame(Residue = pdc_aa3,
+                    vapply(other, function(p) num(signif(pdc_residue_properties[[p]], 6)), character(20)),
+                    check.names = FALSE), align = c("l", rep("r", length(other))))
+```
+
+`Ap` is shown to six significant digits; the package stores the full values
+of the legacy engine. The 146 TAE properties (`Del(G)NA1`, ..., `SurfArea`)
+are described in a later table.
+
+## References
+
+- Collantes, E.R. and Dunn, W.J. (1995) Amino acid side chain descriptors
+  for quantitative structure-activity relationship studies of peptide
+  analogues. *J. Med. Chem.*, 38, 2705-2713.
+- Hellberg, S., Sjöström, M., Skagerberg, B. and Wold, S. (1987) Peptide
+  quantitative structure-activity relationships, a multivariate approach.
+  *J. Med. Chem.*, 30, 1126-1135.
+- Kyte, J. and Doolittle, R.F. (1982) A simple method for displaying the
+  hydropathic character of a protein. *J. Mol. Biol.*, 157, 105-132.
+- Lehninger (2005) *Biochemistry*, pp. 76-115 (as cited in the supporting
+  information).
+- Levitt, M. (1978) Conformational preferences of amino acids in globular
+  proteins. *Biochemistry*, 17, 4277-4285.
+- Zamyatin, A.A. (1972) Protein volume in solution. *Prog. Biophys. Mol.
+  Biol.*, 24, 107-123.
+- Kawashima, S. and Kanehisa, M. (2000) AAindex: amino acid index database.
+  *Nucleic Acids Res.*, 28, 374. (Entries KYTJ820101, LEVM780101,
+  LEVM780102, LEVM780103, LEVM780106.)
+- Ruiz-Blanco, Y.B., Paz, W., Green, J. and Marrero-Ponce, Y. (2015)
+  ProtDCal: a program to compute general-purpose-numerical descriptors for
+  sequences and 3D-structures of proteins. *BMC Bioinformatics*, 16, 162.

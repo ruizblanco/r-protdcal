@@ -54,7 +54,7 @@ correction_of <- function(tags, protein) {
   out[parsed$group == "SUP"] <- "D040"
   out[parsed$index == "wCLQ"] <- "D050"
   out[parsed$index == "wRWCO"] <- "D052"
-  out[parsed$index %in% c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "ECI", "DGel")] <- "D018"
+  out[parsed$index %in% c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "ECI", "Pt", "DGel")] <- "D018"
   out[parsed$invariant %in% c("S", "K")] <- "D016/D017"
   if (!is.null(protein$structure) && !protein$chain[[1L]] %in% c("A", " ")) out[] <- "D032"
   out

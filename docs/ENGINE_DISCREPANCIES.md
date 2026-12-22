@@ -23,7 +23,7 @@
 |---|---|---|---|---|
 | D017 | Kurtosis `K`: running totals instead of fourth powers | implementation bug | all `K` | confirmed, formula known |
 | D027 | Integer overflow | implementation bug | `K` of more than 1,292 residues | confirmed |
-| D018 | GLN/GLU property values exchanged | data error, in paper, help and engine | `IP`, `Pa`, `Pb`, `Z1`-`Z3`, `ECI` (and `DGel` through `ECI`); `Pt` open; `ISA` correct | confirmed for seven |
+| D018 | GLN/GLU property values exchanged | data error, in paper, help and engine | `IP`, `Pa`, `Pb`, `Z1`-`Z3`, `ECI` (and `DGel` through `ECI`); `Pt` of unknown source; `ISA` correct | confirmed for seven; `Pt` decided |
 | D005 | `KH` exponent | bug or documentation error | all `KH`, m > 1 | confirmed |
 | D016 | Skewness `S` factor (n - 1)/n | implementation bug, probable | all `S` | confirmed, formula known |
 | D006 | `IB` factor | bug or documentation error | all `IB` (factor 2) | confirmed |
@@ -80,6 +80,7 @@
 | D057 | `DGpack`, `DGfold`, `DGscr`: torsion constant applied twice, electrostatic term uses r_i^2 | implementation bug | `DGpack`, `DGfold`, `DGscr` | from the source |
 | D058 | Modifiers lose structures with more than one chain in IDL runs | implementation bug | `AC`, `GR`, `IB`, `ES` (lost), `KH` (0) on multi-chain structures | confirmed |
 | D059 | Per-residue weights shifted from `NumAtoms` on; pair weight `Ap` mixes two formulas | implementation bug | weighted 3D indices with `NumAtoms`, `DHf`, `Ap`, `TopDist`, `Psi`, `Phi` | confirmed |
+| D060 | `I50` of a one-residue group is the value itself | documentation differs | `I50` of groups with one residue | confirmed |
 
 ## Causes in the source code
 
@@ -125,6 +126,7 @@ Read in the decompiled 4.5 source `[D]` (class names of package `uclv.camdbir.pr
 | D057 | `functions.DGcp`, `DGf`, `DGscore`, `FunctionsTools.DGcp_formula_faster` | see D057. |
 | D058 | `WindexFunctions` with `includeWindexID = true` (IDL worker) | see D058. |
 | D059 | `WeightsFunctions.weightResidue`, `weightTwoResidues` | see D059. |
+| D060 | `Statistics.I50` | `if (array.size() == 1) return array.get(0);` before Q3 - Q1. The percentile methods return the single value too, so Q3 - Q1 would give 0. |
 
 ## Entries that change numbers
 
@@ -200,6 +202,7 @@ Read in the decompiled 4.5 source `[D]` (class names of package `uclv.camdbir.pr
 - **How it was found:** from output alone, sum(d_i^3) / (S * V^(3/2)) equals n - 2 for 14 sizes from 3 to 150 (published: (n - 1)(n - 2)/n). Confirmed in the bytecode (`Statistics.S_Skewness`). `[F]`
 - **Type:** probable implementation bug (n in place of n - 1). **Impact:** all `S`.
 - **Resolution:** replace n by n - 1 in the denominator. Existing values can be corrected without the engine: multiply by n/(n - 1). See also D027 for very large sizes.
+- **R engine:** the published G1 (applied correction), documented with the legacy behaviour in `docs/tables/sm08-statistical-invariants.Rmd`. `[E]`
 
 ### D017 - Kurtosis is not a kurtosis
 
@@ -242,6 +245,7 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **How it was found:** from output alone. (1) Solving the published formula for X4 returns the sum of squared running totals for 13 sizes from 4 to 150, never the sum of fourth powers. (2) With a property that is 1 for one residue type and 0 for the others, `K` identifies the position at which that type is visited. (3) The complete model reproduces the engine for 11 sequences of 7 to 3,000 residues, 4 groups, `NO` and `ES`. Confirmed in the bytecode; the hash table was found there and then tested. `[F]`
 - **Type:** implementation bug. **Impact:** all `K`. Models trained with `K` are reproducible only with this engine, and may use it as a proxy for length and composition.
 - **Resolution:** correct the statement above, under a new label or version, and warn users of existing `K` features. `pdc_run()` returns the engine's values with a warning of class `protdcal_kurtosis_warning`, once per call. Existing values cannot be converted; they must be recalculated from the sequences. The help text for Kurtosis also starts with a description of surface area.
+- **R engine:** the published excess kurtosis G2 (applied correction; author decision 2026-12-22: the correct formula, implemented and documented, with a note on the legacy engine). It does not depend on the order of the residues. Documented in `docs/tables/sm08-statistical-invariants.Rmd`. `[E]`
 
 ### D027 - Integer overflow in `K` and `S` of large groups
 - **Source:** no size limit is stated.
@@ -249,6 +253,7 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Evidence:** `[F]` for `K` at 1,292, 1,293 and 3,000 residues; bytecode; one manual probe for `S`.
 - **Type:** implementation bug. **Impact:** all `K` of groups with more than 1,292 residues, on top of D017. `S` only for unrealistically long sequences.
 - **Resolution:** calculate the products as `double`.
+- **R engine:** the sizes are doubles (`pdc_skewness`, `pdc_kurtosis` in `R/r-operators.R`; author decision 2026-12-22: prevent it, and note the legacy behaviour in the documentation). `K` at 1,293 and `S` at 46,342 residues equal the published formulas. `[E]`
 
 ### D018 - GLN and GLU values are exchanged in the property table
 - **Source:** SI Table SM-4 (p. 7) and help *Property Based Indices* (`idx2d.html`) give the same table. GLN: `IP` 3.22, `Z1`-`Z3` 3.08, 0.39, -0.07, `Pa` 1.44, `Pb` 0.75, `ECI` 1.31. GLU: `IP` 5.65, `Z1`-`Z3` 2.18, 0.53, -1.14, `Pa` 1.27, `Pb` 0.80, `ECI` 1.36.
@@ -276,8 +281,8 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
   - The negatively charged group `NCR` (ASP, GLU) is hit hardest: its mean isoelectric point is 4.34 instead of 3.02 for ubiquitin, its maximum is 5.65 (the GLN value) instead of 3.22 for every protein, its variance is about 40 times too large, and with `ES` its mean even changes sign (2.26 instead of -0.74). `UCR` (with GLN) is hit in the opposite direction: `Z1_NO_UCR_Ar` 2.18 instead of 1.81 for the 78-residue test protein.
   - Whole-protein means move little: `IP_NO_PRT_Ar` -0.06 for the 78-residue test protein.
 - **Workaround today:** supply the corrected columns as custom properties (`pdc_run(properties = ...)`), which the engine treats like built-in ones; the test above does exactly this.
-- **R engine:** the two rows exchanged back in `IP`, `Pa`, `Pb`, `Z1`-`Z3` and `ECI` (`R/core-data.R`, generated by `data-raw/residue-tables.R`); `Pt` and `ISA` as in 4.0. `DGel` uses the corrected `ECI`: `DGel_NO_PRT_N1` of 1UBQ is -522.588 instead of -522.979. `[E]`, `[Q]` (with the JAR's `ECI` column as a custom property, the R engine gives the JAR's `ECI` values; with its own it does not), `[S]` (with the JAR's column, the `DGel` rules give the JAR's values).
-- **Resolution:** exchange the two rows in `IndexTools`, SM-4 and the help for `IP`, `Pa`, `Pb`, `Z1`-`Z3` and `ECI`; check `Pt` against Levitt 1978 first. Published models that use these properties would have to be recalculated and retrained; descriptors under the old values can only be reproduced with the old table.
+- **R engine:** the two rows exchanged back in `IP`, `Pa`, `Pb`, `Z1`-`Z3` and `ECI` (`R/core-data.R`, generated by `data-raw/residue-tables.R`); `ISA` as in 4.0. `Pt` is replaced by the closest Levitt scale, AAindex LEVM780103 (author decision, 2026-12-22): 13 of 20 values change, GLN 1.00 → 0.98 and GLU 0.97 → 0.99 among them, the other 11 by 0.01-0.02. `DGel` uses the corrected `ECI`: `DGel_NO_PRT_N1` of 1UBQ is -522.588 instead of -522.979. `[E]`, `[Q]` (with the JAR's `ECI` or `Pt` column as a custom property, the R engine gives the JAR's values; with its own it does not), `[S]` (with the JAR's column, the `DGel` rules give the JAR's values).
+- **Resolution:** exchange the two rows in `IndexTools`, SM-4 and the help for `IP`, `Pa`, `Pb`, `Z1`-`Z3` and `ECI`; for `Pt` the R engine uses LEVM780103 (decided), the JAR keeps its column. Published models that use these properties would have to be recalculated and retrained; descriptors under the old values can only be reproduced with the old table.
 
 ### D024 - Geometric mean of negative values
 - **Source:** SI Table SM-7: the Nth root of the product; undefined for a negative product and even N.
@@ -530,6 +535,13 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Engine (source `[D]`, `WeightsFunctions`):** the weight names are, in order, `Mw`, `HP`, `IP`, `ECI`, `L1-9`, `Z1`, `Z2`, `Z3`, `ISA`, `Xi`, `NumAtoms`, `DHf`, `Ap`, `TopDist`, `Psi`, `Phi`, `None`. The pair weight (`weightTwoResidues`) follows this order. The per-residue weight (`weightResidue`, used by `wR2`, `wDHBd`, `wSp`) follows it up to `Xi` and is shifted after it: `NumAtoms` gives the unfolded area of the residue, `DHf` the number of atoms, `Ap` the `DHf` value, `TopDist` the polar unfolded area (unfolded area minus unfolded non-polar area), and `Psi`, `Phi` give 1. Confirmed on 1UBQ: `wR2(TopDist)` 135.142, `wR2(NumAtoms)` 124.3225 and `wR2(Psi)` 132.0866 equal `wR2` recomputed with the polar unfolded area, the unfolded area and 1. In the pair weight, `Ap` is A(U)_i × Anp(U)_i × (A(U)_j - Anp(U)_j): a product for residue i where residue j gets a difference, apparently a typo for the product of the two polar areas; this is the weight of about 1,000 per residue of D053.
 - **Type:** implementation bug. **Impact:** every weighted 3D index with these six weights. **R engine:** refuses `Ap`, `NumAtoms`, `Psi`, `Phi` as weights (D053); its `TopDist` is the sequence separation for pair weights.
 
+
+### D060 - `I50` of a one-residue group is the value itself
+- **Source:** SI Table SM-8: `I50` = P75 - P25, the interquartile range. For one value both percentiles are that value, so `I50` = 0.
+- **Engine:** `I50` of a group with one residue is the residue's value (`Mw_NO_PRT_I50` of the sequence `W` is 186); `Q1`, `Q2`, `Q3` are that value too. `[Q]` (the one-residue protein of the parity test), `[E]`
+- **Source code `[D]`:** `Statistics.I50` returns `array.get(0)` when the group has one element, before computing Q3 - Q1.
+- **Type:** documentation differs (a deliberate special case in the code, not described anywhere). **Impact:** `I50` of every group with exactly one residue: residue-type groups of a rare residue, short custom ranges, one-residue proteins.
+- **R engine:** follows 4.0; the open correction `D060` gives the SI's 0 (`pdc_engine_r(c(D060 = TRUE))`). Pending author decision.
 ### D022 - Residue-type groups accept few operators
 - **Source:** any index, group and operator can be combined (Paper pp. 5-6).
 - **Engine:** for an unmodified built-in index, residue-type groups give only `N1`-`N3`; other requests vanish without a message. Exceptions: `W(U)`, custom properties and `ES` accept every operator. `Gw(U)` additionally gives nothing for ALA, CYS, GLY, ILE, LEU, MET, PHE, PRO, VAL, `ALR` and `UFR`. `[X]` and test-jar-native-plan.R, which checks all 26,496 combinations of 18 indices.

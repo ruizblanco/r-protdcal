@@ -12,9 +12,9 @@
 
 pdc_correction_registry <- data.frame(
   id = c("D018", "D016", "D017", "D027", "D026", "D032", "D033", "D034", "D040", "D044", "D050", "D052",
-         "D001", "D004", "D005", "D006", "D015", "D024", "D030", "D039", "D047", "D036"),
+         "D001", "D004", "D005", "D006", "D015", "D024", "D030", "D039", "D047", "D036", "D060"),
   subject = c(
-    "GLN and GLU values exchanged in IP, Pa, Pb, Z1, Z2, Z3, ECI",
+    "GLN and GLU values exchanged in IP, Pa, Pb, Z1, Z2, Z3, ECI; Pt of unknown source (Levitt LEVM780103 used)",
     "Skewness S divides by n(n - 2) instead of (n - 1)(n - 2)",
     "Kurtosis K sums squared running totals; depends on the order of residues",
     "Sizes in S and K multiplied as 32-bit integers (overflow above 1,292 residues for K)",
@@ -35,8 +35,9 @@ pdc_correction_registry <- data.frame(
     "A custom range that ends after the last residue is ignored instead of truncated",
     "DA and DAnp are A - A(unfolded); the help describes A(unfolded) - A",
     "lnFD divides by N - 1 - x; the help gives N - x",
-    "wCO ignores the sequence separation of the contact order"),
-  status = c(rep("applied", 12), rep("open", 10)),
+    "wCO ignores the sequence separation of the contact order",
+    "I50 of a one-residue group is the value itself; the SI's P75 - P25 gives 0"),
+  status = c(rep("applied", 12), rep("open", 11)),
   stringsAsFactors = FALSE)
 
 pdc_open_corrections <- pdc_correction_registry$id[pdc_correction_registry$status == "open"]

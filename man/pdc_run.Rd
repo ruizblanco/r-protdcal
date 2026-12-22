@@ -68,7 +68,8 @@ distribution and changes with the order of residue types. The skewness
 \code{S} is (n - 1)/n times the published value, the standard sample skewness
 G1; it is still a valid measure of asymmetry. In addition, glutamine and glutamate values are
 exchanged in seven properties (\code{IP}, \code{Pa}, \code{Pb},
-\code{Z1}, \code{Z2}, \code{Z3}, \code{ECI}; \code{DGel} uses \code{ECI});
+\code{Z1}, \code{Z2}, \code{Z3}, \code{ECI}; \code{DGel} uses \code{ECI}),
+and \code{Pt} matches none of the turn scales of its cited source;
 corrected values can be supplied as custom
 \code{properties}. The
 file \file{ENGINE_DISCREPANCIES.md} in the source repository gives the formulas
