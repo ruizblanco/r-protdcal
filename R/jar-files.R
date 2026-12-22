@@ -117,7 +117,11 @@ read_pdc_project <- function(path) {
   headers <- trimws(lines[seq.int(1L, length(lines), by = 2L)])
   values <- trimws(lines[seq.int(2L, length(lines), by = 2L)])
   expected_params <- "parameters(t_cont,s_cont,A%,HydGroup,n,bins,K,SubG):"
-  expected_options <- "options(decimals,harmonicMeanType,geometricMeanType,windexID,datasetType,outputOrder):"
+  # D002: field 2 is the geometric, field 3 the harmonic mean option. The
+  # package writes the names in that order; ProtDCal's own files name them
+  # the other way round. Both are read.
+  expected_options <- "options(decimals,geometricMeanType,harmonicMeanType,windexID,datasetType,outputOrder):"
+  headers[headers == "options(decimals,harmonicMeanType,geometricMeanType,windexID,datasetType,outputOrder):"] <- expected_options
   section_names <- c("directory:", "indices:", "groups:", "invariants:", expected_params, expected_options)
   if (anyDuplicated(headers)) {
     pdc_abort("Project contains a duplicate section.", class = "protdcal_duplicate_section", path = path)

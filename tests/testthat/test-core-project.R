@@ -39,6 +39,10 @@ test_that("a ProtDCal 4.0 project is read with its modifier, settings and order"
   lines[12] <- "2,1,2,4,fasta,true"
   s <- pdc_project_read(project_file(lines))$settings
   expect_identical(c(s$geometric_zero, s$harmonic_zero), c(1L, 2L))
+  # The package's header names the fields in that order; the meaning is the same.
+  lines[11] <- "options(decimals,geometricMeanType,harmonicMeanType,windexID,datasetType,outputOrder):"
+  expect_identical(pdc_project_read(project_file(lines))$settings[c("geometric_zero", "harmonic_zero")],
+                   list(geometric_zero = 1L, harmonic_zero = 2L))
   # D014: only `pdb` selects structures.
   lines[12] <- "2,0,0,4,true,true"
   expect_identical(pdc_project_read(project_file(lines))$input, "fasta")
@@ -75,7 +79,7 @@ test_that("index order, weights, TAE, custom resources and labels follow the 4.0
   expect_identical(lines[1:12], c("directory:", "input", "indices:", "wNc,Mw,A,wCO,", "wNc:", "None,HP,", "wCO:", "Mw,",
                                   "user-defined:", "zz,", "cdk:", "SIK,"))
   expect_identical(tail(lines, 4), c("parameters(t_cont,s_cont,A%,HydGroup,n,bins,K,SubG):", "4.0,8.0,12.5,9.4,3.0,7,5,3",
-                                     "options(decimals,harmonicMeanType,geometricMeanType,windexID,datasetType,outputOrder):",
+                                     "options(decimals,geometricMeanType,harmonicMeanType,windexID,datasetType,outputOrder):",
                                      "-1,0,0,-1,pdb,true"))
   expect_false(any(grepl("\r", readChar(path, file.size(path), useBytes = TRUE), fixed = TRUE)))
   # A 4.0 file names custom resources only; their values come as arguments.

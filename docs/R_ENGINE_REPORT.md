@@ -361,6 +361,6 @@ should be fixed in a 4.5.x release.
 | `test-jar-*.R` | `dev`'s tests of the JAR wrapper, unchanged | partly |
 
 Full suite (`bash .local/suite.sh`, JAR engine ProtDCal 4.5 required): 29 files,
-216 blocks, 6,215 expectations passed, none failed or skipped (after the fourth round of decisions, 2026-12-22).
+216 blocks, 6,217 expectations passed, none failed or skipped (after the fourth round of decisions, 2026-12-22).
 `R CMD check`: one NOTE about the License field, inherited from `dev` (tests inside
 the check: 6,095 passed, 2 skipped where the JAR or the example data are needed).

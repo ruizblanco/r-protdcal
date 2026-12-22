@@ -14,7 +14,10 @@
 pdc_project_functions <- c("DGfold", "DGwat", "DGconf", "DGpack", "ln(kf)", "DGscr", "DGHBd")
 
 pdc_project_params_header <- "parameters(t_cont,s_cont,A%,HydGroup,n,bins,K,SubG):"
-pdc_project_options_header <- "options(decimals,harmonicMeanType,geometricMeanType,windexID,datasetType,outputOrder):"
+# Field 2 of the options sets the geometric and field 3 the harmonic mean
+# option (D002). ProtDCal's own files name them in the opposite order; the
+# JAR does not read the names, and either header is read.
+pdc_project_options_header <- "options(decimals,geometricMeanType,harmonicMeanType,windexID,datasetType,outputOrder):"
 
 pdc_project_default_settings <- function() {
   list(t_cont = 4, s_cont = 8, percent_area = 5, dHSG = 9.4, n = 3, bins = 50L, decimals = -1L,
@@ -285,7 +288,8 @@ pdc_project_read <- function(path, properties = list(), custom_groups = list()) 
     # ProtDCal 4.0: six positional fields.
     o <- pdc_project_keyed(options, c("decimals", "field2", "field3", "windexID", "datasetType", "outputOrder"), "options", path)
     settings$decimals <- pdc_project_number(o$decimals, "decimals", path)
-    # D002: despite the header, field 2 drives the geometric and field 3 the harmonic mean.
+    # D002: field 2 drives the geometric and field 3 the harmonic mean, also
+    # under ProtDCal's header, which names them in the opposite order.
     settings$geometric_zero <- pdc_project_number(o$field2, "options field 2", path)
     settings$harmonic_zero <- pdc_project_number(o$field3, "options field 3", path)
     windex <- pdc_project_number(o$windexID, "windexID", path)

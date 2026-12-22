@@ -59,6 +59,12 @@ test_that("project parser accepts native trailing commas", {
   expect_equal(project$indices, c("Mw", "HP"))
   expect_equal(project$groups, c("ALA", "PRT"))
   expect_equal(project$invariants, c("N1", "Ar"))
+  # D002: the header with the fields in the parser's order is read the same way.
+  lines <- readLines(path)
+  lines[11] <- "options(decimals,geometricMeanType,harmonicMeanType,windexID,datasetType,outputOrder):"
+  writeLines(lines, path)
+  again <- read_pdc_project(path)
+  expect_identical(again[setdiff(names(again), "raw_lines")], project[setdiff(names(project), "raw_lines")])
 })
 
 test_that("project parser rejects missing and malformed sections", {

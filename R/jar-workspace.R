@@ -22,8 +22,8 @@ pdc_render_inputs <- function(plan) {
       if (any(custom)) c("user-defined:", csv(project$indices[custom])),
       "groups:", csv(project$groups), "invariants:", csv(project$invariants),
       "parameters(t_cont,s_cont,A%,HydGroup,n,bins,K,SubG):", sprintf("4.0,8.0,5.0,9.4,3.0,%d,5,3", project$bins),
-      "options(decimals,harmonicMeanType,geometricMeanType,windexID,datasetType,outputOrder):",
-      # Despite the header, field 2 drives the geometric and field 3 the harmonic mean.
+      "options(decimals,geometricMeanType,harmonicMeanType,windexID,datasetType,outputOrder):",
+      # Field 2 drives the geometric and field 3 the harmonic mean (D002).
       sprintf("%d,%d,%d,%d,fasta,true", settings$decimals, settings$geometric_zero, settings$harmonic_zero,
               c(NO = -1L, ES = 4L)[[project$modifier]]))
   }

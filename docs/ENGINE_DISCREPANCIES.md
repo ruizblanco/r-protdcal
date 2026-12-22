@@ -147,7 +147,7 @@ Read in the decompiled 4.5 source `[D]` (class names of package `uclv.camdbir.pr
 - **Engine:** field 2 controls the geometric mean `G`, field 3 the harmonic mean `M`. In `parameter.cfg` the order is geometric, then harmonic, as named. `[P]`
 - **Type:** documentation error or parser bug. **Impact:** only when the two options differ and the group contains zeros.
 - **Resolution:** exchange the names in the header and help; swapping the parser would change old projects.
-- **Decision (2026-12-22):** the parser is kept (field 2 for `G`, field 3 for `M`) and the documentation is corrected (`docs/tables/sm07-means.Rmd`). The header's names are not read by the JAR (`Task` only tests that the line starts with `option`); the package keeps writing the legacy header text and reads and writes the fields in the parser's order. In R the options are named (`geometric_zero`, `harmonic_zero`).
+- **Decision (2026-12-22):** the parser is kept (field 2 for `G`, field 3 for `M`) and the documentation is corrected (`docs/tables/sm07-means.Rmd`). The header's names are not read by the JAR (`Task` only tests that the line starts with `option`), so the package writes the header in the parser's order, `options(decimals,geometricMeanType,harmonicMeanType,...)` (author decision, 2026-12-22), in its project files and in the JAR wrapper's runs, and reads files with either header. In R the options are named (`geometric_zero`, `harmonic_zero`).
 
 ### D003 - Mean option 1 does not print -9999
 - **Source:** Tutorial p. 11 and help *means*: option "PRINT -9999" prints -9999 for an empty group (`G`) or when any element is zero (`M`).

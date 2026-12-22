@@ -86,7 +86,7 @@ Pinned by [tests/testthat/test-jar-native-parameters.R](../tests/testthat/test-j
 | `outputOrder` | ignored | ignored; options field 6 |
 | `t_cont`, `s_cont`, `n`, `percentArea`, `dHSG` | no effect on sequence tags (3D use untested, C07) | `parameter.cfg` ignored; effect of the project values untested |
 
-- The project header calls options fields 2 and 3 `harmonicMeanType,geometricMeanType`, but the engine applies field 2 to the **geometric** and field 3 to the **harmonic** mean.
+- The project header calls options fields 2 and 3 `harmonicMeanType,geometricMeanType`, but the engine applies field 2 to the **geometric** and field 3 to the **harmonic** mean. The engine does not read the names; the package writes the header in the corrected order (`geometricMeanType,harmonicMeanType`) and reads either (D002).
 - Zero policies: `0` skips zeros but still counts them; `1` gives `G = 0` and leaves `M` as in option 0 (the help says `-9999`); `2` removes zeros. An all-zero group gives `G = 0`, `M = -9999`. Out-of-range options are accepted silently and give 0.
 - The file is **positional**: key names are ignored. An extra line shifts all later values **without any message**. A missing line or missing `[Parameter]` line discards the whole file, and a malformed value resets that key; both print an `ERROR` on stderr and exit 0. The engine's built-in default precision is raw doubles, not 3 decimals.
 

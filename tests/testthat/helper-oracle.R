@@ -144,7 +144,7 @@ oracle_project <- function(project, sequences = NULL, pdb = NULL, properties = l
   if (length(project$user_defined)) lines <- c(lines, "user-defined:", csv(project$user_defined))
   lines <- c(lines, extra_sections, "groups:", csv(project$groups), "invariants:", csv(project$invariants),
              "parameters(t_cont,s_cont,A%,HydGroup,n,bins,K,SubG):", paste(parameters, collapse = ","),
-             "options(decimals,harmonicMeanType,geometricMeanType,windexID,datasetType,outputOrder):",
+             "options(decimals,geometricMeanType,harmonicMeanType,windexID,datasetType,outputOrder):",
              paste(options, collapse = ","))
   oracle_write(lines, file.path(root, "projects", "p.proj"))
   run <- oracle_exec(env, root, c("-p", file.path(root, "projects"), "-o", file.path(root, "out")))

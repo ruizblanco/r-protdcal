@@ -96,7 +96,9 @@ lines, \code{modifier:} one modifier, \code{property NAME:} the values
 
 \strong{ProtDCal 4.0 format.} Header and value lines alternate. The
 reader follows the JAR where its help differs: options field 2 is the
-geometric and field 3 the harmonic mean option (D002), only \code{pdb}
+geometric and field 3 the harmonic mean option (D002; files written by the
+package name them in this order, \code{geometricMeanType,harmonicMeanType},
+and files with ProtDCal's reversed header are read the same way), only \code{pdb}
 selects structures (D014), and TAE properties are read from \code{cdk:}
 (D031; \code{cdk indices:} is also accepted).
 

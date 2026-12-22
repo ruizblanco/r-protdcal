@@ -119,25 +119,31 @@ geometric mean of the absolute values.
 ::: {.decision}
 **Decision (2026-12-22).** The project parser is kept: field 2 of the
 options line sets the option of the geometric mean and field 3 that of the
-harmonic mean. The documentation is corrected.
+harmonic mean. The documentation, and the header that the package writes,
+name the fields in that order.
 :::
 
-The header of the options line of every project file, the help page
-*Projects* and the tutorial name the fields
-`decimals,harmonicMeanType,geometricMeanType,...`; both engines read field 2
-for `G` and field 3 for `M`, the order of `parameter.cfg`
-(`geometricMeanOption`, then `armonicMeanOption`). So in
+Both engines read field 2 for `G` and field 3 for `M`, the order of
+`parameter.cfg` (`geometricMeanOption`, then `armonicMeanOption`). The
+package writes project files with the header in the same order:
 
 ```
-options(decimals,harmonicMeanType,geometricMeanType,windexID,datasetType,outputOrder):
+options(decimals,geometricMeanType,harmonicMeanType,windexID,datasetType,outputOrder):
 3,2,0,-1,fasta,true
 ```
 
-the geometric mean uses option 2 and the harmonic mean option 0. The package
-writes this header unchanged, for compatibility with the JAR's files (the JAR
-does not read the names), and reads and writes the fields in the order of
-the parser. In R the options are named: `geometric_zero` and
-`harmonic_zero`.
+Here the geometric mean uses option 2 and the harmonic mean option 0. The
+JAR does not read the names (it only checks that the line starts with
+`option`), so it runs these files unchanged. In R the options are named:
+`geometric_zero` and `harmonic_zero`.
+
+::: {.legacy}
+**Legacy files and documentation.** The header written by ProtDCal's own
+interface, the help page *Projects* and the tutorial name the fields the
+other way round, `decimals,harmonicMeanType,geometricMeanType,...`; field 2
+is nevertheless the geometric mean option. The package reads files with
+either header, with the same meaning.
+:::
 
 ## Worked example
 
