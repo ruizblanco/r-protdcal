@@ -195,12 +195,11 @@ test_that("S and K are the standard G1 and G2, without overflow (D016, D017, D02
   expect_true(is.na(suppressWarnings(46342L * 46340L)))  # what 32-bit sizes would give
 })
 
-test_that("I50 of a one-residue group: the value itself as in ProtDCal 4.0, 0 with D060", {
+test_that("I50 of a one-residue group is the value itself (D060, decided as in ProtDCal)", {
   got <- pdc_calculate(c(a = "W", b = "WA"), c("Mw_NO_PRT_I50", "Mw_NO_PRT_Q1", "Mw_NO_PRT_Q3"))
   expect_identical(got$Mw_NO_PRT_I50, c(186, 115))
-  fixed <- pdc_calculate(c(a = "W", b = "WA"), "Mw_NO_PRT_I50", engine = pdc_engine_r(c(D060 = TRUE)))
-  expect_identical(fixed$Mw_NO_PRT_I50, c(0, 115))
-  expect_identical(got$Mw_NO_PRT_Q3 - got$Mw_NO_PRT_Q1, fixed$Mw_NO_PRT_I50)
+  expect_identical(got$Mw_NO_PRT_Q3[2] - got$Mw_NO_PRT_Q1[2], 115)
+  expect_error(pdc_engine_r(c(D060 = TRUE)), "decided by the author", class = "protdcal_invalid_argument")
 })
 
 test_that("groups hold their residues in sequence order", {

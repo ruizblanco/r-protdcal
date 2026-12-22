@@ -38,7 +38,7 @@ The identifiers (D016, ...) refer to the register of discrepancies,
 | `Q1` | $Q1 = L_{(\lfloor N/4 \rfloor + 1)}$ | Percentile 25. | |
 | `Q2` | $Q2 = L_{(\lfloor N/2 \rfloor + 1)}$ | Percentile 50 (median). | |
 | `Q3` | $Q3 = L_{(\lfloor 3N/4 \rfloor + 1)}$ | Percentile 75. | |
-| `I50` | $I50 = Q3 - Q1$ | Interquartile range; for $N = 1$ see D060 below. | |
+| `I50` | $I50 = Q3 - Q1$; for $N = 1$, $I50 = L_1$ | Interquartile range (D060 below). | |
 | `MX` | $MX = L_{(N)}$ | Maximum. | |
 | `MN` | $MN = L_{(1)}$ | Minimum. | |
 
@@ -139,13 +139,14 @@ smallest value, not the mean of the third and fourth.
 
 ## `I50` of one residue (D060)
 
-::: {.pending}
-**Open: author decision needed.** For a group of one residue both
-percentiles equal that residue's value, so $Q3 - Q1 = 0$. The legacy engine
-returns the value itself (`Statistics.I50` treats one element as a special
-case). The R engine follows the legacy engine; `pdc_engine_r(c(D060 = TRUE))`
-gives 0.
+::: {.decision}
+**Decision (2026-12-22).** `I50` of a group of one residue is that residue's
+value, as in the legacy engine (`Statistics.I50` treats one element as a
+special case).
 :::
+
+Table SM-8's $P_{75} - P_{25}$ would give 0, since for one residue both
+percentiles equal its value; this table supersedes it.
 
 ## Variance in the help pages (D019)
 

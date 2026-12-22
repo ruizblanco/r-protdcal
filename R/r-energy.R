@@ -88,14 +88,15 @@ pdc_energy_index <- function(protein, index, weight, ctx) {
       pdc_klj / 2 * rowSums(lj)
     },
     lnFD = {
-      # D047: the denominator is N - 1 - x in ProtDCal 4.0 (help: N - x),
-      # x = 1 for the terminal residues and 2 for the others.
+      # The denominator N - 1 - x, x = 1 for the terminal residues and 2 for
+      # the others, is the number of residues in the sum; SI Table SM-3 writes
+      # it N - x with x = 2 or 3. The help page's N - x is superseded (D047).
       d <- pdc_ca_distances(protein)
       sep <- abs(row(d) - col(d))
       fd <- sep / d^3
       fd[sep <= 1L] <- 0
       x <- ifelse(seq_len(n) %in% c(1L, n), 1, 2)
-      -rowSums(fd) / (n - (if (ctx$fix[["D047"]]) 0 else 1) - x)
+      -rowSums(fd) / (n - 1 - x)
     },
     "Gc(F)" = {
       # The help's formula; ProtDCal 4.0 has no Gc(F) (projects refuse it; IDL prints 0, D044).

@@ -14,29 +14,30 @@ source("_setup.R")
 
 # Table SM-4 of the supporting information. The legacy engine (ProtDCal JAR
 # 4.0 and 4.5) has exactly these values for the eleven properties it defines
-# (register: "Verified agreement"); Vm and At it does not define (D013).
+# (register: "Verified agreement"). SM-4's columns Vm and At are dropped
+# (D013, decided).
 sm4 <- utils::read.table(header = TRUE, check.names = FALSE, text = "
-code Mw HP IP ECI Vm Z1 Z2 Z3 ISA At Pa Pb Pt
-ALA 71 1.8 6.01 0.05 88.6 0.07 -1.73 0.09 62.9 281.103 1.29 0.9 0.78
-ARG 156 -4.5 10.76 1.69 173.4 2.88 2.52 -3.44 52.98 642.81 0.96 0.99 0.88
-ASN 114 -3.5 5.41 1.31 114.1 3.22 1.45 0.84 17.87 424.35 0.9 0.76 1.28
-ASP 115 -3.5 2.77 1.25 111.1 3.64 1.13 2.36 18.46 414.11 1.04 0.72 1.41
-CYS 103 2.5 5.07 0.15 108.5 0.71 -0.97 4.13 78.51 349.851 1.11 0.74 0.8
-GLN 128 -3.5 3.22 1.31 143.8 3.08 0.39 -0.07 19.53 510.436 1.44 0.75 1
-GLU 129 -3.5 5.65 1.36 138.4 2.18 0.53 -1.14 30.19 496.493 1.27 0.8 0.97
-GLY 57 -0.4 5.97 0.02 60.1 2.23 -5.36 0.3 19.93 216.465 0.56 0.92 1.64
-HIS 137 -3.2 7.59 0.56 153.2 2.41 1.74 1.11 87.38 531.47 1.22 1.08 0.69
-ILE 113 4.5 6.02 0.09 166.7 -4.44 -1.68 -1.03 149.77 461.549 0.97 1.45 0.51
-LEU 113 3.8 5.98 0.01 166.7 -4.19 -1.03 -0.98 154.35 474.874 1.3 1.02 0.59
-LYS 128 -3.9 9.74 0.53 168.6 2.84 1.41 -3.14 102.78 537.414 1.23 0.77 0.96
-MET 131 1.9 5.74 0.34 162.9 -2.49 -0.27 -0.41 132.22 513.692 1.47 0.97 0.39
-PHE 147 2.8 5.48 0.14 189.9 -4.92 1.3 0.45 189.42 595.661 1.07 1.32 0.58
-PRO 97 -1.6 6.48 0.16 112.7 -1.22 0.88 2.23 122.35 369.134 0.52 0.64 1.91
-SER 87 -0.8 5.68 0.56 89 1.96 -1.63 0.57 19.75 322.375 0.82 0.95 1.33
-THR 101 -0.7 5.87 0.65 116.1 0.92 -2.09 -1.4 59.44 376.294 0.82 1.21 1.03
-TRP 186 -0.9 5.89 1.08 227.8 -4.75 3.65 0.85 179.16 718.156 0.99 1.14 0.75
-TYR 163 -1.3 5.66 0.72 193.6 -1.39 2.32 0.01 132.16 630.633 0.72 1.25 1.05
-VAL 99 4.2 5.97 0.07 140 -2.69 -2.53 -1.29 120.91 400.581 0.91 1.49 0.47
+code Mw HP IP ECI Z1 Z2 Z3 ISA Pa Pb Pt
+ALA 71 1.8 6.01 0.05 0.07 -1.73 0.09 62.9 1.29 0.9 0.78
+ARG 156 -4.5 10.76 1.69 2.88 2.52 -3.44 52.98 0.96 0.99 0.88
+ASN 114 -3.5 5.41 1.31 3.22 1.45 0.84 17.87 0.9 0.76 1.28
+ASP 115 -3.5 2.77 1.25 3.64 1.13 2.36 18.46 1.04 0.72 1.41
+CYS 103 2.5 5.07 0.15 0.71 -0.97 4.13 78.51 1.11 0.74 0.8
+GLN 128 -3.5 3.22 1.31 3.08 0.39 -0.07 19.53 1.44 0.75 1
+GLU 129 -3.5 5.65 1.36 2.18 0.53 -1.14 30.19 1.27 0.8 0.97
+GLY 57 -0.4 5.97 0.02 2.23 -5.36 0.3 19.93 0.56 0.92 1.64
+HIS 137 -3.2 7.59 0.56 2.41 1.74 1.11 87.38 1.22 1.08 0.69
+ILE 113 4.5 6.02 0.09 -4.44 -1.68 -1.03 149.77 0.97 1.45 0.51
+LEU 113 3.8 5.98 0.01 -4.19 -1.03 -0.98 154.35 1.3 1.02 0.59
+LYS 128 -3.9 9.74 0.53 2.84 1.41 -3.14 102.78 1.23 0.77 0.96
+MET 131 1.9 5.74 0.34 -2.49 -0.27 -0.41 132.22 1.47 0.97 0.39
+PHE 147 2.8 5.48 0.14 -4.92 1.3 0.45 189.42 1.07 1.32 0.58
+PRO 97 -1.6 6.48 0.16 -1.22 0.88 2.23 122.35 0.52 0.64 1.91
+SER 87 -0.8 5.68 0.56 1.96 -1.63 0.57 19.75 0.82 0.95 1.33
+THR 101 -0.7 5.87 0.65 0.92 -2.09 -1.4 59.44 0.82 1.21 1.03
+TRP 186 -0.9 5.89 1.08 -4.75 3.65 0.85 179.16 0.99 1.14 0.75
+TYR 163 -1.3 5.66 0.72 -1.39 2.32 0.01 132.16 0.72 1.25 1.05
+VAL 99 4.2 5.97 0.07 -2.69 -2.53 -1.29 120.91 0.91 1.49 0.47
 ")
 stopifnot(identical(sm4$code, pdc_aa3))
 
@@ -141,21 +142,8 @@ engine by supplying the legacy column as a custom property, and the other way
 round.
 :::
 
-## `Vm` and `At` (D013)
-
-SM-4 also lists the residue volume `Vm` (Zamyatin 1972) and the solvent
-accessible area of the fully exposed residue `At`. Neither engine defines
-them: the JAR reports them as undefined and the R engine refuses them.
-
-::: {.pending}
-**Open: author decision needed.** Whether the R engine should define `Vm`
-and `At` with the values of SM-4, reproduced below. Neither column has been
-checked against its source.
-:::
-
-```{r undefined}
-md_table(data.frame(Residue = pdc_aa3, Vm = num(sm4$Vm), At = num(sm4$At)), align = c("l", "r", "r"))
-```
+SM-4 also has columns `Vm` and `At`, which no version of ProtDCal defines;
+they are not part of the R engine (D013).
 
 ## Other residue properties
 
@@ -187,8 +175,6 @@ are described in a later table.
   information).
 - Levitt, M. (1978) Conformational preferences of amino acids in globular
   proteins. *Biochemistry*, 17, 4277-4285.
-- Zamyatin, A.A. (1972) Protein volume in solution. *Prog. Biophys. Mol.
-  Biol.*, 24, 107-123.
 - Kawashima, S. and Kanehisa, M. (2000) AAindex: amino acid index database.
   *Nucleic Acids Res.*, 28, 374. (Entries KYTJ820101, LEVM780101,
   LEVM780102, LEVM780103, LEVM780106.)

@@ -173,19 +173,19 @@ and its IDL give identical values (tested), which the JAR does not guarantee
 | D052 | applied | wRWCO is not calculated |
 | D007 | applied | KH<m> gives 0 for proteins shorter than m (IDL); IB loses proteins of one to three residues (R: unmodified value where the operator cannot be applied) |
 | D028 | applied | GR leaves x_i undivided when its neighbours sum to exactly 1 |
-| D029 | applied | IB counts a zero vicinity sum as 1 (R: unmodified value, 0; to confirm) |
+| D029 | applied | IB counts a zero vicinity sum as 1 (R: unmodified value, 0) |
 | D001 | open | Information content uses k + 1 bins (the maximum gets its own bin) |
 | D015 | open | N1 and N3 sum signed values instead of absolute values |
 | D024 | open | Geometric mean of a negative product: signed root instead of undefined |
 | D030 | open | A custom range that ends after the last residue is ignored instead of truncated |
 | D039 | open | DA and DAnp are A - A(unfolded); the help describes A(unfolded) - A |
-| D047 | open | lnFD divides by N - 1 - x; the help gives N - x |
 | D036 | open | wCO ignores the sequence separation of the contact order |
-| D060 | open | I50 of a one-residue group is the value itself; the SI's P75 - P25 gives 0 |
 
 D004 (AC and GR keep the value of residues without a neighbour), D005 (KH:
 square root of the geometric mean of each segment) and D006 (IB factor
-(N - 1)/2, the per-residue form of SM-10) were decided as intended: the R
+(N - 1)/2, the per-residue form of SM-10), D047 (lnFD divides by N - 1 - x,
+as in SI Table SM-3) and D060 (I50 of one residue is its value) were decided
+as intended: the R
 engine keeps ProtDCal's behaviour without a switch, and asking for one is an
 error that says so. Two general rules decided by the author apply to all
 modifiers and residue-level formulas (register, "Rules decided by the
@@ -295,15 +295,18 @@ Summary of `ARCHITECTURE.md`:
 
 ## 6. Decisions for the author
 
-**Confirm the applied corrections**: D016, D017, D018, D026, D027 (sequence
-statistics and tables), D032, D033, D034 (chain and secondary-structure
-handling), D040 (`SUP`), D044 (`Gc(F)`), D050 (`wCLQ`), D052 (`wRWCO`).
+**Decided so far (2026-12-22)**: D004, D005, D006, D007, D013, D016, D017,
+D018 (with `ECI` and `Pt`), D027, D028, D029, D047, D060, and the two general
+rules (register header); documented in `docs/tables/`.
 
-**Decide the open corrections**: D001 (information-content bins), D004 (AC/GR
-at chain ends), D005 (KH root), D006 (IB factor), D015 (signed N1/N3), D024
-(geometric mean of negative products), D030 (custom ranges past the end),
-D036 (`wCO` without sequence separation), D039 (sign of `DA`, `DAnp`), D047
-(`lnFD` denominator).
+**Confirm the applied corrections**: D026 (`NA` for undefined), D032, D033,
+D034 (chain and secondary-structure handling), D040 (`SUP`), D044 (`Gc(F)`),
+D050 (`wCLQ`), D052 (`wRWCO`).
+
+**Decide the open corrections**: D001 (information-content bins), D015
+(signed N1/N3), D024 (geometric mean of negative products), D030 (custom
+ranges past the end), D036 (`wCO` without sequence separation), D039 (sign of
+`DA`, `DAnp`).
 
 **Constants and formulas** where the help and the JAR disagree: D042 (kw),
 D045 (kel and the radius), D046 (kLJ), D043 (W(F) gate on residue i), D051
@@ -357,6 +360,6 @@ should be fixed in a 4.5.x release.
 | `test-jar-*.R` | `dev`'s tests of the JAR wrapper, unchanged | partly |
 
 Full suite (`bash .local/suite.sh`, JAR engine ProtDCal 4.5 required): 29 files,
-212 blocks, 6,135 expectations passed, none failed or skipped (after the second round of decisions, 2026-12-22).
+212 blocks, 6,136 expectations passed, none failed or skipped (after the third round of decisions, 2026-12-22).
 `R CMD check`: one NOTE about the License field, inherited from `dev` (tests inside
 the check: 6,095 passed, 2 skipped where the JAR or the example data are needed).

@@ -42,7 +42,7 @@
 | D009 | Failures reported as success | implementation bug | incomplete output | confirmed |
 | D011 | Labels of the means | documentation error (SI) | none, but easy to misread | confirmed |
 | D012 | `parameter.cfg` is positional | undocumented | precision, options | confirmed |
-| D013 | `Vm`, `Anp`, `At` undefined | documentation error or omission | missing descriptors | confirmed |
+| D013 | `Vm`, `Anp`, `At` undefined | documentation error or omission | missing descriptors | confirmed; `Vm`, `At` dropped (decided) |
 | D014 | Project and command-line options | documentation error | labels, input type | mixed |
 | D019 | Other formula errors in the sources | documentation error | none | confirmed |
 | D020 | Percentile rounding | ambiguous source | `Q1`-`Q3`, `I50` | confirmed |
@@ -53,7 +53,7 @@
 | D025 | Custom property names starting with `w` | implementation bug | IDL runs abort | confirmed |
 | D026 | -9999 is both a value and a code | undocumented | custom properties; results equal to -9999 | confirmed |
 | D028 | `GR` keeps x when the neighbours sum to exactly 1 | implementation bug | rare `GR` values | confirmed, corrected per the modifier rule |
-| D029 | `IB` next to zero values | undocumented | `IB` of indices with zeros | confirmed, rule read in the source; R engine per the modifier rule |
+| D029 | `IB` next to zero values | undocumented | `IB` of indices with zeros | confirmed, rule read in the source; decided: modifier rule |
 | D030 | Custom range ending after the last residue | undocumented | custom groups, short proteins | confirmed |
 | D031 | TAE section of projects is `cdk:`, not `cdk indices:` | documentation error | TAE in projects | confirmed |
 | D032 | Chains other than `A` counted twice | implementation bug | every descriptor of `PRT`, residue and property groups of such structures | confirmed |
@@ -71,7 +71,7 @@
 | D044 | `Gc(F)` is not calculated; the catalog's `DGc(F)` is a residue `DGconf` | implementation gap | `Gc(F)` | confirmed |
 | D045 | `DGel`: kel = 7.607573 and the radius of gyration | documentation differs | `DGel` (its `ECI` values also D018) | confirmed |
 | D046 | `DGLJ`: kLJ = 63.9809 | documentation differs | `DGLJ` | confirmed |
-| D047 | `lnFD` divides by N - 1 - x | help page differs; the SI agrees with the engine | `lnFD` | confirmed |
+| D047 | `lnFD` divides by N - 1 - x | help page differs; the SI agrees with the engine | `lnFD` (help only) | confirmed; closed (decided: the engine and the SI) |
 | D048 | `wDHBd`: the bond search stops at the first bond of either kind | implementation bug, with D038 | `wDHBd`, `DGHBd` and the functions that contain it | confirmed, reproduced exactly |
 | D049 | Project functions: constants and formulas of 4.0 | documentation differs | `DGfold`, `DGwat`, `DGconf`, `DGpack`, `ln(kf)`, `DGscr`, `DGHBd` | formulas read in the source |
 | D050 | `wCLQ` divides by the connected pairs only | implementation bug | `wCLQ` | confirmed |
@@ -84,7 +84,7 @@
 | D057 | `DGpack`, `DGfold`, `DGscr`: torsion constant applied twice, electrostatic term uses r_i^2 | implementation bug | `DGpack`, `DGfold`, `DGscr` | from the source |
 | D058 | Modifiers lose structures with more than one chain in IDL runs | implementation bug | `AC`, `GR`, `IB`, `ES` (lost), `KH` (0) on multi-chain structures | confirmed |
 | D059 | Per-residue weights shifted from `NumAtoms` on; pair weight `Ap` mixes two formulas | implementation bug | weighted 3D indices with `NumAtoms`, `DHf`, `Ap`, `TopDist`, `Psi`, `Phi` | confirmed |
-| D060 | `I50` of a one-residue group is the value itself | documentation differs | `I50` of groups with one residue | confirmed |
+| D060 | `I50` of a one-residue group is the value itself | documentation differs | `I50` of groups with one residue | confirmed, decided: the engine is intended |
 
 ## Causes in the source code
 
@@ -315,8 +315,8 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Engine:** absolute values are summed. A pair with S = 0 contributes as if S were 1, but residues whose own S is 0 get 0 instead, except one residue beside each block of nonzero values, on the side toward the centre of the protein. Example (custom index A = 0, R = 3, divided by 3.5): `RAAAAAAA` gives 1/3, 1/3 + 1/sqrt(3), 1/sqrt(3) + 1, 0, 0, 0, 0, 0; `AARAAAAA` gives 0, 1/sqrt(3) + 1/3, 2/3, 1/3 + 1/sqrt(3), 1/sqrt(3) + 1, 0, 0, 0. An all-zero protein gives 0. `[E]`
 - **Type:** undocumented. **Cause (source `[D]`):** the zero test and the formula use different windows; see "Causes in the source code".
 - **R engine:** reproduces the first example and gives 1/sqrt(3) to the first residue of the second; in `[Q]` about 0.1% of the cells differ, all `Gw(U)` with `IB` (`Gw(U)` is 0 for residues without water molecules).
-- **R engine (modifier rule, 2026-12-22):** where a sum S in the residue's formula is 0 the formula cannot be applied, and the residue keeps its unmodified value. That value is 0, because each such S contains x_i. So only residues whose sums are all non-zero get a formula value: `RAAAAAAA` gives 3.5 (1/3, 0, 0, ...), `AARAAAAA` 3.5 (0, 0, 2/3, 0, ...). The JAR's values for the zero residues beside a non-zero block (S = 0 counted as 1) are not reproduced. This applies the rule to zero sums; the author may confirm or choose another definition. `[E]`
-- **Resolution:** author decision on the intended definition for zero sums.
+- **R engine (modifier rule, 2026-12-22):** where a sum S in the residue's formula is 0 the formula cannot be applied, and the residue keeps its unmodified value. That value is 0, because each such S contains x_i. So only residues whose sums are all non-zero get a formula value: `RAAAAAAA` gives 3.5 (1/3, 0, 0, ...), `AARAAAAA` 3.5 (0, 0, 2/3, 0, ...). The JAR's values for the zero residues beside a non-zero block (S = 0 counted as 1) are not reproduced. `[E]`
+- **Decision (2026-12-22):** confirmed by the author: zero sums are an edge case of the modifier rule. Documented in `docs/tables/sm10-modifiers.Rmd`.
 
 ### D030 - Custom range ending after the last residue
 - **Source:** help *User groups* describes ranges of positions; the case of a protein shorter than the range is not described.
@@ -350,6 +350,7 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Source:** SI Table SM-4 (`Vm`, `At`), help *Projects* and Tutorial p. 23 (all three).
 - **Engine:** reported as not defined and absent from the JAR's index list. `[X]`, `[C]`
 - **Type:** documentation error or omission in v4.0. **Impact:** older projects lose these columns; see also D008.
+- **Decision (2026-12-22):** `Vm` and `At` are dropped entirely: the R engine does not define them and its documentation (`docs/tables/sm04-residue-properties.Rmd`) omits them, with a one-line note. The JAR wrapper keeps cataloguing them as unavailable in the legacy engine, so that a request gets a specific error. `Anp` is not affected by this decision.
 
 ### D014 - Project and command-line options
 - `datasetType`: help and Tutorial say `true` = PDB, `false` = FASTA. Both read FASTA in the tests; only `pdb` switches. `[C]` (*suspected*: PDB input is untested.)
@@ -461,7 +462,8 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Source:** help *lnFD*: lnFD_i = −Σ_{|j−i|>1} |j−i| / d_ij³ / (N − x), x = 1 for the terminal residues and 2 for the others.
 - **Engine:** the denominator is N − 1 − x; d_ij is the C-alpha distance (the help calls it topological). Exact for five proteins. `[S]`
 - **SI Table SM-3** defines x as 2 for the terminal residues and 3 for the others, so its N − x equals the engine's N − 1 − x: N − x is the number of residues j in the sum (all but i and its neighbours). Only the help page differs. (Found 2026-12-22.)
-- **Type:** help page differs from the SI and the engine. **R engine:** N − 1 − x; the open correction `D047` gives the help's N − x. Pending author decision; the SI supports the engine.
+- **Type:** help page differs from the SI and the engine.
+- **Decision (2026-12-22):** closed in favour of the engine and the SI. **R engine:** N − 1 − x, without a switch; the help page is superseded.
 
 ### D048 - `wDHBd`: the bond search stops at the first bond of either kind
 - **Source:** help *wDHBd*: ΔHbd_i = ω_i (δ_N + δ_O), δ_X = 0.5 when the backbone atom X has no accessible area and no hydrogen bond.
@@ -552,7 +554,7 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Engine:** `I50` of a group with one residue is the residue's value (`Mw_NO_PRT_I50` of the sequence `W` is 186); `Q1`, `Q2`, `Q3` are that value too. `[Q]` (the one-residue protein of the parity test), `[E]`
 - **Source code `[D]`:** `Statistics.I50` returns `array.get(0)` when the group has one element, before computing Q3 - Q1.
 - **Type:** documentation differs (a deliberate special case in the code, not described anywhere). **Impact:** `I50` of every group with exactly one residue: residue-type groups of a rare residue, short custom ranges, one-residue proteins.
-- **R engine:** follows 4.0; the open correction `D060` gives the SI's 0 (`pdc_engine_r(c(D060 = TRUE))`). Pending author decision.
+- **Decision (2026-12-22):** the value itself is intended. **R engine:** follows 4.0, without a switch; documented in `docs/tables/sm08-statistical-invariants.Rmd`.
 ### D022 - Residue-type groups accept few operators
 - **Source:** any index, group and operator can be combined (Paper pp. 5-6).
 - **Engine:** for an unmodified built-in index, residue-type groups give only `N1`-`N3`; other requests vanish without a message. Exceptions: `W(U)`, custom properties and `ES` accept every operator. `Gw(U)` additionally gives nothing for ALA, CYS, GLY, ILE, LEU, MET, PHE, PRO, VAL, `ALR` and `UFR`. `[X]` and test-jar-native-plan.R, which checks all 26,496 combinations of 18 indices.

@@ -110,12 +110,13 @@ $n^2 (n-1)/(n+1)$ with $L$ in place of $S$; it is superseded.
   applied and the residue keeps $L_i$ (rule 1). That value is 0, because
   every sum in the formula of residue $i$ contains $|L_i|$.
 
-::: {.pending}
-**To confirm.** Treating zero sums as an edge case is an application of rule
-1 by the package; the author may prefer another definition. Both engines also
-sum absolute values, which keeps $S \ge 0$; Table SM-10 writes $S_i$ without
-absolute values.
+::: {.decision}
+**Decision (2026-12-22).** Zero sums are an edge case of rule 1: the residue
+keeps its unmodified value.
 :::
+
+Both engines sum absolute values, which keeps $S \ge 0$; Table SM-10 writes
+$S_i$ without absolute values.
 
 ::: {.legacy}
 **Legacy engine (D007, D029).**

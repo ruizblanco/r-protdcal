@@ -13,7 +13,7 @@
 pdc_correction_registry <- data.frame(
   id = c("D018", "D016", "D017", "D027", "D026", "D032", "D033", "D034", "D040", "D044", "D050", "D052",
          "D007", "D028", "D029",
-         "D001", "D015", "D024", "D030", "D039", "D047", "D036", "D060"),
+         "D001", "D015", "D024", "D030", "D039", "D036"),
   subject = c(
     "GLN and GLU values exchanged in IP, Pa, Pb, Z1, Z2, Z3, ECI; Pt of unknown source (Levitt LEVM780103 used)",
     "Skewness S divides by n(n - 2) instead of (n - 1)(n - 2)",
@@ -29,16 +29,14 @@ pdc_correction_registry <- data.frame(
     "wRWCO is not calculated (sums 0, other invariants -9999)",
     "KH<m> gives 0 for proteins shorter than m (IDL); IB loses proteins of one to three residues",
     "GR leaves x_i undivided when its neighbours at distance k sum to exactly 1",
-    "IB counts a zero vicinity sum as 1 and tests zeros on another window than it uses",
+    "IB counts a zero vicinity sum as 1 and tests zeros on another window than it uses (R: unmodified value, 0)",
     "Information content uses k + 1 bins (the maximum gets its own bin)",
     "N1 and N3 sum signed values instead of absolute values",
     "Geometric mean of a negative product: signed root instead of undefined",
     "A custom range that ends after the last residue is ignored instead of truncated",
     "DA and DAnp are A - A(unfolded); the help describes A(unfolded) - A",
-    "lnFD divides by N - 1 - x; the help gives N - x",
-    "wCO ignores the sequence separation of the contact order",
-    "I50 of a one-residue group is the value itself; the SI's P75 - P25 gives 0"),
-  status = c(rep("applied", 15), rep("open", 8)),
+    "wCO ignores the sequence separation of the contact order"),
+  status = c(rep("applied", 15), rep("open", 6)),
   stringsAsFactors = FALSE)
 
 pdc_open_corrections <- pdc_correction_registry$id[pdc_correction_registry$status == "open"]
@@ -47,7 +45,9 @@ pdc_open_corrections <- pdc_correction_registry$id[pdc_correction_registry$statu
 # one: the R engine keeps it and only the documentation changes (docs/tables).
 pdc_decided_as_engine <- c(D004 = "residues without a neighbour at distance k keep their value in AC and GR",
                            D005 = "each KH segment contributes the square root of its geometric mean",
-                           D006 = "IB has the factor (N - 1)/2: each pair is counted for both residues")
+                           D006 = "IB has the factor (N - 1)/2: each pair is counted for both residues",
+                           D047 = "lnFD divides by N - 1 - x, as in SI Table SM-3 (x = 2 or 3 there)",
+                           D060 = "I50 of a one-residue group is the residue's value")
 
 #' Known errors of ProtDCal 4.0 and the corrections of the R engine
 #'

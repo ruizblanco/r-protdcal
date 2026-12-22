@@ -112,9 +112,9 @@ pdc_aggregate <- function(x, specs, ctx) {
       Q1 = pdc_quartile(get("sorted"), 0.25),
       Q2 = pdc_quartile(get("sorted"), 0.5),
       Q3 = pdc_quartile(get("sorted"), 0.75),
-      # ProtDCal 4.0 gives the value itself for a group of one residue (D060;
-      # the SI's P75 - P25 gives 0).
-      I50 = if (n == 1L && !ctx$fix[["D060"]]) x[1L, ] else get("Q3") - get("Q1"),
+      # A group of one residue gives the value itself (D060, decided as in
+      # ProtDCal; Q3 - Q1 would give 0).
+      I50 = if (n == 1L) x[1L, ] else get("Q3") - get("Q1"),
       MN = get("sorted")[1L, ],
       MX = get("sorted")[n, ],
       RA = get("MX") - get("MN"),
