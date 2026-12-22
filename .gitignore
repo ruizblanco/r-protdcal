@@ -72,3 +72,4 @@ venv/
 .DS_Store
 Thumbs.db
 desktop.ini
+tests/testthat/_problems/
