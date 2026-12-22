@@ -62,7 +62,7 @@ rendered (`Rscript docs/tables/render.R`, output in `docs/tables/_html`).
 | SM-8 | Statistical invariants | [sm08-statistical-invariants](sm08-statistical-invariants.html) | D016, D017, D027, D060 decided; D019, D020 documented |
 | SM-9 | Information content `MI`, `TI`, `SI` | [sm09-information](sm09-information.html) | D001 decided (corrected) |
 | SM-10 | Modifiers (`AC`, `GR`, `KH`, `ES`, `IB`) | [sm10-modifiers](sm10-modifiers.html) | D004, D005, D006 decided (the legacy engine is intended); D007, D028, D029 decided (modifier rule); D058 decided (each chain separately) |
-| SM-11 | Groups | to do | D022, D030, D032-D034, D040, D041 |
+| SM-11 | Groups | [sm11-groups](sm11-groups.html) | D022 decided (every combination; trivial columns removed on request); D030, D032-D034, D040, D041 to do |
 
 Entries that concern only the files, labels or messages of the legacy engine
 (for example D008-D012, D014, D021, D023, D025, D026, D031, D054, D055) have no

@@ -195,8 +195,15 @@ author").
 Applied corrections cannot be switched off (`pdc_engine_r(c(D018 = FALSE))` is
 an error that points to the JAR engine). The decided corrections are
 documented table by table in `docs/tables/` (R Markdown counterparts of the
-SI tables, with notes on the legacy engine); SM-4, SM-6 to SM-10 are written. Open corrections are switched on with
+SI tables, with notes on the legacy engine); SM-4, SM-6 to SM-11 are written. Open corrections are switched on with
 `pdc_engine_r(corrections = c(D030 = TRUE))`.
+
+D022 (decided): the R engine calculates every combination of index,
+modifier, group and invariant, from tags and from projects, where the JAR
+leaves an undocumented list of combinations out. Trivial columns, without
+any defined value or with all defined values equal for the proteins
+calculated, are removed on request: `pdc_calculate(..., drop_trivial = TRUE)`
+or `pdc_trivial_columns()` (also for results of `pdc_run()`).
 
 Constants and rules recovered from the JAR where it differs from the help
 (kw 0.295857, kel 7.607573 with the radius of gyration, kLJ 63.9809, knp
@@ -300,8 +307,8 @@ Summary of `ARCHITECTURE.md`:
 ## 6. Decisions for the author
 
 **Decided so far (2026-12-22)**: D001, D002, D003, D004, D005, D006, D007,
-D011, D013, D015, D016, D017, D018 (with `ECI` and `Pt`), D024, D027, D028,
-D029, D047, D058, D060, and the two general rules (register header);
+D011, D013, D015, D016, D017, D018 (with `ECI` and `Pt`), D022, D024, D027,
+D028, D029, D047, D058, D060, and the two general rules (register header);
 documented in `docs/tables/`.
 
 **Confirm the applied corrections**: D026 (`NA` for undefined), D032, D033,
@@ -361,6 +368,6 @@ should be fixed in a 4.5.x release.
 | `test-jar-*.R` | `dev`'s tests of the JAR wrapper, unchanged | partly |
 
 Full suite (`bash .local/suite.sh`, JAR engine ProtDCal 4.5 required): 29 files,
-216 blocks, 6,217 expectations passed, none failed or skipped (after the fourth round of decisions, 2026-12-22).
+217 blocks, 6,230 expectations passed, none failed or skipped (after the D022 decision, 2026-12-22).
 `R CMD check`: one NOTE about the License field, inherited from `dev` (tests inside
 the check: 6,095 passed, 2 skipped where the JAR or the example data are needed).

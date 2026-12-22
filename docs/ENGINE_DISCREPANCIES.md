@@ -47,7 +47,7 @@
 | D019 | Other formula errors in the sources | documentation error | none | confirmed |
 | D020 | Percentile rounding | ambiguous source | `Q1`-`Q3`, `I50` | confirmed |
 | D021 | `t_cont` and `s_cont` exchanged on a help page | documentation error | user settings for 3D | suspected |
-| D022 | Residue groups accept few operators | undocumented | missing descriptors | confirmed |
+| D022 | Residue groups accept few operators | undocumented (decided: R engine calculates all, trivial columns removed on request) | missing descriptors | confirmed, decided |
 | D023 | Custom properties shadowed by hidden names | undocumented | custom properties | suspected |
 | D024 | `G` of negative values | ambiguous source (decided: the engine is intended) | `G` of signed indices | confirmed, decided |
 | D025 | Custom property names starting with `w` | implementation bug | IDL runs abort | confirmed |
@@ -572,6 +572,8 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Type:** undocumented. Deliberate: the JAR contains explicit lists of restricted indices and operators (`Environment.restrictedIDX2DNames`, `restrictedProcInvNames`), presumably because the values are constant within one residue type.
 - **Refined (R engine work, IDL and projects):** the restriction concerns only the modifier `NO` and the 15 property indices plus `Gs(U)`. `Gw(U)`, `W(U)`, TAE and custom properties give every invariant on residue groups, and so does every index with `AC`, `GR`, `KH`, `IB` or `ES`. `Gw(U)` gives nothing at all for the residue types without water molecules and for `ALR`, `UFR`, with `NO` only. `[Q]` (test-core-project.R)
 - **R engine:** calculates these combinations when asked by tag; the expansion of a project keeps them.
+- **Decision (2026-12-22):** the restriction aimed to prevent trivial combinations, but its list was never documented and would be hard to maintain as indices, modifiers or invariants are added. The R engine calculates every combination, from tags and from projects, and instead offers to remove trivial columns by their values: `pdc_calculate(..., drop_trivial = TRUE)` (names in the attribute `trivial`) or `pdc_trivial_columns(x)` for any result of `pdc_calculate()` or `pdc_run()`. A column is trivial when it has no defined value (`NA`, -9999), or when its defined values are all equal within a relative tolerance of 1e-10; with one protein only empty columns are trivial. Documented in `docs/tables/sm11-groups.Rmd`, with the legacy list and the dependence on the data set. `[E]` (test-core-engines.R)
+- **Comparison:** on 20 random sequences (SM-11 worked example, 420 columns), 113 of the 114 combinations left out by the JAR are trivial; the exception is `G` of an index negative for the residue type (`HP_NO_TRP_G`, its sign follows the parity of the count, D024); `I50` of a residue type is not trivial either when a protein has only one such residue (D060). 23 further columns are trivial only in that data set (for example `MX`, `MN` over `PRT` when every protein contains every residue type). The JAR keeps `N1`-`N3` over residue types, which vary with the count.
 
 ### D023 - Hidden built-in names
 - **Source:** help *User properties* does not mention reserved names.

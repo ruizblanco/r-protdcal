@@ -18,7 +18,7 @@ descriptors of its share of the proteins.
 \usage{
 pdc_calculate(x, descriptors = NULL, project = NULL, engine = pdc_engine_r(),
               properties = list(), groups = list(), settings = list(),
-              workers = 1L, cluster = NULL)
+              workers = 1L, cluster = NULL, drop_trivial = FALSE)
 
 pdc_catalog_r(type = c("index", "modifier", "group", "invariant", "weight"))
 
@@ -64,6 +64,11 @@ pdc_read_pdb(paths)
   since each chunk starts Java.}
 \item{cluster}{Optional cluster from \code{parallel::makeCluster()}, used
   instead of \code{workers}.}
+\item{drop_trivial}{\code{TRUE} removes the columns that carry no
+  information about these proteins: without any defined value, or with all
+  defined values equal (see \code{\link{pdc_trivial_columns}}, which also
+  explains why this depends on the proteins calculated together). Their
+  names are kept in the attribute \code{trivial}.}
 \item{type}{Catalog part to list.}
 \item{tags}{Descriptor tags to parse.}
 \item{paths}{File or directory paths.}
@@ -93,7 +98,9 @@ surface areas of folded proteins differ (D038), and so do the indices built
 on them. Where 4.0 fails (for example \code{IB} on proteins of two or three
 residues, or \code{KH<m>} on proteins shorter than m) the R engine returns
 the values its definition gives. It calculates every combination of index,
-group and invariant, including those 4.0 leaves out of its output.
+group and invariant, including those 4.0 leaves out of its output (D022);
+\code{drop_trivial = TRUE} removes the columns that turn out constant or
+empty for the proteins calculated.
 
 \strong{Structures.} The R engine calculates every structure index and
 group, and allows weighted contact indices such as \code{wNc(HP)}. The JAR
@@ -107,7 +114,9 @@ descriptor in the requested order (then one per project function), and the
 attribute \code{engine}: a list naming the engine (\code{"r"} or
 \code{"jar"}) with its provenance, for the R engine its corrections, for the
 JAR engine the fingerprints of the JAR and of Java and of each run's input
-and output. Undefined values are \code{NA} with either engine.
+and output. Undefined values are \code{NA} with either engine. With
+\code{drop_trivial = TRUE}, the attribute \code{trivial} names the columns
+removed.
 \code{pdc_catalog_r()}: a data frame of
 identifiers. \code{pdc_parse_descriptors()}: a data frame with one row per tag
 and its parts. \code{pdc_read_fasta()}: a named character vector.

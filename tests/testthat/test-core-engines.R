@@ -136,3 +136,32 @@ test_that("the JAR engine warns once about its kurtosis, also with workers", {
   expect_identical(warnings, 1L)
   expect_silent(pdc_calculate(engine_seqs, "Mw_NO_PRT_K"))
 })
+
+test_that("trivial columns are found and dropped on request (D022 in the R engine)", {
+  x <- data.frame(id = c("a", "b", "c"), none = NA_real_, constant = 71, near = 0.31 * c(1, 1 + 1e-15, 1),
+                  partly = c(5, NA, 5), single = c(NA, 2, NA), varies = c(1, 2, NA), zero = 0)
+  expect_identical(pdc_trivial_columns(x), c("none", "constant", "near", "partly", "single", "zero"))
+  expect_identical(pdc_trivial_columns(x, tolerance = 0), c("none", "constant", "partly", "single", "zero"))
+  # One protein: only columns without any defined value.
+  expect_warning(one <- pdc_trivial_columns(x[1, ]), class = "protdcal_trivial_warning")
+  expect_identical(one, c("none", "single"))
+  # pdc_run(): -9999 marks undefined values.
+  legacy <- structure(list(data = data.frame(FASTA_NAME = c("a", "b"), u = c(-9999, -9999), v = c(1, 2), w = c(-9999, 3)),
+                           sentinel_mask = cbind(u = c(TRUE, TRUE), v = c(FALSE, FALSE), w = c(TRUE, FALSE))),
+                      class = "protdcal_result")
+  expect_identical(pdc_trivial_columns(legacy), c("u", "w"))
+  expect_error(pdc_trivial_columns(list()), class = "protdcal_invalid_argument")
+  expect_error(pdc_trivial_columns(x, tolerance = -1), class = "protdcal_invalid_argument")
+
+  # Every combination is calculated; drop_trivial removes the constant and empty ones.
+  seqs <- c(a = "AAC", b = "AACC", c = "ACCC")
+  tags <- c("Mw_NO_PRT_N1", "Mw_NO_ALA_N1", "Mw_NO_ALA_Ar", "Mw_NO_ALA_V", "Mw_NO_TRP_N1", "Mw_NO_ALA_I50")
+  all <- pdc_calculate(seqs, tags)
+  expect_identical(names(all), c("id", tags))
+  got <- pdc_calculate(seqs, tags, drop_trivial = TRUE)
+  expect_identical(names(got), c("id", "Mw_NO_PRT_N1", "Mw_NO_ALA_N1", "Mw_NO_ALA_I50"))
+  expect_identical(attr(got, "trivial"), c("Mw_NO_ALA_Ar", "Mw_NO_ALA_V", "Mw_NO_TRP_N1"))
+  expect_identical(attr(got, "engine"), attr(all, "engine"))
+  expect_identical(got[, -1L], all[, names(got)[-1L]])
+  expect_error(pdc_calculate(seqs, tags, drop_trivial = NA), class = "protdcal_invalid_argument")
+})

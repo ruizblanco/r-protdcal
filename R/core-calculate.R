@@ -47,9 +47,13 @@ pdc_parallel_map <- function(chunks, proteins, engine, job, workers, cluster) {
 #' The help page is maintained by hand in man/pdc_calculate.Rd.
 #' @export
 pdc_calculate <- function(x, descriptors = NULL, project = NULL, engine = pdc_engine_r(),
-                          properties = list(), groups = list(), settings = list(), workers = 1L, cluster = NULL) {
+                          properties = list(), groups = list(), settings = list(), workers = 1L, cluster = NULL,
+                          drop_trivial = FALSE) {
   engine <- pdc_as_engine(engine)
   workers <- pdc_check_workers(workers)
+  if (!is.logical(drop_trivial) || length(drop_trivial) != 1L || is.na(drop_trivial)) {
+    pdc_abort("`drop_trivial` must be TRUE or FALSE.", class = "protdcal_invalid_argument", argument = "drop_trivial")
+  }
   request <- pdc_request(descriptors, project, properties, groups, settings)
   proteins <- pdc_as_proteins(x)
   job <- pdc_plugin_prepare(engine, request, proteins)
@@ -71,5 +75,49 @@ pdc_calculate <- function(x, descriptors = NULL, project = NULL, engine = pdc_en
   names(result) <- c("id", columns)
   rownames(result) <- NULL
   attr(result, "engine") <- pdc_plugin_describe(engine, job, lapply(parts, attr, "provenance"))
+  if (drop_trivial) {
+    trivial <- pdc_trivial_columns(result)
+    engine_info <- attr(result, "engine")
+    result <- result[, setdiff(names(result), trivial), drop = FALSE]
+    attr(result, "engine") <- engine_info
+    attr(result, "trivial") <- trivial
+  }
   result
+}
+
+#' Trivial descriptor columns
+#'
+#' The help page is maintained by hand in man/pdc_trivial_columns.Rd.
+#' @export
+pdc_trivial_columns <- function(x, tolerance = 1e-10) {
+  if (!is.numeric(tolerance) || length(tolerance) != 1L || is.na(tolerance) || tolerance < 0) {
+    pdc_abort("`tolerance` must be a non-negative number.", class = "protdcal_invalid_argument", argument = "tolerance")
+  }
+  if (inherits(x, "protdcal_result")) {
+    # pdc_run(): -9999 marks undefined values (D026).
+    data <- x$data[, -1L, drop = FALSE]
+    undefined <- as.matrix(x$sentinel_mask) | is.na(as.matrix(data))
+  } else if (is.data.frame(x) && identical(names(x)[1L], "id")) {
+    data <- x[, -1L, drop = FALSE]
+    undefined <- is.na(as.matrix(data))
+  } else {
+    pdc_abort("`x` must be a result of pdc_calculate() (columns id, descriptors) or of pdc_run().",
+              class = "protdcal_invalid_argument", argument = "x")
+  }
+  if (!all(vapply(data, is.numeric, logical(1)))) {
+    pdc_abort("Every column of `x` but the first must be numeric.", class = "protdcal_invalid_argument", argument = "x")
+  }
+  several <- nrow(data) >= 2L
+  if (!several && nrow(data) > 0L) {
+    pdc_warn("Fewer than two proteins: only columns without any defined value are trivial.",
+             class = "protdcal_trivial_warning")
+  }
+  trivial <- vapply(seq_along(data), function(j) {
+    v <- data[[j]][!undefined[, j]]
+    if (!length(v)) return(TRUE)
+    if (!several) return(FALSE)
+    r <- range(v)
+    r[2L] - r[1L] <= tolerance * max(abs(r))
+  }, logical(1))
+  names(data)[trivial]
 }
