@@ -27,7 +27,8 @@ pdc_information <- function(x, k) {
 # Geometric mean G and harmonic mean M with zeros (D003, corrected): an empty
 # or all-zero group is undefined. Otherwise zeros are left out of the product
 # (G) or the sum of reciprocals (M) and, with options 0 and 1, still counted
-# in N; option 2 removes them from N. ProtDCal gives G = 0 for an all-zero
+# in N (option 1 is an alias of option 0, decided); option 2 removes them
+# from N. ProtDCal gives G = 0 for an all-zero
 # group and, with option 1, for any group with a zero.
 # A negative product keeps its sign whatever N (D024, decided as in ProtDCal):
 # the sign carries the information on the signs of the values.

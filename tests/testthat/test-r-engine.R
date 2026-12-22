@@ -224,7 +224,7 @@ test_that("G and M: zeros skipped, empty and all-zero groups undefined (D003), s
   # Options 0 and 1: zeros left out of the product and the sum, counted in N.
   # JAR, option 1: G = 0 when a value is 0; M as with option 0.
   expect_equal(run(0, 0), c(-(6^(1 / 4)), 4 / (1 / 2 - 1 / 3)), ignore_attr = TRUE)
-  expect_identical(run(1, 1), run(0, 0))
+  expect_identical(run(1, 1), run(0, 0))  # option 1: an alias of option 0 (decided)
   # Option 2: zeros removed from N.
   expect_equal(run(2, 2), c(-(6^(1 / 2)), 2 / (1 / 2 - 1 / 3)), ignore_attr = TRUE)
   # An all-zero group is undefined under every option (JAR: G = 0, M = -9999).

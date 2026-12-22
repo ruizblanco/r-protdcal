@@ -57,7 +57,7 @@ pdc_read_pdb(paths)
 \item{settings}{Named list of settings: \code{geometric_zero} and
   \code{harmonic_zero} (0, 1 or 2: treatment of zeros in \code{G} and
   \code{M}; with the R engine zeros are skipped and, with 0 and 1, counted
-  in the group size, with 2 not counted), and for structures \code{t_cont}, \code{s_cont},
+  in the group size, with 2 not counted; 1 is an alias of 0 there), and for structures \code{t_cont}, \code{s_cont},
   \code{percent_area}, \code{dHSG} and \code{n}.}
 \item{workers}{Number of parallel worker processes. The R engine splits the
   proteins into four chunks per worker; the JAR engine into one per worker,
