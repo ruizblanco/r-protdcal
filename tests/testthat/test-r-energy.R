@@ -19,9 +19,27 @@ energy_jar <- c(44, 6.164414002968976, 1.5, 0.16701754385964915, -522.9790260470
                 -1478.3639700327271, -41.143117647967856, -57.564124528181715, -1.5160630659677714,
                 -1.2136620257944324, 8.663836373894218e-05)
 
-test_that("HBd, DGel, DGLJ, DGtor and lnFD reproduce ProtDCal 4.0 (1UBQ)", {
+# DGel of each residue with charge index q (D045 rules).
+energy_dgel <- function(p, q) {
+  ca <- p$structure$backbone$CA
+  d <- as.matrix(stats::dist(ca))
+  q <- q[match(p$residues, pdc_aa1)]
+  r <- sqrt(colSums((t(ca) - colMeans(ca))^2))
+  -7.607573 / (2 * mean(r^2)) * rowSums(ifelse(d >= 4, outer(q * r, q * r) / d, 0))
+}
+energy_dgel_tags <- c("DGel_NO_PRT_N1", "DGel_NO_PRT_MN")
+
+test_that("HBd, DGel, DGLJ, DGtor and lnFD reproduce ProtDCal 4.0 (1UBQ), DGel with ECI corrected (D018)", {
   x <- unlist(pdc_calculate(energy_ubq(), energy_tags)[1, energy_tags], use.names = FALSE)
-  expect_equal(x, energy_jar, tolerance = 1e-12)
+  el <- energy_tags %in% energy_dgel_tags
+  expect_equal(x[!el], energy_jar[!el], tolerance = 1e-12)
+  # The JAR's ECI has GLN and GLU exchanged; with its column the same rules give its DGel.
+  p <- pdc_read_pdb(energy_ubq())[[1]]
+  jar <- energy_dgel(p, pdc_residue_properties$ECI[c(1:5, 7L, 6L, 8:20)])
+  expect_equal(c(sum(jar), min(jar)), energy_jar[el], tolerance = 1e-12)
+  fixed <- energy_dgel(p, pdc_residue_properties$ECI)
+  expect_equal(x[el], c(sum(fixed), min(fixed)), tolerance = 1e-12)
+  expect_gt(abs(x[el][1] - energy_jar[el][1]), 0.1)  # -522.59 against -522.98
 })
 
 test_that("formulas: help constants versus ProtDCal 4.0 constants", {
@@ -33,8 +51,9 @@ test_that("formulas: help constants versus ProtDCal 4.0 constants", {
   # DGLJ: the help's sum with kLJ = 63.9809 instead of 23.043617 (D046).
   lj <- ifelse(sep > 1 & d <= 10, (3.965 / d)^12 - (3.965 / d)^6, 0)
   expect_equal(63.9809 / 2 * sum(lj), energy_jar[7], tolerance = 1e-12)
-  # DGel: kel = 7.607573 and the radius of gyration of the C-alpha atoms (D045).
-  q <- pdc_residue_properties$ECI[match(p$residues, pdc_aa1)]
+  # DGel: kel = 7.607573 and the radius of gyration of the C-alpha atoms (D045),
+  # with the JAR's ECI column (GLN and GLU exchanged, D018).
+  q <- pdc_residue_properties$ECI[c(1:5, 7L, 6L, 8:20)][match(p$residues, pdc_aa1)]
   r <- sqrt(colSums((t(ca) - colMeans(ca))^2))
   el <- ifelse(d >= 4, outer(q * r, q * r) / d, 0)
   expect_equal(-7.607573 / (2 * mean(r^2)) * sum(el), energy_jar[5], tolerance = 1e-12)
@@ -51,7 +70,9 @@ test_that("the chain identifier does not change the values (D032)", {
   # HBd, DGel and DGLJ would be 4 times larger and W(F) too.
   b <- energy_ubq("B")
   x <- unlist(pdc_calculate(b, energy_tags)[1, energy_tags], use.names = FALSE)
-  expect_equal(x, energy_jar, tolerance = 1e-12)
+  expect_equal(x, unlist(pdc_calculate(energy_ubq(), energy_tags)[1, energy_tags], use.names = FALSE), tolerance = 1e-12)
+  el <- energy_tags %in% energy_dgel_tags
+  expect_equal(x[!el], energy_jar[!el], tolerance = 1e-12)
   expect_identical(pdc_calculate(b, "W(F)_NO_PRT_N1")$`W(F)_NO_PRT_N1`, 1479)
 })
 

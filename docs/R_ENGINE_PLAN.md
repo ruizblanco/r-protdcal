@@ -11,7 +11,7 @@ Terminology: **R engine** = the new implementation; **JAR** or **reference engin
 ## 1. Requirements (user, 2026-12-21)
 
 1. No Java dependency for calculations.
-2. Correct the confirmed errors: GLN/GLU values (D018) and the aggregation operators `S` (D016) and `K` (D017, D027).
+2. Correct the confirmed errors: GLN/GLU values (D018; `ECI` added 2026-12-22 after the author's check of the original source) and the aggregation operators `S` (D016) and `K` (D017, D027).
 3. ~~A legacy mode that reproduces the JAR's results, errors included, as closely as possible.~~ Superseded on 2026-12-22: the R engine has no legacy mode; the JAR wrapper is the legacy engine, and both are maintained (see 1.1).
 4. Weighted 3D contact indices (`wNc(HP)`, ...) are allowed, in projects and IDL alike; the JAR's IDL defect with names starting with `w` (D025) must not exist in the R engine.
 5. Parallel calculation, at the level of proteins: each worker calculates all descriptors of its proteins.
@@ -60,7 +60,7 @@ The R engine has one behaviour. `pdc_corrections()` lists the registry: confirme
 
 | ID | Correction | R engine | Basis |
 |---|---|---|---|
-| D018 | GLN/GLU exchanged in `IP`, `Pa`, `Pb`, `Z1`-`Z3` | values in place (in the generated tables) | user requirement; AAindex, chemistry |
+| D018 | GLN/GLU exchanged in `IP`, `Pa`, `Pb`, `Z1`-`Z3`, `ECI` | values in place (in the generated tables); `DGel` uses the corrected `ECI` | user requirement; AAindex, chemistry; `ECI` (and `ISA` correct) checked by the author against Collantes and Dunn 1995 |
 | D016 | `S` uses n where the published formula has n - 1 | published G1 | user requirement |
 | D017 | `K` sums squared running totals | published G2 (excess kurtosis) | user requirement |
 | D027 | 32-bit overflow of sizes in `K`, `S` | doubles | implementation bug |
@@ -126,4 +126,5 @@ At every checkpoint: run the tests (`bash .local/suite.sh` and the new R-engine 
 - 2026-12-21, 3D in IDL (JAR): `INT5` is relabelled `INT5.0`. Modifiers work on per-residue 3D indices (`A_AC2`, `HBd_KH2`, `Phi_IB`, `DGel_GR1`); a contact index with a modifier (`wNc(None)_AC2`) throws `NullPointerException` and the protein is lost. `INT`/`SUP` groups fail ("Error creating the groups", empty row) unless an area index or a secondary-structure group precedes them in the file. `wCO` differs between modes: IDL `wCO(None)` 0.0132 and `wCO(Mw)` 176.2, project 0 for every weight. To be resolved in R05-R08 and entered in the register.
 - 2026-12-21, structures (JAR): secondary-structure groups concatenate record ranges (D034); a blank chain loses all records (D033); chains other than A double the residue list (D032: indices on the doubled list, modifiers per copy, secondary-structure groups on one copy). Torsion classes: complement rule and pair weights (D035). Legacy `K` on structures uses a visiting order not yet found (neither the sequence Hashtable keys nor HashMap with residue-number keys); only `K` of indices that vary within a residue type is affected.
 - 2026-12-22 (R13): ProtDCal 4.5 = 4.0 on every value tested; its residue table (`_AA.txt`) gives per-residue values for the first time. Per residue, every structure index not built on areas agrees with the R engine on chain-A structures; areas differ per residue by up to +173 %, not by a factor (D038).
+- 2026-12-22 (D018, author): the author checked `ECI` and `ISA` against Collantes and Dunn 1995: `ECI` has GLN and GLU exchanged as well, `ISA` is correct. The R engine now corrects `ECI` (and therefore `DGel`, whose charges are `ECI`); with the JAR's column the R engine's `DGel` still equals the JAR's for every residue of the five chain-A structures. Parity rerun: 54,480 of 172,152 values changed by corrections, 98.93 % of the rest exact.
 - 2026-12-22 (R13, source): D038 = `NeighborList` never registers the first atom of each 9.4 A box (areas depend on absolute position; 1UBQ shifted 5 A: 5269.889 instead of 5224.161); hydrogens by template superposition with CDK Kabsch (D056); D048 = `MissedHbond` stops at the first bond of either kind; D049 formulas and constants WF1-WF7; D057 (WF6 twice, r_i^2), D058 (modifiers lose two-chain structures in IDL), D059 (per-residue weights shifted). Next for the R engine: template hydrogens, `wDHBd`/`DGHBd` with the JAR's burial rule, project functions from the source, pending the author's decisions.

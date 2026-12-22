@@ -67,8 +67,9 @@ sample excess kurtosis G2; the engine's value hardly reflects the shape of the
 distribution and changes with the order of residue types. The skewness
 \code{S} is (n - 1)/n times the published value, the standard sample skewness
 G1; it is still a valid measure of asymmetry. In addition, glutamine and glutamate values are
-exchanged in at least six properties (\code{IP}, \code{Pa}, \code{Pb},
-\code{Z1}, \code{Z2}, \code{Z3}); corrected values can be supplied as custom
+exchanged in seven properties (\code{IP}, \code{Pa}, \code{Pb},
+\code{Z1}, \code{Z2}, \code{Z3}, \code{ECI}; \code{DGel} uses \code{ECI});
+corrected values can be supplied as custom
 \code{properties}. The
 file \file{ENGINE_DISCREPANCIES.md} in the source repository gives the formulas
 actually implemented and all other known differences from the publication.

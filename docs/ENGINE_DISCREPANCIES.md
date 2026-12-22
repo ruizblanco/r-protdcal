@@ -23,7 +23,7 @@
 |---|---|---|---|---|
 | D017 | Kurtosis `K`: running totals instead of fourth powers | implementation bug | all `K` | confirmed, formula known |
 | D027 | Integer overflow | implementation bug | `K` of more than 1,292 residues | confirmed |
-| D018 | GLN/GLU property values exchanged | data error, in paper, help and engine | `IP`, `Pa`, `Pb`, `Z1`-`Z3`; `Pt`, `ECI`, `ISA` open | confirmed for six |
+| D018 | GLN/GLU property values exchanged | data error, in paper, help and engine | `IP`, `Pa`, `Pb`, `Z1`-`Z3`, `ECI` (and `DGel` through `ECI`); `Pt` open; `ISA` correct | confirmed for seven |
 | D005 | `KH` exponent | bug or documentation error | all `KH`, m > 1 | confirmed |
 | D016 | Skewness `S` factor (n - 1)/n | implementation bug, probable | all `S` | confirmed, formula known |
 | D006 | `IB` factor | bug or documentation error | all `IB` (factor 2) | confirmed |
@@ -65,7 +65,7 @@
 | D042 | `kw` of `DGw` is 0.295857, not 0.459179 | documentation differs | `DGw` | confirmed |
 | D043 | `W(F)` and `Gw(F)` are 0 for internal residues | undocumented | `W(F)`, `Gw(F)`, `DGw` | confirmed |
 | D044 | `Gc(F)` is not calculated; the catalog's `DGc(F)` is a residue `DGconf` | implementation gap | `Gc(F)` | confirmed |
-| D045 | `DGel`: kel = 7.607573 and the radius of gyration | documentation differs | `DGel` | confirmed |
+| D045 | `DGel`: kel = 7.607573 and the radius of gyration | documentation differs | `DGel` (its `ECI` values also D018) | confirmed |
 | D046 | `DGLJ`: kLJ = 63.9809 | documentation differs | `DGLJ` | confirmed |
 | D047 | `lnFD` divides by N - 1 - x | documentation differs | `lnFD` | confirmed |
 | D048 | `wDHBd`: the bond search stops at the first bond of either kind | implementation bug, with D038 | `wDHBd`, `DGHBd` and the functions that contain it | confirmed, reproduced exactly |
@@ -98,7 +98,7 @@ Read in the decompiled 4.5 source `[D]` (class names of package `uclv.camdbir.pr
 | D015 | `Distances.N1_Dist_Manhattan`, `N3_Dist_Minkowski` | plain sum; cube root of the sum of cubes; no absolute value. |
 | D016 | `Statistics.S_Skewness` | denominator `n * (n - 2)` instead of `(n - 1) * (n - 2)`. |
 | D017 | `Statistics.K_Kurtosis` | `M4 += (M2 += d*d) * M2` (as measured). |
-| D018 | `IndexTools` (static arrays) | the columns are in the order ARNDCQEGHILKMFPSTWYV; GLN (position 6) holds GLU's values and GLU (position 7) GLN's. |
+| D018 | `IndexTools` (static arrays) | the columns are in the order ARNDCQEGHILKMFPSTWYV; in `IP`, `Pa`, `Pb`, `Z1`-`Z3` and `ECI`, GLN (position 6) holds GLU's values and GLU (position 7) GLN's. |
 | D020 | `Statistics.Q1_Percentile_25`, `Q2_Percentile_50`, `Q3_Percentile_75` | element `n / 4`, `n / 2`, `3n / 4` (integer division, counted from 0) of the sorted list. Residues with -9999 are in the list (sorted first) and in n; a position that falls on one of them moves to the next defined value. |
 | D026 | `Means`, `Distances`, `Statistics` | sums skip residues whose value is -9999, but every denominator is the group size, which counts them (`A`, `P2`, `P3`, `G`, `M`, `V`, `S`, `K`, percentiles). |
 | D027 | `Statistics.S_Skewness`, `K_Kurtosis` | `n * (n - 2)`, `n * (n + 1)` and `(n - 1) * (n - 2) * (n - 3)` are `int` products. |
@@ -251,7 +251,7 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Resolution:** calculate the products as `double`.
 
 ### D018 - GLN and GLU values are exchanged in the property table
-- **Source:** SI Table SM-4 (p. 7) and help *Property Based Indices* (`idx2d.html`) give the same table. GLN: `IP` 3.22, `Z1`-`Z3` 3.08, 0.39, -0.07, `Pa` 1.44, `Pb` 0.75. GLU: `IP` 5.65, `Z1`-`Z3` 2.18, 0.53, -1.14, `Pa` 1.27, `Pb` 0.80.
+- **Source:** SI Table SM-4 (p. 7) and help *Property Based Indices* (`idx2d.html`) give the same table. GLN: `IP` 3.22, `Z1`-`Z3` 3.08, 0.39, -0.07, `Pa` 1.44, `Pb` 0.75, `ECI` 1.31. GLU: `IP` 5.65, `Z1`-`Z3` 2.18, 0.53, -1.14, `Pa` 1.27, `Pb` 0.80, `ECI` 1.36.
 - **Engine:** the same values for all 11 tabulated properties and 20 residues `[F]`; they are compiled into `IndexTools` (static arrays, bytecode), so neither a resource file nor the reader is involved.
 - **Against the sources that SM-4 cites:**
 
@@ -263,19 +263,21 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
   | `HP` | Kyte and Doolittle 1982 | AAindex KYTJ820101 | identical; GLN = GLU = -3.5, so an exchange would not show |
   | `Mw` | Lehninger | residue masses | correct (GLN 128, GLU 129) |
   | `Pt` | Levitt 1978 | AAindex LEVM780103 (weighted), LEVM780106 (unweighted) | **matches neither:** 11 residues differ from LEVM780103 by 0.01-0.02, all 20 from LEVM780106. GLN > GLU in the engine (1.00, 0.97), GLU > GLN in both Levitt scales (0.98, 0.99 and 0.92, 1.02). Probably exchanged too, but the source table is unknown. |
-  | `ECI`, `ISA` | Collantes and Dunn 1995 | not checked | the original table was not accessible |
+  | `ECI` | Collantes and Dunn 1995 | the original source, checked by the author (2026-12-22) | **GLN and GLU exchanged**: GLN 1.36, GLU 1.31 |
+  | `ISA` | Collantes and Dunn 1995 | the original source, checked by the author (2026-12-22) | correct (GLN 19.53, GLU 30.19) |
   | `Vm` | Zamyatin 1972 | not checked | the engine does not define `Vm` (D013) |
 
-  All checks are in `[F]`, "GLN and GLU are exchanged in IP, Pa, Pb and Z1-Z3".
+  The checks against AAindex and the z-scales are in `[F]`, "GLN and GLU are exchanged in IP, Pa, Pb and Z1-Z3"; `ECI` and `ISA` were checked by the author against the original publication, which was not accessible here.
 - **Probable cause:** sorted by English name, Glutamic acid comes before Glutamine; sorted by three-letter code, GLN comes before GLU. For all other residues the two orders agree, also for Asparagine/ASN and Aspartic acid/ASP. Columns copied from sources in name order into a table in code order would show exactly this error. This is an explanation, not evidence.
-- **Type:** data error in the paper (SM-4), the help and the engine. **Values affected:** `IP`, `Pa`, `Pb`, `Z1`, `Z2`, `Z3`, possibly `Pt`, `ECI`, `ISA`: every descriptor of these properties for a protein that contains GLN or GLU, unless the two cancel.
+- **Type:** data error in the paper (SM-4), the help and the engine. **Values affected:** `IP`, `Pa`, `Pb`, `Z1`, `Z2`, `Z3`, `ECI`, possibly `Pt`: every descriptor of these properties for a protein that contains GLN or GLU, unless the two cancel. `ECI` is also the charge of `DGel` (D045) and of the electrostatic term of `DGpack` (D049), so these energies are affected too.
 - **Size, from engine runs** (built-in values against the same properties with the two rows exchanged back, supplied as custom properties; `[F]`):
   - Of 96 descriptors (`IP`, `Pa`, `Pb`, `Z1` x `NO`, `ES` x `PRT`, `NCR`, `UCR`, `AHR` x `Ar`, `V`, `MX`) for two proteins, 148 of 192 values change.
   - Equal numbers of GLN and GLU hide the error only in whole-protein values without a modifier: ubiquitin (6 GLN, 6 GLU) has the right `IP_NO_PRT_Ar`, but wrong group and `ES` values.
   - The negatively charged group `NCR` (ASP, GLU) is hit hardest: its mean isoelectric point is 4.34 instead of 3.02 for ubiquitin, its maximum is 5.65 (the GLN value) instead of 3.22 for every protein, its variance is about 40 times too large, and with `ES` its mean even changes sign (2.26 instead of -0.74). `UCR` (with GLN) is hit in the opposite direction: `Z1_NO_UCR_Ar` 2.18 instead of 1.81 for the 78-residue test protein.
   - Whole-protein means move little: `IP_NO_PRT_Ar` -0.06 for the 78-residue test protein.
 - **Workaround today:** supply the corrected columns as custom properties (`pdc_run(properties = ...)`), which the engine treats like built-in ones; the test above does exactly this.
-- **Resolution:** exchange the two rows in `IndexTools`, SM-4 and the help for `IP`, `Pa`, `Pb`, `Z1`-`Z3`; check `Pt`, `ECI` and `ISA` against Levitt 1978 and Collantes and Dunn 1995 first. Published models that use these properties would have to be recalculated and retrained; descriptors under the old values can only be reproduced with the old table.
+- **R engine:** the two rows exchanged back in `IP`, `Pa`, `Pb`, `Z1`-`Z3` and `ECI` (`R/core-data.R`, generated by `data-raw/residue-tables.R`); `Pt` and `ISA` as in 4.0. `DGel` uses the corrected `ECI`: `DGel_NO_PRT_N1` of 1UBQ is -522.588 instead of -522.979. `[E]`, `[Q]` (with the JAR's `ECI` column as a custom property, the R engine gives the JAR's `ECI` values; with its own it does not), `[S]` (with the JAR's column, the `DGel` rules give the JAR's values).
+- **Resolution:** exchange the two rows in `IndexTools`, SM-4 and the help for `IP`, `Pa`, `Pb`, `Z1`-`Z3` and `ECI`; check `Pt` against Levitt 1978 first. Published models that use these properties would have to be recalculated and retrained; descriptors under the old values can only be reproduced with the old table.
 
 ### D024 - Geometric mean of negative values
 - **Source:** SI Table SM-7: the Nth root of the product; undefined for a negative product and even N.
@@ -432,8 +434,8 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 
 ### D045 - `DGel`: kel = 7.607573 and the radius of gyration
 - **Source:** help *DGel*: ΔGel_i = −kel/(2 r̄²) Σ_j q_i q_j r_i r_j / r_ij, q the electronic charge index, r_i the distance of the C-alpha to the centre, r̄ "the averaged radius of the protein", pairs closer than 4 A left out; kel = 0.167777 in the table of parameters.
-- **Engine:** q = `ECI`, the centre is the centroid of the C-alpha atoms, r̄² is the mean of r_i² (radius of gyration of the C-alpha atoms, not the mean radius) and kel = 7.607573 (45.343 times the table's value): this reproduces every invariant of 1UBQ, 1CSP, 1SHG, 1N88 and 1BNI to 1e-14. `[S]`
-- **Type:** documentation differs. **R engine:** the 4.0 rules. Pending author decision on the intended constant.
+- **Engine:** q = `ECI` (with the GLN and GLU values exchanged, D018), the centre is the centroid of the C-alpha atoms, r̄² is the mean of r_i² (radius of gyration of the C-alpha atoms, not the mean radius) and kel = 7.607573 (45.343 times the table's value): with the engine's `ECI` column this reproduces every invariant of 1UBQ, 1CSP, 1SHG, 1N88 and 1BNI to 1e-14. `[S]`
+- **Type:** documentation differs. **R engine:** the 4.0 rules with the corrected `ECI` (D018), so its `DGel` differs from 4.0 wherever GLN or GLU take part. Pending author decision on the intended constant.
 
 ### D046 - `DGLJ`: kLJ = 63.9809
 - **Source:** help *DGLJ*: ΔGLJ_i = kLJ/2 Σ_{|j−i|>1} [(3.965/r_ij)^12 − (3.965/r_ij)^6], C-alpha distances, pairs beyond 10 A left out; kLJ = 23.043617.

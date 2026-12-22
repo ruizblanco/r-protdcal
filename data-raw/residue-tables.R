@@ -10,8 +10,10 @@
 # residue is its number of bound water molecules N^w, Gw(U) = -RT ln(N^w!), and
 # Gs(U) = HP * A^U. The script stops if a derived relation does not hold.
 #
-# The JAR has the values of GLN and GLU exchanged in IP, Pa, Pb and Z1-Z3
-# (ENGINE_DISCREPANCIES.md D018); the tables written here have them in place.
+# The JAR has the values of GLN and GLU exchanged in IP, Pa, Pb, Z1-Z3 and ECI
+# (ENGINE_DISCREPANCIES.md D018; ECI confirmed by the author against Collantes and
+# Dunn 1995, whose ISA values the JAR has in place); the tables written here have
+# them in place.
 
 source("tests/testthat/helper-oracle.R")
 
@@ -67,7 +69,7 @@ table_text <- function(object, columns, table = values) {
   c(paste0(object, " <- list("), paste0(body, c(rep(",", length(body) - 1L), "")), ")")
 }
 
-exchanged <- c("IP", "Pa", "Pb", "Z1", "Z2", "Z3")
+exchanged <- c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "ECI")
 corrected <- values
 corrected[c("Q", "E"), exchanged] <- values[c("E", "Q"), exchanged]
 
@@ -79,8 +81,8 @@ out <- c(
   sprintf("pdc_aa1 <- c(%s)", paste0("\"", residues, "\"", collapse = ", ")),
   sprintf("pdc_aa3 <- c(%s)", paste0("\"", codes, "\"", collapse = ", ")),
   "",
-  "# Built-in property indices, with the values of GLN and GLU in IP, Pa, Pb and",
-  "# Z1-Z3 put back in place (the JAR has them exchanged: ENGINE_DISCREPANCIES.md D018).",
+  "# Built-in property indices, with the values of GLN and GLU in IP, Pa, Pb,",
+  "# Z1-Z3 and ECI put back in place (the JAR has them exchanged: ENGINE_DISCREPANCIES.md D018).",
   table_text("pdc_residue_properties", properties, corrected),
   "",
   "# Transferable atom equivalent (TAE) residue properties.",

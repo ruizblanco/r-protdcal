@@ -57,14 +57,16 @@ test_that("the catalog lists every family and the residue tables are complete", 
   expect_equal(pdc_gs_unfolded, pdc_residue_properties$HP * pdc_area_unfolded, tolerance = 1e-12)
 })
 
-test_that("GLN and GLU have their own values in IP, Pa, Pb and Z1-Z3 (D018)", {
+test_that("GLN and GLU have their own values in IP, Pa, Pb, Z1-Z3 and ECI (D018)", {
   seqs <- c(q = "Q", e = "E")
-  tags <- paste0(c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "Mw", "HP"), "_NO_PRT_N1")
+  tags <- paste0(c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "ECI", "Mw", "HP", "ISA"), "_NO_PRT_N1")
   got <- pdc_calculate(seqs, tags)
-  # JAR: GLN 3.22 1.44 0.75 3.08 0.39 -0.07 and GLU 5.65 1.27 0.80 2.18 0.53 -1.14 (exchanged).
-  expect_identical(unlist(got[1, 2:7], use.names = FALSE), c(5.65, 1.27, 0.80, 2.18, 0.53, -1.14))
-  expect_identical(unlist(got[2, 2:7], use.names = FALSE), c(3.22, 1.44, 0.75, 3.08, 0.39, -0.07))
-  expect_identical(unlist(got[, 8:9], use.names = FALSE), c(128, 129, -3.5, -3.5))
+  # JAR: GLN 3.22 1.44 0.75 3.08 0.39 -0.07 1.31 and GLU 5.65 1.27 0.80 2.18 0.53 -1.14 1.36
+  # (exchanged; ECI confirmed by the author against Collantes and Dunn 1995).
+  expect_identical(unlist(got[1, 2:8], use.names = FALSE), c(5.65, 1.27, 0.80, 2.18, 0.53, -1.14, 1.36))
+  expect_identical(unlist(got[2, 2:8], use.names = FALSE), c(3.22, 1.44, 0.75, 3.08, 0.39, -0.07, 1.31))
+  # Mw and HP are correct in the JAR; so is ISA (confirmed against the same source).
+  expect_identical(unlist(got[, 9:11], use.names = FALSE), c(128, 129, -3.5, -3.5, 19.53, 30.19))
   expect_error(pdc_corrections(c(D018 = FALSE)), "always corrected", class = "protdcal_invalid_argument")
 })
 

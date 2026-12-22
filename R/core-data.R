@@ -5,8 +5,8 @@
 pdc_aa1 <- c("A", "R", "N", "D", "C", "Q", "E", "G", "H", "I", "L", "K", "M", "F", "P", "S", "T", "W", "Y", "V")
 pdc_aa3 <- c("ALA", "ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "GLY", "HIS", "ILE", "LEU", "LYS", "MET", "PHE", "PRO", "SER", "THR", "TRP", "TYR", "VAL")
 
-# Built-in property indices, with the values of GLN and GLU in IP, Pa, Pb and
-# Z1-Z3 put back in place (the JAR has them exchanged: ENGINE_DISCREPANCIES.md D018).
+# Built-in property indices, with the values of GLN and GLU in IP, Pa, Pb,
+# Z1-Z3 and ECI put back in place (the JAR has them exchanged: ENGINE_DISCREPANCIES.md D018).
 pdc_residue_properties <- list(
   "Mw" = c(71, 156, 114, 115, 103, 128, 129, 57, 137, 113,
       113, 128, 131, 147, 97, 87, 101, 186, 163, 99),
@@ -14,7 +14,7 @@ pdc_residue_properties <- list(
       3.8, -3.9, 1.9, 2.8, -1.6, -0.8, -0.7, -0.9, -1.3, 4.2),
   "IP" = c(6.01, 10.76, 5.41, 2.77, 5.07, 5.65, 3.22, 5.97, 7.59, 6.02,
       5.98, 9.74, 5.74, 5.48, 6.48, 5.68, 5.87, 5.89, 5.66, 5.97),
-  "ECI" = c(0.05, 1.69, 1.31, 1.25, 0.15, 1.31, 1.36, 0.02, 0.56, 0.09,
+  "ECI" = c(0.05, 1.69, 1.31, 1.25, 0.15, 1.36, 1.31, 0.02, 0.56, 0.09,
       0.01, 0.53, 0.34, 0.14, 0.16, 0.56, 0.65, 1.08, 0.72, 0.07),
   "Z1" = c(0.07, 2.88, 3.22, 3.64, 0.71, 2.18, 3.08, 2.23, 2.41, -4.44,
       -4.19, 2.84, -2.49, -4.92, -1.22, 1.96, 0.92, -4.75, -1.39, -2.69),

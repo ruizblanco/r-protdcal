@@ -75,9 +75,9 @@ if (nzchar(jar_path) && file.exists(jar_path)) {
   a <- pdc_calculate(sequences, tags, engine = jar)
   b <- pdc_calculate(sequences, tags)
   rel <- abs(as.matrix(a[, -1L]) - as.matrix(b[, -1L])) / pmax(1, abs(as.matrix(a[, -1L])))
-  # D018 (the GLN/GLU values of IP, Pa, Pb, Z1-Z3) is the only correction
+  # D018 (the GLN/GLU values of IP, Pa, Pb, Z1-Z3, ECI) is the only correction
   # these tags meet.
-  d018 <- pdc_parse_descriptors(tags)$index %in% c("IP", "Pa", "Pb", "Z1", "Z2", "Z3")
+  d018 <- pdc_parse_descriptors(tags)$index %in% c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "ECI", "DGel")
   cat(sprintf(paste("JAR against R engine: %d values; without the D018 indices largest relative difference %.2g,",
                     "NA in the same places: %s; D018 indices: %.1f %% of their values differ\n"),
               length(rel), max(rel[, !d018], na.rm = TRUE), identical(is.na(a[, -1L]), is.na(b[, -1L])),

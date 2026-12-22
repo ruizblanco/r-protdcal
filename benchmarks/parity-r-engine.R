@@ -6,7 +6,7 @@
 #
 # Every compared value is labelled with the correction that explains a
 # difference (column `correction`: D016/D017 for S and K, D018 for the GLN/GLU
-# properties, D032-D034 for chains and secondary-structure records, D040 SUP,
+# properties and DGel (through ECI), D032-D034 for chains and secondary-structure records, D040 SUP,
 # D050 wCLQ, D052 wRWCO), or "none" when the R engine is meant to give the
 # JAR's value. Undefined values agree (NA in R, -9999 in the JAR: D026).
 # Writes every value to <out_dir>/parity-values.csv and a summary per index
@@ -54,7 +54,7 @@ correction_of <- function(tags, protein) {
   out[parsed$group == "SUP"] <- "D040"
   out[parsed$index == "wCLQ"] <- "D050"
   out[parsed$index == "wRWCO"] <- "D052"
-  out[parsed$index %in% c("IP", "Pa", "Pb", "Z1", "Z2", "Z3")] <- "D018"
+  out[parsed$index %in% c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "ECI", "DGel")] <- "D018"
   out[parsed$invariant %in% c("S", "K")] <- "D016/D017"
   if (!is.null(protein$structure) && !protein$chain[[1L]] %in% c("A", " ")) out[] <- "D032"
   out

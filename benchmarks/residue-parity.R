@@ -7,6 +7,8 @@
 # Usage: Rscript benchmarks/residue-parity.R [out_dir]
 # Writes <out_dir>/residue-values.csv (one row per structure, residue and
 # index) and prints the share of exact residues per index and structure.
+# DGel differs wherever GLN or GLU take part: the R engine has their ECI values
+# in place (D018).
 
 suppressMessages(pkgload::load_all(".", quiet = TRUE))
 source("tests/testthat/helper-oracle.R")
