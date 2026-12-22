@@ -5,7 +5,9 @@
 # icosahedron subdivided `level - 1` times (each vertex once per triangle),
 # placed on the sphere of radius r + probe around each atom; a point is
 # buried when it lies inside the sphere of a neighbour. The area of an atom
-# is 4 pi (r + probe)^2 times its fraction of exposed points.
+# is 4 pi (r + probe)^2 times its fraction of exposed points. Its neighbour
+# list never registers the first atom of each grid box (D038, read in the
+# source); this engine searches all neighbours, i.e. applies the correction.
 #
 # Radii (r + probe, probe 1.4) were measured on isolated atoms with the JAR:
 # O 2.8, N 3.1, S 3.2, C 3.3; carbonyl and guanidino carbons 3.1; TYR CZ 3.2;
@@ -94,9 +96,11 @@ pdc_area_unfolded_np <- c(78.67995, 84.99787, 46.50951, 53.84705, 113.05063, 70.
                           152.43252, 156.02627, 127.50676, 180.75808, 181.53631, 107.89198, 57.36433, 83.81898, 187.28151,
                           157.64872, 124.30501)
 
-# Amide hydrogens as ProtDCal 4.0 adds them: one per residue near N,
-# opposite the carbonyl of the previous residue (the residue's own carbonyl
-# for the first one). The construction is a reconstruction (D038).
+# Amide hydrogens: one per residue near N, opposite the carbonyl of the
+# previous residue (the residue's own carbonyl for the first one). This is the
+# black-box fit made before the source was read; ProtDCal places the hydrogen
+# by superposing a template with CDK's Kabsch alignment (D056), reproduced in
+# benchmarks/jar-source-repro.R.
 pdc_amide_hydrogens <- function(protein) {
   bb <- protein$structure$backbone
   n <- nrow(bb$N)

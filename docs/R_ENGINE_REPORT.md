@@ -58,15 +58,64 @@ package accepts. It was tested before the switch:
   R engine for every residue (sequence indices, torsions, `DGel`, `DGLJ`,
   `DGtor`, `lnFD`, `Gw(F)`, the contact indices except the corrected `wCLQ`
   and `wRWCO`); `HBd` differs by two borderline bonds in 1BNI_A. The areas
-  differ per residue by up to +173 %, not by a common factor: the JAR buries
-  some atoms less, which no tested hypothesis explains (D038).
+  differ per residue by up to +173 %, not by a common factor (D038, explained
+  in 1.2).
 - **The development code you supplied** (`.local/old_java_code`) contains a
-  compiled build and the web server's PHP front end, but no Java sources.
-  Reading the compiled classes needs a decompiler, which the permission system
-  refused; run as a black box, the development build gives the same 172,152
-  values as 4.0 and 4.5, so every error measured here predates 4.0. With your
-  approval of the decompilation, or with the Java sources, the remaining
-  causes can be read directly (section 6).
+  compiled build and the web server's PHP front end, but no Java sources. Run
+  as a black box, the development build gives the same 172,152 values as 4.0
+  and 4.5, so every error measured here predates 4.0. With your approval the
+  build and the 4.5 JAR were decompiled (section 1.2).
+
+### 1.2 Implementation errors read in the source (checkpoint R13)
+
+The development build and the 4.5 JAR were decompiled with CFR 0.152 after
+you approved it (non-GUI classes; kept in `.local/decompiled`, git-ignored).
+Apart from local variable names the two sources are the same, except for the
+runner, tasks, workers, output writers and one line (`checkContact` of the
+development build also refuses pairs of different chains). The register
+(`ENGINE_DISCREPANCIES.md`) now has a section "Causes in the source code" with
+the class and the statement behind 40 entries. The most important results:
+
+- **D038 solved: the areas.** The neighbour list of the surface routine
+  (`io.utils.NeighborList`) creates the list of a grid box for the first atom
+  that falls into it without adding that atom, so the first atom of every
+  9.4 A box occludes nothing. Recomputed in R with this defect, the JAR's
+  amide hydrogens (template superposition, D056) and its tessellation, every
+  residue area of six structures equals the 4.5 residue table to 6e-13
+  (`benchmarks/jar-source-repro.R`); corrected, the totals fall by 6.6-10.4 %.
+  Because the boxes are fixed in space, moving a structure changes its areas:
+  1UBQ shifted by 5 A gives 5269.889 instead of 5224.161 in the JAR, exactly as
+  predicted. All area-based indices and functions are affected.
+- **D048 solved: `wDHBd`.** The missed-bond test stops at the first hydrogen
+  bond of either kind, so a residue whose N-H bond is found first is never
+  tested at its O (and the reverse). Recomputed, `wDHBd` and `HBd` agree for
+  every residue; `DGHBd` of 1UBQ (298.737) follows with the energies 2.929 and
+  11.715 kJ/mol (0.7 and 2.8 kcal/mol), not the help's 9.21 and 19.05.
+- **D049: the formulas of the project functions** are now known (constants
+  WF1-WF7 fixed in `IndicesParameters`), with two defects in `DGpack`,
+  `DGfold`, `DGscr` (D057): the torsion constant is applied twice and the
+  electrostatic term uses r_i^2 instead of r_i r_j.
+- **New defects:** D058 (any of `AC`, `GR`, `IB`, `ES` loses a structure with
+  two chains in IDL runs, `KH` gives 0; confirmed with a two-chain test
+  structure) and D059 (per-residue weights shifted: `TopDist` is the polar
+  unfolded area, `NumAtoms` the unfolded area, `Psi`/`Phi` are 1; confirmed
+  with `wR2`), which also explains D053.
+- **Causes of the known errors**, for example: D016 (`n * (n - 2)` for
+  `(n - 1)(n - 2)`), D032 (the reader stores each chain again under a counter
+  key `A`, `B`, ...), D033 (blank chains renamed `A`, records not), D040 (the
+  IDL group builder overwrites the superficial residues with the internal
+  ones under the same name), D041 (the threshold is cut from the group name),
+  D008 (the modifier is stored under the previous tag's key when an index is
+  refused), D052 (`ClassCastException` caught per residue), D044 (the help's
+  `Gc(F)` formula exists but is not called; the catalog's `DGc(F)` is a
+  residue `DGconf`), D002/D003 (option order and identical method bodies),
+  D026 (denominators count undefined residues).
+- **R engine consequences** (not changed in R13): its surface already uses a
+  correct neighbour search, i.e. it applies the D038 correction; with the
+  JAR's hydrogen placement (D056) it would equal 4.5 with D038 corrected
+  exactly, and `HBd` would agree on the four remaining residues. `wDHBd`,
+  `DGHBd` and the project functions can now be implemented as 4.0 does them,
+  with D048 and D057 corrected. Proposed as the next checkpoint (section 6).
 
 ### Interface
 
@@ -249,26 +298,26 @@ public entry point (`pdc_calculate()`) with `pdc_run()` folded into it (M6),
 and the Java option `-XX:+UseSerialGC` for the JAR engine (M7), which changes
 `dev`'s fixed Java command.
 
-**Could not be reproduced without the source** (decompiling the JAR, and on
-2026-12-22 the compiled development build you supplied, was not permitted in
-this work, so both were probed as black boxes):
+**Explained by the source (section 1.2), decisions needed:**
 
-- D038: accessible areas of folded proteins are 7-12 % larger in the JAR than
-  a numerical surface with the same radii (isolated atoms and residues agree
-  exactly); per residue (4.5 residue table) 76 of 404 residues agree and the
-  others are up to 173 % larger, as if some neighbouring atoms did not occlude.
-  Everything built on areas agrees only approximately.
-- D048: `wDHBd` differs by one backbone atom (±0.5) on 25-38 % of the
-  residues, in both directions.
-- D049: the 4.0 values of `DGpack`, `ln(kf)`, `DGscr`, `DGfold`.
-- D053: the JAR weights `Ap`, `NumAtoms`, `Psi`, `Phi` (and `TopDist` in
-  `wR2`) are refused.
-- D001 ties: a value exactly on a bin edge can fall in the other bin.
+- D038, D056: confirm that the neighbour-list defect is a bug (the R engine
+  then keeps its correct surface) and decide whether the R engine should adopt
+  the JAR's template hydrogen (recommended: it is the intended chemistry and
+  makes the R engine exact against 4.5 with D038 corrected).
+- D048: confirm that the early exit is a bug; the R engine would then compute
+  `wDHBd` and `DGHBd` with the full search and the JAR's burial rule.
+- D049, D057: the intended project functions: the 4.0 formulas (with D057
+  corrected) or the help's, and which constants (the WF values or the help's
+  table, D042, D045, D046; `DGHBd` 2.929/11.715 or 9.21/19.05).
+- D058, D059: confirm as bugs; for D059 decide the intended meaning of the
+  per-residue weights `NumAtoms`, `DHf`, `Ap`, `TopDist`, `Psi`, `Phi` and of
+  the pair weight `Ap`.
+- D044: whether `Gc(F)` is meant to be the help's random-walk index (the
+  R engine computes it) or the residue `DGconf` that 4.0 calls `DGc(F)`.
 
-If the source code can be consulted (Java sources, or permission to decompile
-the development build or the JAR), D038, D048, D049 and D053 are the first
-candidates; each is a small, well-delimited question. For D038 the question is
-which atoms the surface routine lets occlude an atom.
+**Still open:** D001 ties (a value exactly on a bin edge can fall in the other
+bin, from the order of the additions); why a project gives `wCO` = 0 (D036);
+D010.
 
 **ProtDCal 4.5**: approve the switch of the JAR engine to 4.5 (4.0 is no
 longer accepted by the wrapper), and decide whether the residue table should

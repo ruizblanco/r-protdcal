@@ -6,15 +6,16 @@
 
 **Sources.** *Paper*: Ruiz-Blanco et al. 2015, BMC Bioinformatics 16:162. *SI*: its supplement, tables SM-1 to SM-15 (formulas read from the rendered pages). *Tutorial*: PDC_Tutorial.pdf. *Help*: HTML pages and formula images shipped with v4.0 (identical in v4.5).
 
-**Evidence.** `[C]` = tests/testthat/test-jar-native-contract.R, `[P]` = test-jar-native-parameters.R, `[F]` = test-jar-native-formulas.R, `[X]` = test-jar-native-execution.R, `[R]` = test-jar-native-run.R, `[M]` = test-jar-moments.R (mathematics only, no engine), `[E]` = test-r-engine.R (R engine, values read from the JAR), `[Q]` = test-r-engine-parity.R (R engine against the JAR), `[S]` = test-r-structure.R and test-r-surface.R (structures), `[A]` = benchmarks/residue-parity.R (residue values of the 4.5 residue table against the R engine, five chain-A structures and 2CI2). "Bytecode" means that the cause was also read in the disassembled class file.
+**Evidence.** `[C]` = tests/testthat/test-jar-native-contract.R, `[P]` = test-jar-native-parameters.R, `[F]` = test-jar-native-formulas.R, `[X]` = test-jar-native-execution.R, `[R]` = test-jar-native-run.R, `[M]` = test-jar-moments.R (mathematics only, no engine), `[E]` = test-r-engine.R (R engine, values read from the JAR), `[Q]` = test-r-engine-parity.R (R engine against the JAR), `[S]` = test-r-structure.R and test-r-surface.R (structures), `[A]` = benchmarks/residue-parity.R (residue values of the 4.5 residue table against the R engine, five chain-A structures and 2CI2), `[D]` = the decompiled source code of ProtDCal 4.5 and of the development build (section "Causes in the source code"), with benchmarks/jar-source-repro.R where a cause was confirmed by recomputing the JAR's values. "Bytecode" means that the cause was also read in the disassembled class file.
 
 **Status:** *confirmed* = source location and engine behavior both checked; *suspected* = one side still open.
 
 ## ProtDCal 4.5 and the development code
 
 - **4.5 against 4.0.** Same libraries, resources, help and examples; 18 of 399 classes differ (command-line runner, tasks, workers, output writers, `BasicProperties`, `IndexTools`, GUI). The complete test suite of the JAR wrapper passes unchanged on 4.5, including the tests that recover the errors D016, D017, D018 and D027 from the output; the 172,152 values of `benchmarks/parity-r-engine.R` and the residue tables read by `data-raw/residue-tables.R` are bit-identical. No error of this register is fixed in 4.5. New in 4.5: the residue table `<name>_AA.txt` from the command line (NATIVE_CONTRACT.md section 13), with D054 and D055.
-- **Development code** (`.local/old_java_code`, supplied by the author, git-ignored). `protdcal_code1` is a compiled build (399 `.class` files, the class names of 4.0 and 4.5, different bytes from both; no Java sources) and `protdcal_code2` the PHP web front end of the ProtDCal server (job submission scripts, no engine code). Decompiling the classes to read the implementation was refused by the permission system on 2026-12-22 (as for the JAR on 2026-12-21), so the causes below remain established black-box. Run as a black box, the development build gives the same 172,152 values as 4.0 and 4.5: every error measured here predates the 4.0 release.
-- **The residue table as evidence `[A]`.** The 4.5 residue table exposes the unmodified residue values of each index, which settles several questions per residue instead of per group: see D032, D038, D048 and "Verified agreement".
+- **Development code** (`.local/old_java_code`, supplied by the author, git-ignored). `protdcal_code1` is a compiled build (399 `.class` files, the class names of 4.0 and 4.5, different bytes from both; no Java sources) and `protdcal_code2` the PHP web front end of the ProtDCal server (job submission scripts, no engine code). Run as a black box, the development build gives the same 172,152 values as 4.0 and 4.5: every error measured here predates the 4.0 release.
+- **Decompiled source `[D]`.** With the user's approval (2026-12-22) the development build and the 4.5 JAR were decompiled with CFR 0.152 (non-GUI classes; the sources are kept in `.local/decompiled`, git-ignored, and are not part of the package). The development build was compiled with local variable names; apart from names, its source equals 4.5 except for the command-line runner, tasks, workers and output writers, and one computational line: `ResidueUtility.checkContact` of the development build also refuses pairs of different chains (`dist != -1`), 4.5 does not. Single-chain values are therefore the same, as measured. The causes found in the source are collected in "Causes in the source code"; D038 and D048, unexplained black-box, are now reproduced residue by residue from the source algorithm.
+- **The residue table as evidence `[A]`.** The 4.5 residue table exposes the unmodified residue values of each index, which settles several questions per residue instead of per group: see D032, D038, D048 and "Verified agreement". It is also what confirms the source readings of D038 and D048 exactly.
 
 ## Summary
 
@@ -48,7 +49,7 @@
 | D025 | Custom property names starting with `w` | implementation bug | IDL runs abort | confirmed |
 | D026 | -9999 is both a value and a code | undocumented | custom properties; results equal to -9999 | confirmed |
 | D028 | `GR` keeps x when the neighbours sum to exactly 1 | implementation bug | rare `GR` values | confirmed |
-| D029 | `IB` next to zero values | undocumented, partly unexplained | `IB` of indices with zeros | confirmed, rule incomplete |
+| D029 | `IB` next to zero values | undocumented | `IB` of indices with zeros | confirmed, rule read in the source |
 | D030 | Custom range ending after the last residue | undocumented | custom groups, short proteins | confirmed |
 | D031 | TAE section of projects is `cdk:`, not `cdk indices:` | documentation error | TAE in projects | confirmed |
 | D032 | Chains other than `A` counted twice | implementation bug | every descriptor of `PRT`, residue and property groups of such structures | confirmed |
@@ -57,24 +58,73 @@
 | D035 | Torsion-angle classes and their weights | documentation differs | `wPhiH`...`wPsiI` | confirmed |
 | D036 | `wCO` without sequence separation; project and IDL disagree | implementation bug or documentation error | `wCO` | confirmed |
 | D037 | Weights and modifiers of 3D indices | undocumented restrictions, failures | weighted 3D indices | confirmed |
-| D038 | Accessible areas larger than a numerical surface with the same radii: 7-12 % per protein, up to +173 % per residue | undocumented, cause unknown | `A`, `DA`, `DAnp`, `INT`, `SUP`, `wSp` and the energies built on areas | measured per residue |
+| D038 | Accessible areas 6-10 % too large: the neighbour list drops the first atom of every grid box | implementation bug | `A`, `DA`, `DAnp`, `INT`, `SUP`, `wSp`, `wDHBd`, `W(F)`, `Gw(F)`, `DGw` and the functions built on areas | confirmed, reproduced exactly |
 | D039 | Sign of `DA` and `DAnp`; hydrogens in the non-polar area | documentation differs | `DA`, `DAnp` | confirmed |
 | D040 | `SUP<p>` holds the internal residues | implementation bug | `SUP` | confirmed |
 | D041 | Several `INT`/`SUP` tags in one IDL run share one group | implementation bug | `INT`, `SUP` in IDL | confirmed |
 | D042 | `kw` of `DGw` is 0.295857, not 0.459179 | documentation differs | `DGw` | confirmed |
 | D043 | `W(F)` and `Gw(F)` are 0 for internal residues | undocumented | `W(F)`, `Gw(F)`, `DGw` | confirmed |
-| D044 | `Gc(F)` is not calculated | implementation gap | `Gc(F)` | confirmed |
+| D044 | `Gc(F)` is not calculated; the catalog's `DGc(F)` is a residue `DGconf` | implementation gap | `Gc(F)` | confirmed |
 | D045 | `DGel`: kel = 7.607573 and the radius of gyration | documentation differs | `DGel` | confirmed |
 | D046 | `DGLJ`: kLJ = 63.9809 | documentation differs | `DGLJ` | confirmed |
 | D047 | `lnFD` divides by N - 1 - x | documentation differs | `lnFD` | confirmed |
-| D048 | `wDHBd`: more buried backbone atoms than a standard surface gives | undocumented, follows D038 | `wDHBd` | measured per residue |
-| D049 | Project functions: constants and relations of 4.0 | documentation differs, partly unresolved | `DGfold`, `DGwat`, `DGconf`, `DGpack`, `ln(kf)`, `DGscr`, `DGHBd` | measured |
+| D048 | `wDHBd`: the bond search stops at the first bond of either kind | implementation bug, with D038 | `wDHBd`, `DGHBd` and the functions that contain it | confirmed, reproduced exactly |
+| D049 | Project functions: constants and formulas of 4.0 | documentation differs | `DGfold`, `DGwat`, `DGconf`, `DGpack`, `ln(kf)`, `DGscr`, `DGHBd` | formulas read in the source |
 | D050 | `wCLQ` divides by the connected pairs only | implementation bug | `wCLQ` | confirmed |
 | D051 | Local contacts of `wFLC`, `wNLC` start at a separation of 2 | documentation differs | `wFLC`, `wNLC` | confirmed |
 | D052 | `wRWCO` is not calculated | implementation bug | `wRWCO` | confirmed |
 | D053 | Weights `Ap`, `NumAtoms`, `Psi`, `Phi` undocumented | undocumented | weighted 3D indices | measured |
 | D054 | 4.5 residue table: unmodified values, every column labelled `_NO` | documentation differs | `<name>_AA.txt` of 4.5 | confirmed |
 | D055 | 4.5: `Gc(F)` in an IDL stops the residue table | implementation bug | `<name>_AA.txt` of 4.5 | confirmed |
+| D056 | Amide hydrogens: template placement, prolines included, none at all when a backbone atom is missing | undocumented; dead proline test | `A` and every index built on areas or hydrogen bonds | confirmed (placement), from the source (missing atoms) |
+| D057 | `DGpack`, `DGfold`, `DGscr`: torsion constant applied twice, electrostatic term uses r_i^2 | implementation bug | `DGpack`, `DGfold`, `DGscr` | from the source |
+| D058 | Modifiers lose structures with more than one chain in IDL runs | implementation bug | `AC`, `GR`, `IB`, `ES` (lost), `KH` (0) on multi-chain structures | confirmed |
+| D059 | Per-residue weights shifted from `NumAtoms` on; pair weight `Ap` mixes two formulas | implementation bug | weighted 3D indices with `NumAtoms`, `DHf`, `Ap`, `TopDist`, `Psi`, `Phi` | confirmed |
+
+## Causes in the source code
+
+Read in the decompiled 4.5 source `[D]` (class names of package `uclv.camdbir.protdcal`; the development build has the same code). "As measured" means that the source does what the entry already describes. Entries not listed (D009-D014, D019, D021-D025, D030, D031, D035, D037, D039, D043, D054) were not looked up in the source, or concern the documentation only.
+
+| ID | Where | Cause |
+|---|---|---|
+| D001 | `Classics.MeanInformation`, `TotalInformation` | bins `[from, to)` advance by `to += bin` while `from <= last`; the maximum opens bin k + 1 (as measured). |
+| D002 | `controller.task.Task` (project reader) | field 2 of `options` goes to `setGeometricMeanOption`, field 3 to `setArmonicMeanOption`, the reverse of the header's names. |
+| D003 | `Means`, `OutputWriterSpecific` | option 0 calls `M_Med_Armonica_2` / `G_Med_Geometrica_2`, option 1 the `_1` methods, option 2 the `_3` methods. `M_Med_Armonica_1` and `_2` have identical bodies, so options 0 and 1 give the same `M`; `G_Med_Geometrica_1` returns 0 at the first zero. For an all-zero group every `G` method assigns -9999 to a local variable and returns 0. |
+| D004 | `WindexFunctions.getValue` | a neighbour outside the chain raises an exception that is caught as "no neighbour"; with none on either side the unmodified value is returned. |
+| D005 | `WindexFunctions.productoriaRoot`, `getAllSubGraphs` | each segment contributes sqrt(exp(mean of ln abs(x))), with zeros and undefined values skipped in the sum but counted in the mean; segments are all runs of 1 to m consecutive residues. |
+| D006 | `WindexFunctions.IvanciucBalaban` | factor `(capacity - 1) / 2`. |
+| D007 | `WindexFunctions.getAllSubGraphs`, `getValueIvanciuc` | `KH` throws when m exceeds the chain length (caught, logged, no value written); `IB` reads residue `pos + 2` at positions 0 and 1 without a length check. |
+| D008 | `controller.task.SpecificTask.checkWDX` (IDL reader) | the modifier is stored at key `ind - 1`. When the index of the same tag was refused, `ind` was not advanced, so the modifier overwrites that of the previous tag; the clean-up then removes key `ind`, which holds nothing. |
+| D015 | `Distances.N1_Dist_Manhattan`, `N3_Dist_Minkowski` | plain sum; cube root of the sum of cubes; no absolute value. |
+| D016 | `Statistics.S_Skewness` | denominator `n * (n - 2)` instead of `(n - 1) * (n - 2)`. |
+| D017 | `Statistics.K_Kurtosis` | `M4 += (M2 += d*d) * M2` (as measured). |
+| D018 | `IndexTools` (static arrays) | the columns are in the order ARNDCQEGHILKMFPSTWYV; GLN (position 6) holds GLU's values and GLU (position 7) GLN's. |
+| D020 | `Statistics.Q1_Percentile_25`, `Q2_Percentile_50`, `Q3_Percentile_75` | element `n / 4`, `n / 2`, `3n / 4` (integer division, counted from 0) of the sorted list. Residues with -9999 are in the list (sorted first) and in n; a position that falls on one of them moves to the next defined value. |
+| D026 | `Means`, `Distances`, `Statistics` | sums skip residues whose value is -9999, but every denominator is the group size, which counts them (`A`, `P2`, `P3`, `G`, `M`, `V`, `S`, `K`, percentiles). |
+| D027 | `Statistics.S_Skewness`, `K_Kurtosis` | `n * (n - 2)`, `n * (n + 1)` and `(n - 1) * (n - 2) * (n - 3)` are `int` products. |
+| D028 | `WindexFunctions.Gravitational` | `if (tmp != x) tmp /= chainLength`. |
+| D029 | `WindexFunctions.getValueIvanciuc`, `SumVertex2`, `SumVertex3` | a residue gets -9999 (left out of the sums, hence 0) when it and the neighbours checked are all 0. The check covers i - 2 to i + 2 inside the chain, but only i and i + 1 at the first residue, i - 1 to i + 1 at the second and the second-to-last, and i - 1 and i at the last; this is the asymmetric pattern of D029. A sum S = 0 counts as 1. |
+| D032 | `io.input.PDBReader` | at each `TER` the chain is stored again under a counter key `A`, `B`, ... (`prot.getStrands().put("" + chainID, chain)`), besides the key of its own identifier that CDK's `addAtom` created. A first chain whose identifier is not `A` is listed twice. |
+| D033 | `PDBReader`, `GroupsManipulator.getAllResidues` | a blank chain identifier is replaced by `A` when atoms are read; HELIX, SHEET and TURN records keep the blank, and no strand " " is found. |
+| D034 | `HelixRanges`, `SheetRanges`, `TurnRanges` | each record's residues are appended (`addAll`) without removing repeats. |
+| D036 | `IndexTools.CO`, `denominador` | numerator: sum of the contact weights, without abs(i - j); denominator: number of ordered contact pairs times N. Why projects give 0 was not located. |
+| D038 | `io.utils.NeighborList` | the first atom of every grid box is never registered (see D038). |
+| D040 | `SpecificGroupBuilder.Group_Sup` (IDL) | each `INT`/`SUP` tag stores the superficial residues under its name and then, under the same name, the internal ones. The project builder `GroupBuilder.Group_Sup` files them under `SUP` and `INT` correctly. |
+| D041 | `SpecificTask.checkGRP`, `SpecificGroupBuilder.Group_Sup` | the threshold is cut from the group name (`SUP25.0` becomes `SUP`), so all `SUP` tags share one group and all `INT` tags another. The threshold is looked up in the parameter table with the position of the group in the group list, whereas the table is keyed by tag number. |
+| D042, D045, D046 | `IndicesParameters` | the constants are fields: WF1 = 0.078953 (knp), WF2 = 0.295857 (kw), WF3 = -0.080165, WF4 = 63.9809 (kLJ), WF5 = 7.607573 (kel), WF6 = 1.219202 (torsion), WF7 = 0.010238. Nothing changes them at run time. |
+| D044 | `thermodynamic.DGcf`, `FunctionsTools.DGc_formula` | see D044. |
+| D047 | `IndexTools.lnFD_formula` | divides by N - 2 for the terminal residues and N - 3 for the others. |
+| D048 | `IndexTools.MissedHbond` | the search stops at the first bond of either kind (see D048). |
+| D049 | `indices.functions.*`, `FunctionsTools` | see D049 and D057. |
+| D050 | `IndexTools.CLQ` | the denominator is accumulated inside the test that requires the j-l contact. |
+| D051 | `IndexTools.FLC`, `NLC`, `FLCden`, `ResidueUtility.checkContactByDistance` | local contacts: C-alpha within `s_cont`, sequence separation 2 to 4 (separations 0 and 1 are refused by `checkContactByDistance`); the denominator sums every ordered pair within `s_cont` with separation of at least 2 (as measured). |
+| D052 | `topographic.wRWCO.execute` | passes `strand.getMonomerNames()` (a key set) where an `ArrayList` is expected. The cast throws `ClassCastException` for every residue and the handler stores -9999. The other contact indices pass `getMonomerNamesInSequentialOrder()`. |
+| D053 | `WeightsFunctions.weightTwoResidues` | pair weights: `NumAtoms` is the product of the residues' atom counts from the property table, `TopDist` the sequence separation, `Psi`/`Phi` a torsion angle of the pair, `Ap` see D059. |
+| D055 | `OutputWriterSpecific.printAALine` | the tag `Gc(F)` names no calculated index (D044), so its residue value is null. |
+| D056 | `io.utils.StructureRepair` | see D056. |
+| D057 | `functions.DGcp`, `DGf`, `DGscore`, `FunctionsTools.DGcp_formula_faster` | see D057. |
+| D058 | `WindexFunctions` with `includeWindexID = true` (IDL worker) | see D058. |
+| D059 | `WeightsFunctions.weightResidue`, `weightTwoResidues` | see D059. |
 
 ## Entries that change numbers
 
@@ -247,7 +297,7 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 ### D029 - `IB` next to zero values
 - **Source:** SI Table SM-10 defines S_i as the sum of x over residue i and its neighbours and divides by (S_i S_j)^(1/2); it says nothing about S = 0.
 - **Engine:** absolute values are summed. A pair with S = 0 contributes as if S were 1, but residues whose own S is 0 get 0 instead, except one residue beside each block of nonzero values, on the side toward the centre of the protein. Example (custom index A = 0, R = 3, divided by 3.5): `RAAAAAAA` gives 1/3, 1/3 + 1/sqrt(3), 1/sqrt(3) + 1, 0, 0, 0, 0, 0; `AARAAAAA` gives 0, 1/sqrt(3) + 1/3, 2/3, 1/3 + 1/sqrt(3), 1/sqrt(3) + 1, 0, 0, 0. An all-zero protein gives 0. `[E]`
-- **Type:** undocumented; the asymmetric part is unexplained without the source code.
+- **Type:** undocumented. **Cause (source `[D]`):** the zero test and the formula use different windows; see "Causes in the source code".
 - **R engine:** reproduces the first example and gives 1/sqrt(3) to the first residue of the second; in `[Q]` about 0.1% of the cells differ, all `Gw(U)` with `IB` (`Gw(U)` is 0 for residues without water molecules).
 - **Resolution:** author decision on the intended definition for zero sums.
 
@@ -341,11 +391,14 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Engine:** the accepted weights are `Mw`, `HP`, `IP`, `ECI`, `L1-9`, `Z1`-`Z3`, `ISA`, `Xi`, `DHf`, `Ap`, `NumAtoms`, `TopDist`, `Psi`, `Phi`, `None`; `Pa`, `Pb`, `Pt`, TAE and custom properties are refused ("The weight ... is not defined in this ProtDCal version"). The weight `Ap` is not the property `Ap`: `wNc(Ap)` of 1UBQ is 158,744,715 for 151 contacts. A contact-type index with a modifier (`wNc(None)_AC2_PRT_N1`) throws `NullPointerException` and the protein is lost; per-residue 3D indices (`A`, `HBd`, `Phi`, `DGel`) accept modifiers. In IDL runs, `INT`/`SUP` fail ("Error creating the groups", empty row) unless a tag with an area index or a secondary-structure group precedes them; `INT5` is relabelled `INT5.0`.
 - **Type:** undocumented restrictions and implementation bugs. **R engine:** accepts every property as weight and every modifier on every index (no 4.0 counterpart); the meaning of `Ap`, `NumAtoms` and `TopDist` as weights is being established (R08).
 
-### D038 - Accessible areas larger than a numerical surface with the same radii
+### D038 - Accessible areas too large: the neighbour list drops the first atom of every grid box
 - **Source:** help *A*: solvent accessible surface area of each residue; no algorithm, radii or probe given.
-- **Engine:** on atoms 50 A apart (each fully exposed) the area is exactly 4 pi (r + 1.4)^2 with r = 1.9 for carbon, 1.7 for N and for the carbonyl-type carbons (backbone `C`, `ARG CZ`, `ASN CG`, `ASP CG`, `GLN CD`, `GLU CD`), 1.8 for S and `TYR CZ`, 1.4 for O, plus one hydrogen of radius 1.2 per residue placed from N along the C=O vector of the previous residue (not normalized). In folded proteins the totals are larger than a numerical surface (icosahedral tessellation, 642 points) with the same atoms: 1UBQ 5224.2 against 4795, 1CSP 4714.9 against 4398, 1SHG 4286.9 against 3883, 1N88 6847.2 against 6356. The excess is concentrated in exposed residues; no tested variant (hydrogen position, burial radius, neighbour cut-off, exclusions within a residue or between neighbours, tessellation level) reproduces it. `[S]`
+- **Engine (black box, before R13):** on atoms 50 A apart (each fully exposed) the area is exactly 4 pi (r + 1.4)^2 with r = 1.9 for carbon, 1.7 for N and for the carbonyl-type carbons (backbone `C`, `ARG CZ`, `ASN CG`, `ASP CG`, `GLN CD`, `GLU CD`), 1.8 for S and `TYR CZ`, 1.4 for O, plus one hydrogen of radius 1.2 per residue (placed, as the source later showed, by template superposition: D056; the C=O construction was the black-box fit). In folded proteins the totals are larger than a numerical surface (icosahedral tessellation, 642 points) with the same atoms: 1UBQ 5224.2 against 4795, 1CSP 4714.9 against 4398, 1SHG 4286.9 against 3883, 1N88 6847.2 against 6356. The excess is concentrated in exposed residues; no tested variant (hydrogen position, burial radius, neighbour cut-off, exclusions within a residue or between neighbours, tessellation level) reproduces it. `[S]`
 - **Per residue (4.5 residue table, `[A]`):** of 404 residues of 1UBQ, 1CSP, 1SHG, 1N88 and 1BNI_A, 76 have exactly the area of the numerical surface, 291 are larger in the JAR (median excess 5 %, 90th percentile 32 %, maximum +173 %; 1UBQ ALA46 131.0 against 69.7 Å², GLU24 171.8 against 114.7) and 35 are smaller by at most 1.6 Å². The excess is therefore not a scale factor: some atoms of some residues are buried less, as if a few neighbouring atoms did not occlude them. On 1UBQ, none of these variants reproduces the residue areas: neighbour cell lists of 2.8-4.0 A from the origin or from the minimum, floor or truncation (as a too-small neighbour search in CDK's `NumericalSurface` would do); six placements of the amide hydrogen (own, previous or next carbonyl, unit or full vector, bisector, none); occluders limited to residues whose C-alpha atoms or centroids are within 6-12 A; occluders without the residues i − 1, i + 1 or both (both gives 129.6 for ALA46 but doubles the total). Indices that use only the residue values of other indices, not the areas, agree per residue (`W(F)`, `Gw(F)`, `wSp` except three residues near the threshold).
-- **Type:** undocumented. **R engine:** uses the standard numerical surface; values agree exactly for isolated atoms and residues and approximately (−7 to −10 % in `A`) for proteins. Groups `INT`/`SUP` and `wSp` follow from the relative area and agree when no residue lies close to the threshold (1UBQ, 1CSP, 1SHG at 5 %). With the source code, the occluder selection of the JAR's surface routine is the first thing to read.
+- **Cause (source `[D]`, R13):** `io.utils.Surface` is a numerical surface in the manner of CDK: 3,840 test points per atom (the vertices of the 1,280 triangles of `Tessellate("ico", 4)`, each once per triangle), probe 1.4 A, area = 4 pi (r + 1.4)^2 times the fraction of exposed points. Neighbours come from `io.utils.NeighborList`, a grid of boxes 2 (r_max + 2.8) = 9.4 A wide keyed by floor(x / 9.4) from the origin. Its constructor creates the list of a box when the first atom falls into it, but does not add that atom (`boxes.put(key, new ArrayList())`); later atoms are added. The first atom of every box, in file order (heavy atoms, then the added hydrogens), is therefore nobody's neighbour and buries nothing. The amide hydrogens are those of D056.
+- **Confirmed** by recomputing the JAR's algorithm in R (benchmarks/jar-source-repro.R): every residue area of 1UBQ, 1CSP, 1SHG, 1N88, 1BNI_A and 2CI2 (469 residues) equals the 4.5 residue table to within 6e-13 A^2. With the box defect corrected, 12-51 residues per structure keep their value and the totals fall by 6.6-10.4 % (1UBQ 5224.16 to 4772.52, 1CSP 4714.88 to 4405.45, 1SHG 4286.95 to 3883.37, 1N88 6847.24 to 6352.19, 1BNI_A 6141.51 to 5760.41, 2CI2 4847.36 to 4499.25); single residues lose up to 120 A^2. Where the defect hits depends on where the box edges fall, i.e. on the absolute coordinates, so moving a structure changes its areas: 1UBQ shifted by 5 A along each axis gives `A_NO_PRT_N1` 5269.889 instead of 5224.161 in the JAR, exactly the value of the recomputation (shift 3 A: 5229.91); the corrected algorithm gives 4772.52 in every position.
+- **Type:** implementation bug. **Impact:** every index built on atom or residue areas: `A`, `DA`, `DAnp`, `INT`, `SUP`, `wSp`, `W(F)`, `Gw(F)`, `DGw`, `wDHBd` (atom burial, D048), and the functions `DGwat`, `DGfold`, `DGscr`, `ln(kf)` (D049).
+- **R engine:** uses a correct neighbour search, i.e. D038 corrected; it still places the amide hydrogen differently from the JAR (D056), which is why its totals differ from the corrected JAR values by about 0.5 % (1UBQ 4795 against 4772.52). Adopting the JAR's hydrogen placement would make the R engine equal to 4.5 with D038 corrected (follow-up, not done in R13).
 
 ### D039 - Sign of `DA` and `DAnp`; hydrogens in the non-polar area
 - **Source:** help *DA*: "the difference between the parametric area of a residue in a fully exposed protein state and the area of this residue in a folded state", i.e. A(U) − A(F); *DAnp*: the same for the non-polar area, "area of all atoms but nitrogen and oxygen".
@@ -374,7 +427,8 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 ### D044 - `Gc(F)` is not calculated
 - **Source:** help *Gc(F)*: Gc(F)_i = RT (N − 1) p_i ln p_i with the random-walk probability p_i of the C-alpha of residue i around the N-terminal one; 0 for the first residue.
 - **Engine:** a project refuses the index ("the index Gc(F) is not defined in this ProtDCal version"); in IDL every invariant on every non-empty group is printed as 0.0 with "Error-> Gc(F) PRT N1" in the log. `[S]`
-- **Type:** implementation gap. **R engine:** computes the help formula (D044 applied) (p ln p = 0 where p underflows).
+- **Source code `[D]`:** the help's formula exists as `FunctionsTools.DGc_formula` (RT = 2.4788191, N - 1, the probability of `IndexTools.ResProb` with 3.8 A per residue) but no index calls it. The catalog (`cfg/indices.cfg`) lists the first 3D index as `DGc(F)`, implemented by `thermodynamic.DGcf` as -5.15456 times the effective length change of each residue: the residue form of `DGconf` (D049), 0 for the first residue. The tag `DGc(F)_NO_PRT_N1` works in IDL (350.9746 for 1UBQ); `Gc(F)` names no index.
+- **Type:** implementation gap (the documented index is not wired; the wired one has another name and formula). **R engine:** computes the help formula (D044 applied) (p ln p = 0 where p underflows).
 
 ### D045 - `DGel`: kel = 7.607573 and the radius of gyration
 - **Source:** help *DGel*: ΔGel_i = −kel/(2 r̄²) Σ_j q_i q_j r_i r_j / r_ij, q the electronic charge index, r_i the distance of the C-alpha to the centre, r̄ "the averaged radius of the protein", pairs closer than 4 A left out; kel = 0.167777 in the table of parameters.
@@ -391,11 +445,13 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Engine:** the denominator is N − 1 − x; d_ij is the C-alpha distance (the help calls it topological). Exact for five proteins. `[S]`
 - **Type:** documentation differs. **R engine:** N − 1 − x; the open correction `D047` gives the help's N − x. Pending author decision.
 
-### D048 - `wDHBd`: more buried backbone atoms than a standard surface gives
+### D048 - `wDHBd`: the bond search stops at the first bond of either kind
 - **Source:** help *wDHBd*: ΔHbd_i = ω_i (δ_N + δ_O), δ_X = 0.5 when the backbone atom X has no accessible area and no hydrogen bond.
 - **Engine:** `wDHBd(None)` `N1` is 19.5, 20, 15.5 and 30.5 for 1UBQ, 1CSP, 1SHG and 1N88; the help's rule with the hydrogen bonds of `HBd` (exact) and a standard numerical surface gives 10, 12.5, 10.5 and 25.5, although the JAR's areas are larger overall (D038). No variant tried (area threshold, bonds of either kind) fits. `HBd` places the amide hydrogen 1 A from N, whereas the surface calculation places it at the full C=O vector (D038). `[S]`
 - **Per residue (4.5 residue table, `[A]`):** 62-75 % of the residues of the five chain-A structures agree; the others differ by ±0.5 (95 residues +0.5 and 28 −0.5 in the JAR, one −1), i.e. by one backbone atom, in both directions, although the JAR's areas are mostly larger. The atom-level burial rule of `wDHBd` is therefore not the area of D038 either.
-- **Type:** undocumented, follows D038. **R engine:** the help's rule with its own areas; approximate.
+- **Cause (source `[D]`, R13):** `IndexTools.MissedHbond` loops over the residues of each chain and, for each, tests first whether the residue's N-H donates to that residue's O and then whether the residue's O accepts from that residue's N-H. At the first bond of either kind it leaves the loop of the whole chain (`continue block8` over the chains). A residue whose N-H bond is found first is never tested for a bond at its O, and the reverse; the untested atom then counts as missing if it is buried. Burial is per atom: area below 0.01 A^2 on the surface of D038. Hydrogen positions are those of D056; the bond test is H...O < 2.5 A and an N-H...O angle above 120 degrees from the law of cosines with N-H taken as 1 A (also `HBd`). Proline has no donor test. The same routine with energies 2.929 (N) and 11.715 (O) instead of 0.5 is `DGMissedHbond_aa`, the terms of `DGHBd` (D049).
+- **Confirmed** by recomputing it (benchmarks/jar-source-repro.R): `wDHBd(None)` of every residue of the six structures (469) and `HBd` of every residue of the five chain-A structures equal the 4.5 residue table (2CI2's `HBd` differs through D032). Without the early exit, 42-90 residues per structure would keep their value; the remaining ±0.5 differences of the R engine come from the areas (D038) and the hydrogen positions (D056).
+- **Type:** implementation bug. **R engine:** the help's rule with its own areas and hydrogens; approximate.
 
 ### D049 - Project functions: constants and relations of 4.0
 - **Source:** help pages *DGfold*, *DGwat*, *DGconf*, *DGcp*, *lnkf*, *DGscr*, *DGHBd* and the table of parameters (knp 0.074095, w1 0.089938, w2 0.283830, w3 10.21; DGHbd = Σ 9.21 δ_N + 19.05 δ_O; DGcp = ΣDGLJ + ΣDGel; DGscr = DGwat + DGcp + ΣDGtor + DGHbd; DGfold = w1 [ΣDGLJ + ΣDGel + ΣDGtor + DGHbd] + w2 [DGconf + knp Σ δ^{np+arm} ΔAnp + ΣDGw] + w3; ln kf = 6.76 ln(ΔGc + ΔGcp + ΣΔGtor) − 13.31 ln N − 416.92 ln ΣFD + 29.67).
@@ -407,7 +463,15 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
   - `DGpack` is not ΣDGLJ + ΣDGel of the indices: −17.91 for 1UBQ where that sum is −2001.3; no linear combination of the LJ and electrostatic sums (cut-offs, radius definitions, help constants), torsions and `DGHBd` fits within 1. With the help's own constants ΔGc + ΔGcp + ΣΔGtor would be negative and ln kf undefined, so 4.0 evidently uses another scale.
   - `ln(kf)` and `DGHBd` (298.737 for 1UBQ, not a combination of 9.21 and 19.05) could not be derived either.
   `[S]` (test-r-energy.R)
-- **Type:** documentation differs; the formulas of `DGpack`, `DGHBd`, `ln(kf)` in 4.0 are unknown without the source code. **R engine:** `DGconf` and `DGwat` with the 4.0 constants (`DGwat` approximate through the areas, D038); `DGHBd` as in the help; `DGpack`, `DGscr`, `DGfold` and `ln(kf)` as in the help (ln kf is then usually undefined). Author decision needed: the intended formulas and constants.
+- **Formulas in the source `[D]`** (classes `indices.functions.*`, `FunctionsTools`; WF1-WF7 as in "Causes in the source code"; i, j residues, r_i the distance of the C-alpha of i from the centroid of the C-alpha atoms, <r^2> the mean of r_i^2, d_ij the C-alpha distance):
+  - `DGconf` (class `DGconf`) = -5.15456 Σ ΔN_i (`DescriptorTools.EffectiveLengthChange`), as measured.
+  - `DGwat` (`DGwat`) = WF2 Σ DGw_shell_i + WF1 Σ ΔAnp_i, the second sum over residues without water molecules plus TRP, TYR and HIS; ΔAnp_i = the folded area of the atoms whose name contains neither N nor O (hydrogens excluded) minus the unfolded non-polar area. WF1 = 0.078953 is the knp measured.
+  - `DGHBd` (`DGHBond`) = Σ (2.929 δN_i + 11.715 δO_i), δ from the missed-bond test of D048: the energies are 0.7 and 2.8 kcal/mol expressed in kJ/mol; the help's 9.21 and 19.05 are not used. Recomputed from this rule, 1UBQ gives 298.737, the JAR's value.
+  - `DGpack` (`DGcp`) = WF7 [WF4 Σ LJ + WF5 Σ EL / <r^2> + WF6 ΣDGtor + DGHBd], LJ = (3.965/d_ij)^12 - (3.965/d_ij)^6 over the pairs j ≥ i + 2 with d_ij ≤ 10 A, EL = -ECI_i ECI_j r_i^2 / d_ij over the pairs j > i with d_ij ≥ 4 A. Two defects, D057.
+  - `DGfold` (`DGf`) = `DGpack` + WF3 (`DGconf` + `DGwat`), WF3 = -0.080165, as measured.
+  - `DGscr` (`DGscore`) = WF7 WF6 ΣDGtor + [`DGwat` + WF7 (WF4 Σ LJ + WF5 Σ EL / <r^2> + `DGHBd`)] = `DGwat` + `DGpack`, as measured.
+  - `ln(kf)` (`lnKF`) = 6.760049 ln(`DGconf` + DGcp_red) - 13.313397 ln N + 416.917875 (Σ lnFD_i) / N + 29.669854, with DGcp_red = 0.0015 Σ (A_i - A(U)_i) + 0.2417 Σ_i [-ECI_i r_i (Σ_j ECI_j) / n_i] / sqrt(<r^2>), the inner sum over the n_i residues j with d_ij ≤ 9 A and a separation above 2 (n_i at least 1). Against the help: the mean of the `lnFD` values replaces ln ΣFD, there is no torsion term, and the energy is a reduced contact model of its own; the logarithm is undefined when `DGconf` + DGcp_red ≤ 0.
+- **Type:** documentation differs; the formulas are now known. **R engine:** `DGconf` and `DGwat` with the 4.0 constants (`DGwat` approximate through the areas, D038); `DGHBd` as in the help; `DGpack`, `DGscr`, `DGfold` and `ln(kf)` as in the help (ln kf is then usually undefined). Author decision needed: the intended formulas and constants; with them the R engine can follow 4.0 (with D048 and D057 corrected) or the help.
 
 ### D050 - `wCLQ` divides by the connected pairs only
 - **Source:** help *wCLQ*: wCLQ_i = Σ_{j<l} δ_ij δ_il δ_jl ω_ij ω_il ω_jl / Σ_{j<l} δ_ij δ_il ω_ij ω_il (Micheletti's clustering coefficient, weighted).
@@ -422,11 +486,13 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 ### D052 - `wRWCO` is not calculated
 - **Source:** help *wRWCO*: wRWCO_i = Σ_j δ_ij ω_ij / N.
 - **Engine:** for every weight and protein the sums (`N1`, `N2`, `N3`, `V`, `Ar`, `P2`, `DE`) are 0 and the order statistics (`MX`, `MN`, `I50`, `TI50`) −9999, as if every residue value were undefined and dropped. `[S]`
+- **Cause (source `[D]`):** `wRWCO.execute` casts the strand's key set of monomer names to `ArrayList`; the `ClassCastException` is caught per residue and -9999 stored. The formula itself (`IndexTools.RWCO`, divided by N) is the help's.
 - **Type:** implementation bug. **R engine:** computes the help formula (D052 applied).
 
 ### D053 - Weights `Ap`, `NumAtoms`, `Psi`, `Phi` undocumented
 - **Source:** help pages of the contact indices: weights are residue properties or 1.
 - **Engine:** besides properties, the JAR accepts `TopDist`, `Ap`, `NumAtoms`, `Psi` and `Phi` (D037). `TopDist` is the sequence separation |i − j| of the pair (exact for `wNc`, `wCO`, `wLCO`, `wCTP`, `wCLQ`, `wFLC`, `wNLC`); `wCO(TopDist)` is therefore Plaxco's contact order (compare D036). In `wR2`, `TopDist` acts as some per-residue weight that is neither i, i − 1 nor the distance to the middle of the chain. `Ap` behaves like a per-residue weight of about 1,000 (1UBQ `wNc(Ap)` 158,744,715 for 151 contacts), not the property `Ap` nor the area of the isolated residue; `NumAtoms` is close to, but not exactly, the number of atoms of each residue with hydrogens; `Psi` and `Phi` leave `wR2` unchanged and are neither products, sums nor differences of the angles in contact sums. `[S]`
+- **Source code `[D]`:** explained by D059: for pair weights `NumAtoms` is the product of the two residues' atom counts (property table, with hydrogens), `Psi`/`Phi` a torsion angle of the pair and `Ap` a mixed product; for per-residue weights (`wR2`, `wDHBd`, `wSp`) the names are shifted, so `TopDist` is the polar unfolded area and `Psi`, `Phi` are 1.
 - **Type:** undocumented. **R engine:** accepts `TopDist` for pair-weighted indices and refuses `Ap` (as a weight), `NumAtoms`, `Psi`, `Phi`; every residue property, TAE and custom property is accepted as a weight.
 
 ### D054 - 4.5 residue table: unmodified values, every column labelled `_NO`
@@ -438,6 +504,29 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 ### D055 - 4.5: `Gc(F)` in an IDL stops the residue table
 - **Engine (4.5):** an IDL containing `Gc(F)` throws `NullPointerException` at `OutputWriterSpecific.printAALine` (line 337) for every protein: the residue table stops after its header, the log fills with stack traces, while the protein table is complete (with the 0.0 values of D044), the success banner is printed and the status is 0. 4.0 wrote no residue table and ran without the exception.
 - **Type:** implementation bug, new in 4.5 (the residue writer has no value for an index that is not calculated, D044). **Package:** the wrapper refuses `Gc(F)` and would refuse the run (messages in the log, incomplete residue table).
+
+### D056 - Amide hydrogens: template placement, prolines included, none when a backbone atom is missing
+- **Source:** help *A* and *HBd* do not say how hydrogens are obtained.
+- **Engine (source `[D]`, `io.utils.StructureRepair`):** when the structure has no amide hydrogens, one is added per residue by superposing a template (N, CA, C and H coordinates; the first residue with its own N, CA, C, the others with N, CA and the previous C) with CDK's `KabschAlignment`. The centring is mass-weighted by element symbol, and the reader gives CA the symbol `Ca`, so calcium's mass (39.96) weights the alpha carbon in both sets. The hydrogen gets radius 1.2 and counts as polar.
+  - The proline test of the loop compares the monomer name (`PROA19`) with `PRO` and never matches: prolines get an amide hydrogen too. Inside the CD sphere, it adds no area and buries nothing (removing it leaves every area of 1UBQ unchanged), and `HBd`/`MissedHbond` skip proline donors; no numerical effect was found.
+  - If a residue has an amide hydrogen in the file, none is added to it. If any residue of the structure lacks N, CA, C or O, **no hydrogen is added at all** (`repairStructure` requires a complete backbone): areas and hydrogen bonds of such structures are then computed without amide hydrogens (from the source; not run).
+- **Confirmed:** this placement, with D038, reproduces every residue area and `HBd`/`wDHBd` value of six structures (benchmarks/jar-source-repro.R).
+- **Type:** undocumented; dead code (proline test). **R engine:** places the hydrogen at N + (C - O) of the previous residue, not normalized (fitted on isolated residues before the source was available); adopting the template placement is the follow-up named in D038.
+
+### D057 - `DGpack`, `DGfold`, `DGscr`: torsion constant applied twice, electrostatic term with r_i^2
+- **Source:** help *DGcp* and *DGfold*: the torsion term is ΣDGtor, the electrostatic term that of `DGel`, with r_i r_j.
+- **Engine (source `[D]`):** `IndexTools.DGtor` already multiplies by WF6 = 1.219202, and `DGcp`, `DGf` and `DGscore` multiply ΣDGtor by WF6 again: the torsion term carries WF6^2. In `FunctionsTools.DGcp_formula_faster` the second distance is computed from residue i's own C-alpha (`xb = atom.x - prom[0]`, with `atom` the C-alpha of i), so the term uses sqrt(r_i^2 r_i^2) = r_i^2 instead of r_i r_j; the index `DGel` uses r_i r_j correctly. Also, the loop over the partners starts at the position of i in each chain, which is -1 for a residue of another chain and throws there (multi-chain structures, not run).
+- **Type:** implementation bug (from the source; the values agree with the measured relations of D049, which do not separate these terms). **Impact:** `DGpack`, `DGfold`, `DGscr`. **R engine:** the help's formulas (D049).
+
+### D058 - Modifiers lose structures with more than one chain in IDL runs
+- **Source:** nothing restricts modifiers to one chain.
+- **Engine:** the IDL worker calls the modifier routines with `includeWindexID = true`, which appends the modifier to the index name (`Mw` becomes `Mw_AC1`) inside the loop over the chains: the second chain reads the values under the already extended name, finds none and throws. A test structure of 1UBQ (chain A) followed by 1CSP (chain B) gives `Mw_NO_PRT_N1` 15876 (8537 + 7339, correct) and `HBd`, `A` values, but `Mw_AC1`, `Mw_GR1`, `Mw_IB` and `Mw_ES` lose the protein ("Unexpected error procesing the protein", no row, exit status 0) and `Mw_KH2` gives 0. None of the 16 example structures has two chains. Projects use `includeWindexID = false` and were not tested.
+- **Type:** implementation bug. **R engine:** applies modifiers per chain.
+
+### D059 - Per-residue weights shifted from `NumAtoms` on; pair weight `Ap` mixes two formulas
+- **Source:** help pages of the weighted 3D indices: the weight is the property named.
+- **Engine (source `[D]`, `WeightsFunctions`):** the weight names are, in order, `Mw`, `HP`, `IP`, `ECI`, `L1-9`, `Z1`, `Z2`, `Z3`, `ISA`, `Xi`, `NumAtoms`, `DHf`, `Ap`, `TopDist`, `Psi`, `Phi`, `None`. The pair weight (`weightTwoResidues`) follows this order. The per-residue weight (`weightResidue`, used by `wR2`, `wDHBd`, `wSp`) follows it up to `Xi` and is shifted after it: `NumAtoms` gives the unfolded area of the residue, `DHf` the number of atoms, `Ap` the `DHf` value, `TopDist` the polar unfolded area (unfolded area minus unfolded non-polar area), and `Psi`, `Phi` give 1. Confirmed on 1UBQ: `wR2(TopDist)` 135.142, `wR2(NumAtoms)` 124.3225 and `wR2(Psi)` 132.0866 equal `wR2` recomputed with the polar unfolded area, the unfolded area and 1. In the pair weight, `Ap` is A(U)_i × Anp(U)_i × (A(U)_j - Anp(U)_j): a product for residue i where residue j gets a difference, apparently a typo for the product of the two polar areas; this is the weight of about 1,000 per residue of D053.
+- **Type:** implementation bug. **Impact:** every weighted 3D index with these six weights. **R engine:** refuses `Ap`, `NumAtoms`, `Psi`, `Phi` as weights (D053); its `TopDist` is the sequence separation for pair weights.
 
 ### D022 - Residue-type groups accept few operators
 - **Source:** any index, group and operator can be combined (Paper pp. 5-6).
