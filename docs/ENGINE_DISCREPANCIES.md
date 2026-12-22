@@ -6,7 +6,7 @@
 
 **Sources.** *Paper*: Ruiz-Blanco et al. 2015, BMC Bioinformatics 16:162. *SI*: its supplement, tables SM-1 to SM-15 (formulas read from the rendered pages). *Tutorial*: PDC_Tutorial.pdf. *Help*: HTML pages and formula images shipped with v4.0.
 
-**Evidence.** `[C]` = tests/testthat/test-native-contract.R, `[P]` = test-native-parameters.R, `[F]` = test-native-formulas.R, `[X]` = test-native-execution.R, `[R]` = test-native-run.R, `[M]` = test-moments.R (mathematics only, no engine), `[E]` = test-r-engine.R (R engine, values read from the JAR), `[Q]` = test-r-engine-parity.R (R engine against the JAR), `[S]` = test-r-structure.R and test-r-surface.R (structures). "Bytecode" means that the cause was also read in the disassembled class file.
+**Evidence.** `[C]` = tests/testthat/test-jar-native-contract.R, `[P]` = test-jar-native-parameters.R, `[F]` = test-jar-native-formulas.R, `[X]` = test-jar-native-execution.R, `[R]` = test-jar-native-run.R, `[M]` = test-jar-moments.R (mathematics only, no engine), `[E]` = test-r-engine.R (R engine, values read from the JAR), `[Q]` = test-r-engine-parity.R (R engine against the JAR), `[S]` = test-r-structure.R and test-r-surface.R (structures). "Bytecode" means that the cause was also read in the disassembled class file.
 
 **Status:** *confirmed* = source location and engine behavior both checked; *suspected* = one side still open.
 
@@ -297,7 +297,7 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 
 ### D031 - TAE section of projects is `cdk:`, not `cdk indices:`
 - **Source:** help *Projects*: TAE indices are listed in a section `cdk indices:`.
-- **Engine:** a `cdk indices:` section, and TAE names under `indices:`, are ignored without a message; a `cdk:` section works. In the output TAE columns follow the other indices and precede custom properties, whatever the order of the sections. `[Q]` (test-r-project.R writes `cdk:` and the JAR reproduces the predicted columns)
+- **Engine:** a `cdk indices:` section, and TAE names under `indices:`, are ignored without a message; a `cdk:` section works. In the output TAE columns follow the other indices and precede custom properties, whatever the order of the sections. `[Q]` (test-core-project.R writes `cdk:` and the JAR reproduces the predicted columns)
 - **Type:** documentation error. **Resolution:** correct the help page.
 - **R engine:** reads both headers and TAE names anywhere among the indices; `pdc_project_write()` writes `cdk:`.
 
@@ -420,9 +420,9 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 
 ### D022 - Residue-type groups accept few operators
 - **Source:** any index, group and operator can be combined (Paper pp. 5-6).
-- **Engine:** for an unmodified built-in index, residue-type groups give only `N1`-`N3`; other requests vanish without a message. Exceptions: `W(U)`, custom properties and `ES` accept every operator. `Gw(U)` additionally gives nothing for ALA, CYS, GLY, ILE, LEU, MET, PHE, PRO, VAL, `ALR` and `UFR`. `[X]` and test-native-plan.R, which checks all 26,496 combinations of 18 indices.
+- **Engine:** for an unmodified built-in index, residue-type groups give only `N1`-`N3`; other requests vanish without a message. Exceptions: `W(U)`, custom properties and `ES` accept every operator. `Gw(U)` additionally gives nothing for ALA, CYS, GLY, ILE, LEU, MET, PHE, PRO, VAL, `ALR` and `UFR`. `[X]` and test-jar-native-plan.R, which checks all 26,496 combinations of 18 indices.
 - **Type:** undocumented. Deliberate: the JAR contains explicit lists of restricted indices and operators (`Environment.restrictedIDX2DNames`, `restrictedProcInvNames`), presumably because the values are constant within one residue type.
-- **Refined (R engine work, IDL and projects):** the restriction concerns only the modifier `NO` and the 15 property indices plus `Gs(U)`. `Gw(U)`, `W(U)`, TAE and custom properties give every invariant on residue groups, and so does every index with `AC`, `GR`, `KH`, `IB` or `ES`. `Gw(U)` gives nothing at all for the residue types without water molecules and for `ALR`, `UFR`, with `NO` only. `[Q]` (test-r-project.R)
+- **Refined (R engine work, IDL and projects):** the restriction concerns only the modifier `NO` and the 15 property indices plus `Gs(U)`. `Gw(U)`, `W(U)`, TAE and custom properties give every invariant on residue groups, and so does every index with `AC`, `GR`, `KH`, `IB` or `ES`. `Gw(U)` gives nothing at all for the residue types without water molecules and for `ALR`, `UFR`, with `NO` only. `[Q]` (test-core-project.R)
 - **R engine:** calculates these combinations when asked by tag; the expansion of a project keeps them.
 
 ### D023 - Hidden built-in names

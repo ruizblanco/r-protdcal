@@ -9,14 +9,8 @@
 ^article$
 ^ProtDCal_v4_Cluster$
 ^environment\.yml$
-^R_PACKAGE_IMPLEMENTATION_PLAN\.md$
-^IMPLEMENTATION_STATUS\.md$
-^TESTING\.md$
+^docs$
 ^benchmarks$
 ^artifacts$
 ^workspaces$
-^NATIVE_CONTRACT\.md$
-^ENGINE_DISCREPANCIES\.md$
-^R_ENGINE_PLAN\.md$
 ^data-raw$
-^R_ENGINE_REPORT\.md$

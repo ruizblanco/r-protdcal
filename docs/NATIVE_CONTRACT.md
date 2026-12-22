@@ -1,6 +1,6 @@
 # Native sequence execution contract (checkpoints C01-C04)
 
-**Scope.** Observed behavior of one ProtDCal 4.0 JAR (SHA-256 `3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446`) on Windows, OpenJDK 8, running **sequence-only FASTA** fixtures in `.proj` and `.idl` modes. Nothing here is a guarantee about other builds, platforms, structure (PDB) input, or scientific correctness. Statements in sections 1-5 are pinned by assertions in [tests/testthat/test-native-contract.R](tests/testthat/test-native-contract.R) and those in sections 7-8 by [tests/testthat/test-native-parameters.R](tests/testthat/test-native-parameters.R), except where marked untested or unknown; both files refuse to run (or are skipped if native integration is not *required*) when the JAR fingerprint differs. Re-characterize after any engine change.
+**Scope.** Observed behavior of one ProtDCal 4.0 JAR (SHA-256 `3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446`) on Windows, OpenJDK 8, running **sequence-only FASTA** fixtures in `.proj` and `.idl` modes. Nothing here is a guarantee about other builds, platforms, structure (PDB) input, or scientific correctness. Statements in sections 1-5 are pinned by assertions in [tests/testthat/test-jar-native-contract.R](../tests/testthat/test-jar-native-contract.R) and those in sections 7-8 by [tests/testthat/test-jar-native-parameters.R](../tests/testthat/test-jar-native-parameters.R), except where marked untested or unknown; both files refuse to run (or are skipped if native integration is not *required*) when the JAR fingerprint differs. Re-characterize after any engine change.
 
 The internal plan and workspace (section 11) enforce the input side of this contract. The public runner `pdc_run()` checks the output (section 12). Differences from the paper and help are collected in [ENGINE_DISCREPANCIES.md](ENGINE_DISCREPANCIES.md).
 
@@ -72,7 +72,7 @@ Their *absence* does mean failure (section 12). Every scenario below exits **0**
 
 ## 7. Parameters, modifiers and resources (checkpoint C02)
 
-Pinned by [tests/testthat/test-native-parameters.R](tests/testthat/test-native-parameters.R). Same scope as above: sequence-only, one JAR, Windows.
+Pinned by [tests/testthat/test-jar-native-parameters.R](../tests/testthat/test-jar-native-parameters.R). Same scope as above: sequence-only, one JAR, Windows.
 
 ### 7.1 What `parameter.cfg` controls
 
@@ -94,7 +94,7 @@ Pinned by [tests/testthat/test-native-parameters.R](tests/testthat/test-native-p
 
 `MI<k>`, `SI<k>`, `TI<k>` really set the binning. With width `w = (max - min) / k`, values fall into left-closed bins `[min + i*w, min + (i+1)*w)`, so the **maximum occupies an extra bin (k + 1 bins)**, unlike the published k-bin formula. `TI = N * MI`, `SI = MI / log2(N)`.
 
-**Bin edges (resolved in C03):** the lower and upper edges both advance by repeated addition of `w` until the lower edge exceeds the maximum, so accumulated rounding decides edge cases. This rule was read in the class file and reproduces 11 built-in properties x 15 bin counts x 4 sequences ([test-native-formulas.R](tests/testthat/test-native-formulas.R)).
+**Bin edges (resolved in C03):** the lower and upper edges both advance by repeated addition of `w` until the lower edge exceeds the maximum, so accumulated rounding decides edge cases. This rule was read in the class file and reproduces 11 built-in properties x 15 bin counts x 4 sequences ([test-jar-native-formulas.R](../tests/testthat/test-jar-native-formulas.R)).
 
 Large counts: `MI1000000` works, `MI3000000000` becomes `MI300000000050` with zeros; the package accepts 1 to 10,000. Malformed counts: `MI050` becomes `MI50`; `MIx` becomes `MIx50` with zeros; `MI0` is accepted; **`MI-5` never terminates**. The package rejects all of them.
 
@@ -167,7 +167,7 @@ C02: `pdc_doctor(timeout = )` is documented in milliseconds but was passed to a 
 
 ## 11. Internal plan and workspace (checkpoint C03)
 
-Implemented in [R/plan.R](R/plan.R) and [R/workspace.R](R/workspace.R); internal, not exported. Tested by [test-plan.R](tests/testthat/test-plan.R) (no engine needed) and [test-native-plan.R](tests/testthat/test-native-plan.R).
+Implemented in [R/jar-plan.R](../R/jar-plan.R) and [R/jar-workspace.R](../R/jar-workspace.R); internal, not exported. Tested by [test-jar-plan.R](../tests/testthat/test-jar-plan.R) (no engine needed) and [test-jar-native-plan.R](../tests/testthat/test-jar-native-plan.R).
 
 - **Plan.** Named sequences, one request (exact tags, or indices x groups x invariants with one modifier and one bin count), the exact ordered columns, precision and zero policies, custom properties and range groups, engine and Java fingerprints, time and memory limits. Only the characterized JAR is accepted.
 - **Allowlist.** Sequence indices defined in this JAR, `NO` and `ES`, FASTA-compatible groups, and the invariants each combination really returns. All 26,496 combinations were checked: 6,873 are refused because the engine drops them, and the other 19,623 are returned exactly, in order.
@@ -181,7 +181,7 @@ Further engine facts used: a header-only `PropertyIndices.idx` and a `groups.gdm
 
 ## 12. Output reconciliation (checkpoint C04)
 
-Implemented in [R/run.R](R/run.R), exported as `pdc_run()`. Tested by [test-run.R](tests/testthat/test-run.R) (no engine needed) and [test-native-run.R](tests/testthat/test-native-run.R).
+Implemented in [R/jar-run.R](../R/jar-run.R), exported as `pdc_run()`. Tested by [test-jar-run.R](../tests/testthat/test-jar-run.R) (no engine needed) and [test-jar-native-run.R](../tests/testthat/test-jar-native-run.R).
 
 New engine facts:
 

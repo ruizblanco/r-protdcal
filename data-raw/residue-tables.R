@@ -1,4 +1,4 @@
-# Generates R/engine-data.R: the residue tables of the R engine, read from the
+# Generates R/core-data.R: the residue tables of the R engine, read from the
 # reference JAR (ProtDCal 4.0) with single-residue proteins at raw precision.
 #
 # Run from the repository root with the reference engine configured:
@@ -94,5 +94,5 @@ out <- c(
   sprintf("# RT in kJ/mol, recovered from Gw(U) = -RT ln(N^w!)."),
   sprintf("pdc_rt <- %s", exact(mean(rt))),
   "")
-writeLines(out, "R/engine-data.R")
-cat("Wrote R/engine-data.R:", length(properties), "properties,", length(tae), "TAE properties\n")
+writeLines(out, "R/core-data.R")
+cat("Wrote R/core-data.R:", length(properties), "properties,", length(tae), "TAE properties\n")

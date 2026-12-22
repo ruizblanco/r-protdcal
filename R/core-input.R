@@ -1,5 +1,5 @@
 # Protein input for the R engine: sequences and FASTA files. Structures are
-# read by R/engine-pdb.R into the same kind of object.
+# read by R/core-pdb.R into the same kind of object.
 #
 # A protein is a list with
 #   id        identifier (FASTA header after ">", or PDB file name)

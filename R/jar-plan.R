@@ -1,5 +1,5 @@
 # Internal execution plan (checkpoint C03). A plan holds only validated, typed
-# values; every byte the engine reads is generated from it (R/workspace.R).
+# values; every byte the engine reads is generated from it (R/jar-workspace.R).
 # Rules come from NATIVE_CONTRACT.md and apply to the characterized JAR only.
 
 pdc_plan_schema <- 1L

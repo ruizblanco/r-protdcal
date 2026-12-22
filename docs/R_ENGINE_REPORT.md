@@ -19,13 +19,13 @@ The GUI is out of scope.
 
 | Part | Files | Content |
 |---|---|---|
-| Sequence engine | `R/engine-calculate.R`, `engine-indices.R`, `engine-operators.R`, `engine-groups.R`, `engine-data.R` | 15 property indices, 146 TAE indices, `Gw(U)`, `Gs(U)`, `W(U)`, custom properties; modifiers `NO`, `AC`, `GR`, `KH`, `IB`, `ES`; residue, property, custom and structure groups; all invariants of 4.0 |
-| Structures | `R/engine-pdb.R`, `engine-structure.R` | PDB reader (first model, first altLoc), chains, HELIX/SHEET/TURN groups, `Phi`, `Psi`, torsion classes `wPhi*`, `wPsi*` |
-| Surface | `R/engine-surface.R` | numerical surface with the radii of 4.0, `A`, `DA`, `DAnp`, `INT`, `SUP`, `wSp`, `W(F)`, `Gw(F)`, `Gs(F)`, `DGs`, `DGw` |
-| Energies | `R/engine-energy.R` | `HBd`, `wDHBd`, `DGel`, `DGLJ`, `DGtor`, `lnFD`, `Gc(F)`; project functions `DGfold`, `DGwat`, `DGconf`, `DGpack`, `ln(kf)`, `DGscr`, `DGHBd` |
-| Contacts | `R/engine-contacts.R` | `wNc`, `wCO`, `wLCO`, `wRWCO`, `wCTP`, `wCLQ`, `wFLC`, `wNLC`, `wR2` with any residue property, TAE or custom property as weight, plus `TopDist` |
-| Modes | `R/engine-corrections.R` | `corrected` (default) and `legacy`; a registry of corrections keyed to the D-numbers |
-| Projects and IDL | `R/project.R` | `.proj` reading and writing (4.0 format and an annotated dialect), comprehensive template, IDL files |
+| Sequence engine | `R/r-calculate.R`, `engine-indices.R`, `engine-operators.R`, `engine-groups.R`, `engine-data.R` | 15 property indices, 146 TAE indices, `Gw(U)`, `Gs(U)`, `W(U)`, custom properties; modifiers `NO`, `AC`, `GR`, `KH`, `IB`, `ES`; residue, property, custom and structure groups; all invariants of 4.0 |
+| Structures | `R/core-pdb.R`, `engine-structure.R` | PDB reader (first model, first altLoc), chains, HELIX/SHEET/TURN groups, `Phi`, `Psi`, torsion classes `wPhi*`, `wPsi*` |
+| Surface | `R/r-surface.R` | numerical surface with the radii of 4.0, `A`, `DA`, `DAnp`, `INT`, `SUP`, `wSp`, `W(F)`, `Gw(F)`, `Gs(F)`, `DGs`, `DGw` |
+| Energies | `R/r-energy.R` | `HBd`, `wDHBd`, `DGel`, `DGLJ`, `DGtor`, `lnFD`, `Gc(F)`; project functions `DGfold`, `DGwat`, `DGconf`, `DGpack`, `ln(kf)`, `DGscr`, `DGHBd` |
+| Contacts | `R/r-contacts.R` | `wNc`, `wCO`, `wLCO`, `wRWCO`, `wCTP`, `wCLQ`, `wFLC`, `wNLC`, `wR2` with any residue property, TAE or custom property as weight, plus `TopDist` |
+| Modes | `R/r-corrections.R` | `corrected` (default) and `legacy`; a registry of corrections keyed to the D-numbers |
+| Projects and IDL | `R/core-project.R` | `.proj` reading and writing (4.0 format and an annotated dialect), comprehensive template, IDL files |
 
 ### Interface
 
@@ -196,7 +196,7 @@ first candidates; each is a small, well-delimited question.
 |---|---|---|
 | `test-r-engine.R` | parsing, modifiers, invariants, S/K, hashtable order, means, corrections, custom resources, FASTA, parallel = serial | no (values read from the JAR earlier) |
 | `test-r-engine-parity.R` | sequence indices, custom properties/groups/settings against the JAR | yes |
-| `test-r-project.R` | project building, both dialects, template, IDL, JAR runs of written files, weighted 3D round trip | partly |
+| `test-core-project.R` | project building, both dialects, template, IDL, JAR runs of written files, weighted 3D round trip | partly |
 | `test-r-structure.R` | PDB reading, chains (D032, D033), secondary structure (D034), torsions; JAR parity on nine structures | partly (example data) |
 | `test-r-surface.R` | radii, isolated residues (exact), `DAnp` of all 20 residue types, `INT`/`SUP`/`wSp`, `W(F)`, `Gw(F)`, `DGw` | no |
 | `test-r-energy.R` | `HBd`, `DGel`, `DGLJ`, `DGtor`, `lnFD` exact, doubled chains, `Gc(F)`, `wDHBd`, functions | no |

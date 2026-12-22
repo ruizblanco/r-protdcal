@@ -5,7 +5,7 @@
 ## Current position
 
 - **Current checkpoint:** C05 — sequence and grouping parity. **Not started.** C01 to C04 are complete for the sequence-only scope (see below).
-- **Latest code checkpoint:** the commit that introduced [R/run.R](R/run.R) (C04), on `dev`. Recheck Git status and remote history at the start of each session.
+- **Latest code checkpoint:** the commit that introduced [R/jar-run.R](../R/jar-run.R) (C04), on `dev`. Recheck Git status and remote history at the start of each session.
 - **Overall stage:** initial R package with a first public runner, `pdc_run()`: sequences only, one process, one characterized JAR, modifiers `NO` and `ES`. There is no inference replay, no 3D support and no batch execution.
 - **Execution safety:** residue-property weighting of 3D topographic indices is forbidden. Unverified 3D topographic syntax currently fails closed; exposing verified unweighted forms remains a required deliverable.
 
@@ -37,7 +37,7 @@
 
 ## Last verified test baseline
 
-After the third C04 follow-up (`K` warning, validity of `S` and `K`, GLN/GLU table check): **157 test blocks, 5,691 passing assertions, 0 failures, 0 warnings, 0 skips**, with the local ProtDCal JAR and Conda Java enabled and native integration **required**. New in C04: `test-run.R` (8 blocks / 352 assertions, no engine needed), `test-native-run.R` (8 / 59) and `test-moments.R` (5 / 95, no engine needed). The 73,416 semantic tag combinations remain grouped into assertions and are **not** 73,416 native runs.
+After the third C04 follow-up (`K` warning, validity of `S` and `K`, GLN/GLU table check): **157 test blocks, 5,691 passing assertions, 0 failures, 0 warnings, 0 skips**, with the local ProtDCal JAR and Conda Java enabled and native integration **required**. New in C04: `test-jar-run.R` (8 blocks / 352 assertions, no engine needed), `test-jar-native-run.R` (8 / 59) and `test-jar-moments.R` (5 / 95, no engine needed). The 73,416 semantic tag combinations remain grouped into assertions and are **not** 73,416 native runs.
 
 `R CMD check --no-manual` (built and run from a scratch directory inside the Conda environment, native tests included): **0 errors, 0 warnings, 1 NOTE** — the pre-existing `License stub is invalid DCF` NOTE. Inside the check one test is skipped, because `environment.yml` is not part of the package. Test files run in parallel (`Config/testthat/parallel`).
 

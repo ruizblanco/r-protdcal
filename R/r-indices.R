@@ -1,5 +1,5 @@
 # Residue-level values of sequence indices. Structure indices are added by
-# R/engine-structure.R through pdc_structure_index().
+# R/r-structure.R through pdc_structure_index().
 
 # Table of one residue property (named by one-letter code). The built-in
 # tables have GLN and GLU in place (D018; see data-raw/residue-tables.R).

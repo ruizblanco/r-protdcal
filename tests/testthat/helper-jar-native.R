@@ -106,7 +106,7 @@ native_fixture_number <- function(value) {
 
 
 # ---------------------------------------------------------------------------
-# Contract-characterization helpers (used by test-native-contract.R).
+# Contract-characterization helpers (used by test-jar-native-contract.R).
 # Observations are scoped to the JAR fingerprint below and to the fixtures used.
 # ---------------------------------------------------------------------------
 native_characterized_jar_sha256 <- "3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446"
@@ -212,7 +212,7 @@ native_read <- function(path, ...) read_pdc_protein_output(path, "us", ...)
 native_banner <- function(result) grepl("concluded correctly", result$stdout, fixed = TRUE)
 
 # ---------------------------------------------------------------------------
-# Parameter/context characterization (test-native-parameters.R).
+# Parameter/context characterization (test-jar-native-parameters.R).
 # ---------------------------------------------------------------------------
 native_parameter_defaults <- c(
   t_cont = "4.0", s_cont = "8.0", n = "3.0", percentArea = "5.0", dHSG = "9.4", k = "5",

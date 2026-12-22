@@ -25,12 +25,12 @@ not an intended exclusion of unweighted 3D indices.
 
 The isolated development dependencies are listed in `environment.yml`.
 ProtDCal and the reference articles are not bundled in the R package. See
-`R_PACKAGE_IMPLEMENTATION_PLAN.md` for the staged implementation plan and
+`docs/R_PACKAGE_IMPLEMENTATION_PLAN.md` for the staged implementation plan and
 the required scientific and engine verification work.
 
 For the current checkpoint, blockers and exact next action, start with
-`IMPLEMENTATION_STATUS.md`; consult `TESTING.md` for the test baseline.
-`ENGINE_DISCREPANCIES.md` lists where the engine differs from its paper and
+`docs/IMPLEMENTATION_STATUS.md`; consult `docs/TESTING.md` for the test baseline.
+`docs/ENGINE_DISCREPANCIES.md` lists where the engine differs from its paper and
 help, including defects in some published descriptors.
 
 `pdc_engine()` records an external JAR location; `pdc_doctor()` checks the
