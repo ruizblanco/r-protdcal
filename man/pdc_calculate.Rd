@@ -56,7 +56,8 @@ pdc_read_pdb(paths)
   \code{c(from, to)}) of sequence positions.}
 \item{settings}{Named list of settings: \code{geometric_zero} and
   \code{harmonic_zero} (0, 1 or 2: treatment of zeros in \code{G} and
-  \code{M}), and for structures \code{t_cont}, \code{s_cont},
+  \code{M}; with the R engine zeros are skipped and, with 0 and 1, counted
+  in the group size, with 2 not counted), and for structures \code{t_cont}, \code{s_cont},
   \code{percent_area}, \code{dHSG} and \code{n}.}
 \item{workers}{Number of parallel worker processes. The R engine splits the
   proteins into four chunks per worker; the JAR engine into one per worker,
@@ -75,7 +76,10 @@ pdc_read_pdb(paths)
 in place of a column of unknown source), the skewness \code{S} and
 kurtosis \code{K} (the standard sample statistics G1 and G2), 32-bit
 overflow, the doubled residues of chains not named A, and the use of -9999
-for undefined results (\code{NA} instead). A modifier that cannot be applied
+for undefined results (\code{NA} instead), information content with
+exactly k bins (the maximum in the last), and \code{G} and \code{M}, which
+are \code{NA} for empty and all-zero groups. Modifiers act on each chain of
+a structure separately. A modifier that cannot be applied
 to a residue (no neighbour at the distance, a chain shorter than the
 operator, a zero denominator) returns the residue's unmodified value. Corrections still awaiting a
 decision of the ProtDCal author (status \code{open}) keep the 4.0 behavior
@@ -84,8 +88,7 @@ discrepancy register \code{ENGINE_DISCREPANCIES.md} of the package sources.
 
 \strong{Agreement of the engines.} Where no correction applies, values of the R engine
 agree with the 4.0 JAR to a relative difference of 1e-9 for sequences, except
-for the modifier \code{IB} next to zero index values and information content
-(\code{MI}, \code{SI}, \code{TI}) when a value lies exactly on a bin edge;
+for the modifier \code{IB} next to zero index values;
 surface areas of folded proteins differ (D038), and so do the indices built
 on them. Where 4.0 fails (for example \code{IB} on proteins of two or three
 residues, or \code{KH<m>} on proteins shorter than m) the R engine returns
@@ -112,7 +115,8 @@ and its parts. \code{pdc_read_fasta()}: a named character vector.
 \examples{
 seqs <- c(p1 = "MKTAYIAKQRQISFVKSHFSRQ", p2 = "GSHMLEDPV")
 pdc_calculate(seqs, c("Mw_NO_PRT_N1", "HP_AC2_NPR_Ar", "Z1_NO_PRT_K"))
-pdc_calculate(seqs, "Z1_NO_PRT_N1", engine = pdc_engine_r(c(D015 = TRUE)))
+pdc_calculate(seqs, "Mw_NO_tail_N1", groups = list(tail = c(18, 25)),
+              engine = pdc_engine_r(c(D030 = TRUE)))
 \dontrun{
 pdc_calculate(seqs, "Mw_NO_PRT_N1", engine = pdc_engine_jar("ProtDCal.jar"),
               workers = 2)

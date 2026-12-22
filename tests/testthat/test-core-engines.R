@@ -25,7 +25,7 @@ test_that("the front end resolves engines and keeps the order of proteins and co
   expect_error(pdc_as_engine("jar"), "needs its file", class = "protdcal_invalid_argument")
   expect_error(pdc_as_engine(42), "must be", class = "protdcal_invalid_argument")
   expect_s3_class(pdc_as_engine(pdc_engine("ProtDCal.jar")), "pdc_engine_jar")
-  expect_output(print(pdc_engine_r(c(D015 = TRUE))), "D015")
+  expect_output(print(pdc_engine_r(c(D030 = TRUE))), "D030")
   expect_error(pdc_engine_r(c(D018 = FALSE)), "always corrected", class = "protdcal_invalid_argument")
 
   engine <- register_test_engine()
@@ -51,10 +51,10 @@ test_that("the front end resolves engines and keeps the order of proteins and co
 })
 
 test_that("the R engine records its corrections", {
-  got <- pdc_calculate(engine_seqs, "Mw_AC12_PRT_N1", engine = pdc_engine_r(c(D015 = TRUE)))
+  got <- pdc_calculate(engine_seqs, "Mw_AC12_PRT_N1", engine = pdc_engine_r(c(D030 = TRUE)))
   info <- attr(got, "engine")
   expect_identical(info$engine, "r")
-  expect_true(info$corrections[["D015"]])
+  expect_true(info$corrections[["D030"]])
   expect_identical(sum(info$corrections), 1L)
   expect_identical(pdc_calculate(engine_seqs, "Mw_NO_PRT_N1", engine = "r")[, 2L],
                    pdc_calculate(engine_seqs, "Mw_NO_PRT_N1")[, 2L])
@@ -62,7 +62,7 @@ test_that("the R engine records its corrections", {
 
 # Descriptors on the JAR wrapper's allowlist that no correction changes.
 engine_shared_tags <- c("Mw_NO_PRT_N1", "Mw_NO_PRT_Ar", "HP_NO_NPR_Ar", "HP_ES_PRT_N1", "Gw(U)_NO_PLR_V",
-                        "Mw_NO_AHR_G", "HP_ES_BSR_N2", "Mw_NO_ALA_N1", "HP_NO_PRT_MI5", "Mw_ES_NPR_Q2")
+                        "Mw_NO_AHR_G", "HP_ES_BSR_N2", "Mw_NO_ALA_N1", "HP_NO_PRT_RA", "Mw_ES_NPR_Q2")
 
 test_that("the JAR engine runs through the shared front end without changing the wrapper's values", {
   env <- native_contract_environment()

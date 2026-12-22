@@ -1,0 +1,180 @@
+---
+title: "Table SM-7 (R engine). Aggregation operators: means"
+subtitle: "Counterpart of Table SM-7 of the supporting information of Ruiz-Blanco et al. (2015)"
+date: "Draft, 2026-12-22"
+output:
+  html_document:
+    css: tables.css
+    toc: true
+    mathjax: default
+---
+
+```{r setup, include = FALSE}
+source("_setup.R")
+```
+
+An invariant reduces the values of one index over the residues of a group to
+one number. In this table, $L_1, \dots, L_N$ are the values of the index
+(after the modifier) for the $N$ residues of the group.
+
+All formulas are those of the R engine (`pdc_engine_r()`). Where the legacy
+engine (the ProtDCal JAR, versions 4.0 and 4.5) computes something else, a
+note says so. The identifiers (D003, ...) refer to the register
+`docs/ENGINE_DISCREPANCIES.md`.
+
+## Table
+
+The acronyms are those of both engines (D011 below).
+
+| Acronym | Formula | Description |
+|---|---|---|
+| `Ar` | $Ar = \dfrac{1}{N} \sum_{i=1}^{N} L_i$ | Arithmetic mean (power mean with $\alpha = 1$). |
+| `P2` | $P2 = \left( \dfrac{1}{N} \sum_{i=1}^{N} L_i^2 \right)^{1/2}$ | Quadratic mean ($\alpha = 2$). |
+| `P3` | $P3 = \operatorname{sign}(T) \, |T|^{1/3}$, with $T = \dfrac{1}{N} \sum_{i=1}^{N} L_i^3$ | Cubic mean ($\alpha = 3$), signed as `N3` in Table SM-6. |
+| `G` | $G = (-1)^{n_-} \prod_{i:\, L_i \ne 0} |L_i|^{1/N'}$ | Geometric mean. $n_-$ is the number of negative values (D024). |
+| `M` | $M = N' \Big/ \sum_{i:\, L_i \ne 0} \dfrac{1}{L_i}$ | Harmonic mean ($\alpha = -1$). |
+
+In `G` and `M`, zeros are left out of the product and of the sum of
+reciprocals, and $N'$ depends on the option chosen for zeros (D003 below):
+$N' = N$ with options 0 and 1, and $N'$ = the number of non-zero values with
+option 2.
+
+Undefined (`NA`; the legacy engine prints -9999, D026):
+
+- every mean of an empty group, or of a group in which any residue value is
+  undefined;
+- `G` and `M` of a group whose values are all 0 (D003);
+- `M` when the reciprocals sum to 0 (for example the values 2 and -2).
+
+None of the means depends on the order in which the residues are taken.
+
+## Acronyms of the arithmetic and harmonic means (D011)
+
+::: {.decision}
+**Decision (2026-12-22).** The documentation uses the acronyms of the code:
+`Ar` is the arithmetic mean and `M` the harmonic mean.
+:::
+
+Table SM-7 of the supporting information calls the arithmetic mean `M` and
+the harmonic mean `A`. The help pages, the tutorial and both engines use `Ar`
+and `M`; a descriptor such as `HP_NO_PRT_M` is the harmonic mean, not the
+arithmetic one.
+
+## Zeros in `G` and `M` (D003)
+
+::: {.decision}
+**Decision (2026-12-22).** `G` and `M` of an empty group or of a group whose
+values are all 0 are undefined (`NA`). In a group with zero and non-zero
+values the zeros are skipped, and with options 0 and 1 they still count in
+the size $N$ of the group.
+:::
+
+The treatment of zeros is chosen separately for each mean
+(`settings = list(geometric_zero = , harmonic_zero = )` in `pdc_calculate()`,
+fields 2 and 3 of the options line of a project, D002 below):
+
+| Option | Help and tutorial | R engine |
+|---|---|---|
+| 0 | "Ignore the 0 values": zeros left out of the operations but counted in $N$. | Zeros skipped, $N' = N$. |
+| 1 | "Print -9999": -9999 when the mean is undefined, i.e. for `G` when the group is empty and for `M` when any value is 0. | As option 0: the mean is undefined (`NA`) only for an empty or all-zero group, as with every option. |
+| 2 | "Delete the 0 values": zeros left out and not counted in $N$. | Zeros skipped, $N'$ = the number of non-zero values. |
+
+With the decided rule, a zero in a mixed group no longer makes `M` undefined:
+since zeros are skipped, the reciprocal $1/0$ never enters the sum. Only a
+group with no non-zero value has nothing to average.
+
+::: {.legacy}
+**Legacy engine.** In the JAR (`Means`):
+
+- *All-zero group:* `G` is 0 under every option, and `M` is -9999. The code
+  of `G` stores the missing-value code -9999 in a local variable but then
+  returns 0.
+- *Option 1:* `G` is 0 as soon as one value is 0. `M` is computed as with
+  option 0 (the routines of options 0 and 1 are identical); -9999 is never
+  printed for a zero in a mixed group, contrary to the help.
+- Options 0 and 2 on mixed groups: as in the R engine.
+
+For values (0, 2, 4, 8), option 1 gives `G` = 0 in the JAR and
+$64^{1/4} = 2.83$ in the R engine; `M` is 4.571 in both.
+:::
+
+## Geometric mean of a negative product (D024)
+
+::: {.decision}
+**Decision (2026-12-22).** `G` of a group with an odd number of negative
+values is negative, for any $N$: the $N'$-th root of the absolute product,
+with the sign of the product, as in the legacy engine.
+:::
+
+Table SM-7 takes the $N$-th root of the product, which is not a real number
+when the product is negative and $N$ is even. Taking the root of the absolute
+value alone would make `G` the same for $(-2, 3)$ and $(2, 3)$: all
+information about the signs would be lost. Keeping the sign of the product
+preserves what the signs say about the group: `G` is negative exactly when
+the group has an odd number of negative values. The magnitude, $|G|$, is the
+geometric mean of the absolute values.
+
+## Order of the two mean options in projects (D002)
+
+::: {.decision}
+**Decision (2026-12-22).** The project parser is kept: field 2 of the
+options line sets the option of the geometric mean and field 3 that of the
+harmonic mean. The documentation is corrected.
+:::
+
+The header of the options line of every project file, the help page
+*Projects* and the tutorial name the fields
+`decimals,harmonicMeanType,geometricMeanType,...`; both engines read field 2
+for `G` and field 3 for `M`, the order of `parameter.cfg`
+(`geometricMeanOption`, then `armonicMeanOption`). So in
+
+```
+options(decimals,harmonicMeanType,geometricMeanType,windexID,datasetType,outputOrder):
+3,2,0,-1,fasta,true
+```
+
+the geometric mean uses option 2 and the harmonic mean option 0. The package
+writes this header unchanged, for compatibility with the JAR's files (the JAR
+does not read the names), and reads and writes the fields in the order of
+the parser. In R the options are named: `geometric_zero` and
+`harmonic_zero`.
+
+## Worked example
+
+Six residue values, $L = (-3, -1, 0, 2, 5, -2)$, given as a custom property of
+the residues of the sequence `ARNDCQ` and aggregated over the whole protein,
+with each option for zeros:
+
+```{r example}
+x <- c(-3, -1, 0, 2, 5, -2)
+values <- stats::setNames(rep(0, 20), pdc_aa1)
+values[c("A", "R", "N", "D", "C", "Q")] <- x
+tags <- paste0("p_NO_PRT_", c("Ar", "P2", "P3", "G", "M"))
+run <- function(option, sequence = "ARNDCQ") {
+  unlist(pdc_calculate(c(example = sequence), tags, properties = list(p = values),
+                       settings = list(geometric_zero = option, harmonic_zero = option))[1, -1L])
+}
+got <- unname(vapply(0:2, run, numeric(length(tags))))
+nz <- x[x != 0]
+stopifnot(all.equal(got[4, 1], -prod(abs(nz))^(1 / 6)), all.equal(got[4, 3], -prod(abs(nz))^(1 / 5)),
+          all.equal(got[5, 1], 6 / sum(1 / nz)), all.equal(got[5, 3], 5 / sum(1 / nz)))
+legacy <- got
+legacy[4, 2] <- 0  # option 1: G = 0 when a value is 0
+md_table(data.frame(Invariant = c("Ar", "P2", "P3", "G", "M"),
+                    `Option 0` = signif(got[, 1], 4), `Option 1` = signif(got[, 2], 4), `Option 2` = signif(got[, 3], 4),
+                    `Legacy engine, where it differs` = c("", "", "", "option 1: 0", ""),
+                    check.names = FALSE))
+```
+
+`Ar`, `P2` and `P3` do not depend on the option. `G` is negative because the
+group has three negative values (D024).
+
+For the all-zero group of the sequence `NN`, `G` and `M` are
+`r paste(unique(run(0, "NN")[4:5]), collapse = ", ")` under every option;
+the legacy engine gives `G` = 0 and `M` = -9999.
+
+## Reference
+
+Ruiz-Blanco, Y.B., Paz, W., Green, J. and Marrero-Ponce, Y. (2015) ProtDCal:
+a program to compute general-purpose-numerical descriptors for sequences and
+3D-structures of proteins. *BMC Bioinformatics*, 16, 162.

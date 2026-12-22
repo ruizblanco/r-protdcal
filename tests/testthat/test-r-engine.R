@@ -159,6 +159,8 @@ test_that("invariants reproduce the JAR's edge cases and undefined values", {
                79.4166667, -3, 2, 2.5, -3, 5, 0.4056391, 0.8112781, 3.2451125),
     allzero = c(0, 0, 0, 0, 0, 0, -9999, 0, 0, -9999, 0, -9999, 0, 0, -9999, 0, 0, 0, 0, 0, 0, 0, 0))
   jar[jar == -9999] <- NA
+  # G of an all-zero group is undefined (D003; the JAR gives 0).
+  jar["allzero", inv == "G"] <- NA
   values <- list(four = c(2, -3, 5, 2), zeros = c(0, 0, 0, 2), negodd = c(-3, -3, -3, 2))
   for (id in names(values)) {
     jar[id, inv == "S"] <- published_skewness(values[[id]])
@@ -212,43 +214,92 @@ test_that("groups hold their residues in sequence order", {
   expect_identical(pdc_group_rows(protein, "CYS", NA, engine_ctx()), integer())
 })
 
-test_that("mean options and the geometric mean follow ProtDCal 4.0", {
+test_that("G and M: zeros skipped, empty and all-zero groups undefined (D003), sign kept (D024)", {
   s <- custom_values(c(0, 2, -3), c("A", "R", "N"))
   tags <- c("s_NO_PRT_G", "s_NO_PRT_M")
   run <- function(g, h, sequence = "AARN") {
     unlist(pdc_calculate(c(p = sequence), tags, properties = list(s = s),
                          settings = list(geometric_zero = g, harmonic_zero = h))[, -1L])
   }
+  # Options 0 and 1: zeros left out of the product and the sum, counted in N.
+  # JAR, option 1: G = 0 when a value is 0; M as with option 0.
   expect_equal(run(0, 0), c(-(6^(1 / 4)), 4 / (1 / 2 - 1 / 3)), ignore_attr = TRUE)
-  expect_equal(run(1, 1), c(0, 4 / (1 / 2 - 1 / 3)), ignore_attr = TRUE)
+  expect_identical(run(1, 1), run(0, 0))
+  # Option 2: zeros removed from N.
   expect_equal(run(2, 2), c(-(6^(1 / 2)), 2 / (1 / 2 - 1 / 3)), ignore_attr = TRUE)
+  # An all-zero group is undefined under every option (JAR: G = 0, M = -9999).
+  for (option in 0:2) expect_true(all(is.na(run(option, option, "AAA"))))
+  # A sum of reciprocals of 0 leaves M undefined, as in the JAR.
+  s2 <- custom_values(c(2, -2), c("A", "R"))
+  expect_true(is.na(pdc_calculate(c(p = "AR"), "s_NO_PRT_M", properties = list(s = s2))$s_NO_PRT_M))
   # No overflow: roots are taken before the product (JAR: Mw_AC1_PRT_G finite).
   long <- paste(rep("W", 400), collapse = "")
   expect_equal(pdc_calculate(c(p = long), "Mw_NO_PRT_G")$Mw_NO_PRT_G, 186)
-  # D024 (opt-in): a negative product with an even count is undefined.
-  expect_true(is.na(pdc_calculate(c(p = "RN"), "s_NO_PRT_G", engine = pdc_engine_r(c(D024 = TRUE)), properties = list(s = s))$s_NO_PRT_G))
+  # A negative product keeps its sign, also for even N (D024, decided as in ProtDCal).
+  expect_equal(pdc_calculate(c(p = "RN"), "s_NO_PRT_G", properties = list(s = s))$s_NO_PRT_G, -sqrt(6))
   expect_error(pdc_calculate(c(p = "AR"), "Mw_NO_PRT_G", settings = list(geometric_zero = 3)), class = "protdcal_invalid_argument")
+})
+
+test_that("information content uses k bins with the maximum in the last (D001)", {
+  s <- custom_values(c(0, 1, 2), c("A", "R", "N"))
+  info <- function(sequence, tags) unlist(pdc_calculate(c(p = sequence), tags, properties = list(s = s))[, -1L])
+  # One bin holds every value (the JAR gives the maximum a second bin).
+  expect_identical(info("AARN", c("s_NO_PRT_MI1", "s_NO_PRT_TI1")), c(s_NO_PRT_MI1 = 0, s_NO_PRT_TI1 = 0))
+  # Two bins [0, 1) and [1, 2]: counts 1 and 2 (the JAR: 1, 1, 1 in three bins, log2(3)).
+  p <- c(1, 2) / 3
+  expect_equal(info("ARN", c("s_NO_PRT_MI2", "s_NO_PRT_SI2", "s_NO_PRT_TI2")),
+               c(-sum(p * log2(p)), -sum(p * log2(p)) / log2(3), -3 * sum(p * log2(p))), ignore_attr = TRUE)
+  # A value on an inner edge belongs to the upper bin.
+  expect_equal(info("ARNN", "s_NO_PRT_MI2"), -(0.25 * log2(0.25) + 0.75 * log2(0.75)), ignore_attr = TRUE)
+})
+
+test_that("modifiers act on each chain separately (D058)", {
+  tags <- c("Mw_AC1_PRT_N1", "Mw_GR1_PRT_N1", "Mw_KH2_PRT_N1", "Mw_IB_PRT_N1", "Mw_ES_PRT_N1", "Mw_NO_PRT_N1")
+  ctx <- engine_ctx()
+  req <- pdc_compile_request(tags, ctx)
+  chains <- c(A = "MKTAYIAKQR", B = "GSWYP")
+  residues <- unlist(strsplit(chains, ""), use.names = FALSE)
+  both <- pdc_protein("AB", residues, rep(names(chains), nchar(chains)))
+  separate <- vapply(chains, function(x) pdc_evaluate_protein(one_protein(x), req, ctx), numeric(length(tags)))
+  expect_equal(pdc_evaluate_protein(both, req, ctx), rowSums(separate))
+  # As one chain the values differ (residues of the two chains become neighbours).
+  expect_false(isTRUE(all.equal(pdc_evaluate_protein(one_protein(paste(chains, collapse = "")), req, ctx)[1:5],
+                                rowSums(separate)[1:5])))
+  # Structures: 1UBQ with residues 39-76 relabelled as chain B gives the sums of the two halves.
+  lines <- readLines(testthat::test_path("fixtures", "1UBQ.pdb"))
+  atom <- startsWith(lines, "ATOM  ")
+  second <- which(atom)[as.integer(substr(lines[atom], 23, 26)) >= 39L]
+  substr(lines[second], 22, 22) <- "B"
+  path <- file.path(tempfile(), "1UBQ_AB.pdb")
+  dir.create(dirname(path))
+  writeLines(lines, path)
+  ubq <- pdc_read_pdb(path)[[1L]]
+  halves <- tapply(ubq$residues, ubq$chain, paste, collapse = "")
+  got <- unlist(pdc_calculate(path, tags)[1, -1L])
+  expect_equal(unname(got), unname(colSums(as.matrix(pdc_calculate(halves, tags)[, -1L]))))
 })
 
 test_that("opt-in corrections change only their own descriptors", {
   seqs <- c(a = "MKTAYIAKQRQISFVKSHFSRQ", b = "ACDEFGHIKLMNPQRSTVWY")
-  tags <- c("Mw_KH3_PRT_N1", "Mw_IB_PRT_N1", "Z1_NO_PRT_N1", "Z1_NO_PRT_N3", "Mw_NO_PRT_MI7", "Mw_AC12_PRT_N1", "Mw_NO_PRT_Ar")
-  base <- pdc_calculate(seqs, tags)
+  tags <- c("Mw_KH3_PRT_N1", "Mw_IB_PRT_N1", "Z1_NO_PRT_N1", "Z1_NO_PRT_N3", "Mw_NO_PRT_MI7", "Mw_AC12_PRT_N1", "Mw_NO_PRT_Ar",
+            "Mw_NO_tail_N1")
+  groups <- list(tail = c(18, 25))
+  base <- pdc_calculate(seqs, tags, groups = groups)
   changed <- function(id) {
-    other <- pdc_calculate(seqs, tags, engine = pdc_engine_r(stats::setNames(TRUE, id)))
+    other <- pdc_calculate(seqs, tags, engine = pdc_engine_r(stats::setNames(TRUE, id)), groups = groups)
     names(base)[-1L][vapply(names(base)[-1L], function(t) !isTRUE(all.equal(base[[t]], other[[t]])), logical(1))]
   }
-  expect_identical(changed("D015"), c("Z1_NO_PRT_N1", "Z1_NO_PRT_N3"))
-  expect_identical(changed("D001"), "Mw_NO_PRT_MI7")
+  expect_identical(changed("D030"), "Mw_NO_tail_N1")
   # Decided as ProtDCal's behaviour: no switch.
-  for (id in c("D004", "D005", "D006")) {
+  for (id in c("D002", "D004", "D005", "D006", "D011", "D015", "D024", "D047", "D060")) {
     expect_error(pdc_engine_r(stats::setNames(TRUE, id)), "decided by the author", class = "protdcal_invalid_argument")
   }
   expect_error(pdc_corrections(c(D999 = TRUE)), "Unknown corrections", class = "protdcal_invalid_argument")
-  expect_error(pdc_engine_r(c(D017 = FALSE)), "always corrected",
-               class = "protdcal_invalid_argument")
-  registry <- pdc_corrections(c(D015 = TRUE))
-  expect_identical(registry$applied, registry$status == "applied" | registry$id == "D015")
+  for (id in c("D017", "D001", "D003", "D058")) {
+    expect_error(pdc_engine_r(stats::setNames(FALSE, id)), "always corrected", class = "protdcal_invalid_argument")
+  }
+  registry <- pdc_corrections(c(D030 = TRUE))
+  expect_identical(registry$applied, registry$status == "applied" | registry$id == "D030")
 })
 
 test_that("custom properties and groups are validated and used", {

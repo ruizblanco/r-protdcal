@@ -174,28 +174,29 @@ and its IDL give identical values (tested), which the JAR does not guarantee
 | D007 | applied | KH<m> gives 0 for proteins shorter than m (IDL); IB loses proteins of one to three residues (R: unmodified value where the operator cannot be applied) |
 | D028 | applied | GR leaves x_i undivided when its neighbours sum to exactly 1 |
 | D029 | applied | IB counts a zero vicinity sum as 1 (R: unmodified value, 0) |
-| D001 | open | Information content uses k + 1 bins (the maximum gets its own bin) |
-| D015 | open | N1 and N3 sum signed values instead of absolute values |
-| D024 | open | Geometric mean of a negative product: signed root instead of undefined |
+| D001 | applied | Information content uses k + 1 bins: the maximum gets a bin of its own (R: k bins, the maximum in the last) |
+| D003 | applied | Mean option 1 does not print -9999; G of an all-zero group is 0 (R: G, M undefined for empty and all-zero groups, zeros otherwise skipped but counted) |
+| D058 | applied | Modifiers lose structures with several chains in IDL runs (R: each chain modified separately) |
 | D030 | open | A custom range that ends after the last residue is ignored instead of truncated |
 | D039 | open | DA and DAnp are A - A(unfolded); the help describes A(unfolded) - A |
 | D036 | open | wCO ignores the sequence separation of the contact order |
 
-D004 (AC and GR keep the value of residues without a neighbour), D005 (KH:
-square root of the geometric mean of each segment) and D006 (IB factor
-(N - 1)/2, the per-residue form of SM-10), D047 (lnFD divides by N - 1 - x,
-as in SI Table SM-3) and D060 (I50 of one residue is its value) were decided
-as intended: the R
-engine keeps ProtDCal's behaviour without a switch, and asking for one is an
-error that says so. Two general rules decided by the author apply to all
+D002 (options field 2 for `G`, field 3 for `M`), D004 (AC and GR keep the
+value of residues without a neighbour), D005 (KH: square root of the
+geometric mean of each segment), D006 (IB factor (N - 1)/2, the per-residue
+form of SM-10), D011 (`Ar` arithmetic, `M` harmonic), D015 (signed `N1`,
+`N3`), D024 (signed geometric mean), D047 (lnFD divides by N - 1 - x, as in
+SI Table SM-3) and D060 (I50 of one residue is its value) were decided as
+intended: the R engine keeps ProtDCal's behaviour without a switch, and
+asking for one is an error that says so. Two general rules decided by the author apply to all
 modifiers and residue-level formulas (register, "Rules decided by the
 author").
 
 Applied corrections cannot be switched off (`pdc_engine_r(c(D018 = FALSE))` is
 an error that points to the JAR engine). The decided corrections are
 documented table by table in `docs/tables/` (R Markdown counterparts of the
-SI tables, with notes on the legacy engine); SM-4, SM-8 and SM-10 are written. Open corrections are switched on with
-`pdc_engine_r(corrections = c(D005 = TRUE))`.
+SI tables, with notes on the legacy engine); SM-4, SM-6 to SM-10 are written. Open corrections are switched on with
+`pdc_engine_r(corrections = c(D030 = TRUE))`.
 
 Constants and rules recovered from the JAR where it differs from the help
 (kw 0.295857, kel 7.607573 with the radius of gyration, kLJ 63.9809, knp
@@ -213,20 +214,23 @@ the chain-B structure 2CI2; every structure index, weights `None`, `HP`, `Mw`,
 the correction that explains a difference, if any; values and a per-index
 summary are written to `.local/parity/`.
 
-**Result: 172,152 values. 61,976 are changed by an applied correction (D018
-42,028, with `ECI`, `Pt` and `DGel`; D016/D017 15,568; D032 1,320; D029 1,254;
-D028 1,026; D034 300; D050 240; D052 240). D028 and D029 are labelled only
-where the data trigger them (`GR` with neighbours summing to exactly 1, `IB`
-with a zero sum). Of the 110,176 values no correction touches, 99.07 % are
-exact (relative difference ≤ 1e-9) and 99.27 % within 1 %.** (Rerun on
-2026-12-22 after the second round of decisions; before, with the JAR's
-columns, `ECI` and `Pt` were exact everywhere and `DGel` behaved like
-`DGLJ`.)
+**Result: 172,152 values. 67,516 are labelled with an applied correction
+(D018 42,028, with `ECI`, `Pt` and `DGel`; D016/D017 15,568; D001 5,608;
+D032 1,320; D029 1,188; D028 972; D034 300; D050 240; D052 240; D003 52).
+D028, D029 and D003 are labelled only where the data trigger them (`GR` with
+neighbours summing to exactly 1, `IB` with a zero sum, `G` of an all-zero
+group); 91.7 % of the D001 values still equal the JAR's (the maximum alone in
+the last bin). Of the 104,636 values no correction touches, 99.02 % are
+exact (relative difference ≤ 1e-9) and 99.23 % within 1 %.** (Rerun on
+2026-12-22 after the fourth round of decisions; the information-content
+values, almost all exact before, are now labelled D001. Before the first
+round, with the JAR's columns, `ECI` and `Pt` were exact everywhere and
+`DGel` behaved like `DGLJ`.)
 
 | Agreement (values without corrections) | Indices |
 |---|---|
 | exact everywhere | `Mw`, `ISA`, `Xi`, `Ap`, `Gs(U)`, `Gw(U)`, `W(U)`; every contact index (`wNc`, `wCO`, `wLCO`, `wCTP`, `wFLC`, `wNLC`, `wR2`; `wCLQ` and `wRWCO` are corrected) with every weight; torsion classes `wPhi*`, `wPsi*`; `Gw(F)`, `DGw` |
-| exact except named cases (≥ 99.7 %) | `HP`, `DHf`, `L1-9`, TAE indices: `CV` and `DE` of groups whose values are all equal (the JAR's variance is rounding noise there), `IB` next to zero values (D029), information content when a value lies exactly on a bin edge (D001 ties) |
+| exact except named cases (≥ 99.7 %) | `HP`, `DHf`, `L1-9`, TAE indices: `CV` and `DE` of groups whose values are all equal (the JAR's variance is rounding noise there), `IB` next to zero values (D029) |
 | 95-99.5 % | `DGLJ`, `DGtor`, `lnFD`, `Phi`, `Psi` (exact on `PRT` and secondary-structure groups, differ on `INT` groups, whose membership follows the areas, D038) |
 | follow the areas (D038) | `HBd` 89 %, `W(F)` 82 %, `wSp` 87 % (residues near the surface threshold); `A`, `DA`, `DAnp`, `Gs(F)`, `DGs` approximate (typically 7-12 % for `A`) |
 | not reproduced | `wDHBd` (D048) |
@@ -295,18 +299,17 @@ Summary of `ARCHITECTURE.md`:
 
 ## 6. Decisions for the author
 
-**Decided so far (2026-12-22)**: D004, D005, D006, D007, D013, D016, D017,
-D018 (with `ECI` and `Pt`), D027, D028, D029, D047, D060, and the two general
-rules (register header); documented in `docs/tables/`.
+**Decided so far (2026-12-22)**: D001, D002, D003, D004, D005, D006, D007,
+D011, D013, D015, D016, D017, D018 (with `ECI` and `Pt`), D024, D027, D028,
+D029, D047, D058, D060, and the two general rules (register header);
+documented in `docs/tables/`.
 
 **Confirm the applied corrections**: D026 (`NA` for undefined), D032, D033,
 D034 (chain and secondary-structure handling), D040 (`SUP`), D044 (`Gc(F)`),
 D050 (`wCLQ`), D052 (`wRWCO`).
 
-**Decide the open corrections**: D001 (information-content bins), D015
-(signed N1/N3), D024 (geometric mean of negative products), D030 (custom
-ranges past the end), D036 (`wCO` without sequence separation), D039 (sign of
-`DA`, `DAnp`).
+**Decide the open corrections**: D030 (custom ranges past the end), D036
+(`wCO` without sequence separation), D039 (sign of `DA`, `DAnp`).
 
 **Constants and formulas** where the help and the JAR disagree: D042 (kw),
 D045 (kel and the radius), D046 (kLJ), D043 (W(F) gate on residue i), D051
@@ -330,15 +333,13 @@ and the Java option `-XX:+UseSerialGC` for the JAR engine (M7), which changes
 - D049, D057: the intended project functions: the 4.0 formulas (with D057
   corrected) or the help's, and which constants (the WF values or the help's
   table, D042, D045, D046; `DGHBd` 2.929/11.715 or 9.21/19.05).
-- D058, D059: confirm as bugs; for D059 decide the intended meaning of the
+- D059: confirm as a bug and decide the intended meaning of the
   per-residue weights `NumAtoms`, `DHf`, `Ap`, `TopDist`, `Psi`, `Phi` and of
   the pair weight `Ap`.
 - D044: whether `Gc(F)` is meant to be the help's random-walk index (the
   R engine computes it) or the residue `DGconf` that 4.0 calls `DGc(F)`.
 
-**Still open:** D001 ties (a value exactly on a bin edge can fall in the other
-bin, from the order of the additions); why a project gives `wCO` = 0 (D036);
-D010.
+**Still open:** why a project gives `wCO` = 0 (D036); D010.
 
 **ProtDCal 4.5**: approve the switch of the JAR engine to 4.5 (4.0 is no
 longer accepted by the wrapper), and decide whether the residue table should
@@ -360,6 +361,6 @@ should be fixed in a 4.5.x release.
 | `test-jar-*.R` | `dev`'s tests of the JAR wrapper, unchanged | partly |
 
 Full suite (`bash .local/suite.sh`, JAR engine ProtDCal 4.5 required): 29 files,
-212 blocks, 6,136 expectations passed, none failed or skipped (after the third round of decisions, 2026-12-22).
+216 blocks, 6,215 expectations passed, none failed or skipped (after the fourth round of decisions, 2026-12-22).
 `R CMD check`: one NOTE about the License field, inherited from `dev` (tests inside
 the check: 6,095 passed, 2 skipped where the JAR or the example data are needed).

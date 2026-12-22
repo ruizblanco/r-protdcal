@@ -42,7 +42,7 @@ The behaviour of the legacy engine, where it differs.
 ::: {.pending}
 An open question. The R engine follows the legacy engine until it is
 decided; most open entries can already be switched on, for example
-`pdc_engine_r(c(D015 = TRUE))`.
+`pdc_engine_r(c(D030 = TRUE))`.
 :::
 
 Values shown in the tables are read from the package when the documents are
@@ -57,11 +57,11 @@ rendered (`Rscript docs/tables/render.R`, output in `docs/tables/_html`).
 | SM-3 | Topographic indices (areas `A`, `Anp`; contact indices; torsion classes; `lnFD`; `wSp`, `wDHBd`) | to do | D035-D038, D048, D050-D053, D059; D047 decided (the engine and the SI) |
 | SM-4 | Residue properties | [sm04-residue-properties](sm04-residue-properties.html) | D018, D013 decided |
 | SM-5 | Thermodynamic and kinetic models (project functions) | to do | D049, D057 |
-| SM-6 | Norms `N1`, `N2`, `N3` | to do | D015 |
-| SM-7 | Means `Ar`, `P2`, `P3`, `G`, `M` | to do | D002, D003, D011, D024 |
+| SM-6 | Norms `N1`, `N2`, `N3` | [sm06-norms](sm06-norms.html) | D015 decided (the legacy engine is intended) |
+| SM-7 | Means `Ar`, `P2`, `P3`, `G`, `M` | [sm07-means](sm07-means.html) | D003 decided (corrected); D002, D011, D024 decided (the legacy engine is intended, documentation corrected) |
 | SM-8 | Statistical invariants | [sm08-statistical-invariants](sm08-statistical-invariants.html) | D016, D017, D027, D060 decided; D019, D020 documented |
-| SM-9 | Information content `MI`, `TI`, `SI` | to do | D001 |
-| SM-10 | Modifiers (`AC`, `GR`, `KH`, `ES`, `IB`) | [sm10-modifiers](sm10-modifiers.html) | D004, D005, D006 decided (the legacy engine is intended); D007, D028, D029 decided (modifier rule); D058 to do |
+| SM-9 | Information content `MI`, `TI`, `SI` | [sm09-information](sm09-information.html) | D001 decided (corrected) |
+| SM-10 | Modifiers (`AC`, `GR`, `KH`, `ES`, `IB`) | [sm10-modifiers](sm10-modifiers.html) | D004, D005, D006 decided (the legacy engine is intended); D007, D028, D029 decided (modifier rule); D058 decided (each chain separately) |
 | SM-11 | Groups | to do | D022, D030, D032-D034, D040, D041 |
 
 Entries that concern only the files, labels or messages of the legacy engine

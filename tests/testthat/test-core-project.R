@@ -188,7 +188,8 @@ test_that("IDL files are read and written", {
 test_that("strict project files run unchanged in ProtDCal 4.0 with the predicted columns and values", {
   # 4.0 leaves some combinations of residue groups out (D022); values are
   # compared where no correction applies (no S, K: D016, D017; no Z1 with
-  # GLN or GLU: D018).
+  # GLN or GLU: D018; no MI, TI: D001). With option 1, 4.0 gives G = 0 for a
+  # group with a zero (Gw(U)); R skips the zero (D003).
   skip_if_not(oracle_available(), "ProtDCal JAR not configured")
   seqs <- c(a = "MKTAYIAKQRQISFVKSHFSRQ", b = "GSHMLEDPVAAWKL", c = "ACDEFGHIKLMNPQRSTVWY")
   zz <- stats::setNames(seq(0.5, 10, by = 0.5), pdc_aa1)
@@ -213,7 +214,12 @@ test_that("strict project files run unchanged in ProtDCal 4.0 with the predicted
     rel <- abs(m[rownames(jar), compared] - jar[, compared]) / pmax(1, abs(jar[, compared]))
     rel[is.na(m[rownames(jar), compared]) & jar[, compared] == -9999] <- 0
     bad <- compared[unique(which(!(rel <= 1e-9), arr.ind = TRUE)[, 2L])]
-    expect_identical(bad[!grepl("_(MI|TI)50$", bad)], character(), info = modifier)
+    d003 <- grepl("_G$", bad)
+    for (tag in bad[d003]) {
+      differs <- is.na(rel[, tag]) | rel[, tag] > 1e-9
+      expect_true(all(jar[differs, tag] == 0), info = paste(modifier, tag))
+    }
+    expect_identical(bad[!grepl("_(MI|TI)50$", bad) & !d003], character(), info = modifier)
   }
 })
 

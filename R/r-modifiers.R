@@ -4,11 +4,21 @@
 # R_ENGINE_PLAN.md) and documented in docs/tables/sm10-modifiers.Rmd.
 # Rule decided by the author: an operator that cannot be applied to a residue
 # (no vicinity, too short a chain, a zero denominator) returns the residue's
-# unmodified value (D004, D007, D028, D029).
+# unmodified value (D004, D007, D028, D029). Modifiers act on each chain
+# separately: N is the length of the chain, and residues of different chains
+# are never neighbours (D058; pdc_chain_runs()).
 #
 # Loops follow the natural order of the per-residue formulas, so that sums are
-# accumulated in the same order as in ProtDCal 4.0 where it is known. The last
-# bits decide information-content bins when a bin edge meets the maximum (D001).
+# accumulated in the same order as in ProtDCal 4.0 where it is known, and the
+# values stay comparable with the JAR to the last bits.
+
+# Rows of each chain: runs of consecutive residues with the same chain label
+# (one run for a sequence).
+pdc_chain_runs <- function(chain) {
+  if (!length(chain)) return(list())
+  run <- cumsum(c(TRUE, chain[-1L] != chain[-length(chain)]))
+  unname(split(seq_along(chain), run))
+}
 
 pdc_shift_rows <- function(x, d) {
   # Row i of the result is row i + d of x, or NA outside the matrix.

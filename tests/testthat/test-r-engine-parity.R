@@ -1,11 +1,11 @@
 # The R engine against ProtDCal 4.0 (sequences), for the descriptors no
-# correction applies to: no S or K (D016, D017, D027) and none of IP, Pa, Pb,
-# Z1-Z3, ECI, Pt (D018; ECI and Pt are compared below with the JAR's columns). Undefined values (NA here, -9999 in 4.0, D026) agree.
-# Agreement means a relative difference of at most 1e-9. Two known gaps are
-# pinned so that any other difference fails:
-#   * D029: IB next to zero index values (seen with Gw(U)),
-#   * information content when a value lies exactly on a bin edge, where
-#     the JAR's bin count depends on the last bits of repeated additions.
+# correction applies to: no S or K (D016, D017, D027), no information content
+# (D001; compared below with the JAR's bins) and none of IP, Pa, Pb, Z1-Z3,
+# ECI, Pt (D018; ECI and Pt are compared below with the JAR's columns).
+# Undefined values (NA here, -9999 in 4.0, D026) agree. Agreement means a
+# relative difference of at most 1e-9. The corrections that only the data
+# trigger (D003, D007, D028, D029) are identified so that any other
+# difference fails.
 
 parity_sequences <- function(lengths, seed) {
   set.seed(seed)
@@ -25,7 +25,28 @@ parity_compare <- function(sequences, tags, ...) {
   jar <- oracle_idl(list(a = tags), sequences = sequences, ...)$tables$a
   r <- pdc_calculate(sequences, tags, ...)
   expect_identical(colnames(jar), tags)
-  parity_differences(r, jar)
+  bad <- parity_differences(r, jar)
+  m <- as.matrix(r[, -1L])
+  rownames(m) <- r$id
+  list(bad = bad, r = m[cbind(rownames(bad), tags[bad[, 2L]])], jar = jar[bad])
+}
+
+# Information content as ProtDCal 4.0 computes it (D001): the bin edges advance
+# by repeated addition of the width while the lower edge does not exceed the
+# maximum, so the maximum normally gets a bin k + 1 of its own.
+parity_legacy_information <- function(x, k) {
+  if (length(x) < 2L) return(NA_real_)
+  if (max(x) == min(x)) return(0)
+  low <- min(x)
+  width <- abs(max(x) - low) / k
+  edges <- edge <- low
+  while (edge <= max(x) && length(edges) <= k + 4L) {
+    edge <- edge + width
+    edges <- c(edges, edge)
+  }
+  share <- tabulate(findInterval(x, edges), nbins = length(edges) - 1L) / length(x)
+  share <- share[share > 0]
+  -sum(share * log2(share))
 }
 
 # D028: whether the JAR leaves some residue of `sequence` undivided in GR<k>
@@ -56,15 +77,17 @@ test_that("values equal ProtDCal 4.0 for sequence descriptors without correction
   skip_if_not(oracle_available(), "ProtDCal JAR not configured")
   sequences <- parity_sequences(c(1, 4, 5, 7, 12, 30, 78, 150), seed = 1)
   invariants <- c("N1", "N2", "N3", "Ar", "P2", "P3", "M", "G", "V", "CV", "Q3", "RA", "MN", "Q1", "MX", "DE",
-                  "Q2", "I50", "SI5", "MI7", "TI50")
+                  "Q2", "I50")
   tags <- parity_tags(c("Mw", "HP", "ISA", "Ap", "L1-9", "DHf", "Xi", "Gw(U)", "Gs(U)", "W(U)", "SIK", "EP3", "Energy"),
                       c("NO", "AC1", "AC3", "GR2", "KH3", "IB", "ES"),
                       c("PRT", "AHR", "NPR", "PCR", "NCR", "UFR", "PLR", "BSR", "ARM", "ALA", "LYS"), invariants)
-  bad <- parity_compare(sequences, tags)
+  cmp <- parity_compare(sequences, tags)
+  bad <- cmp$bad
   # D007: on the one-residue protein the JAR gives 0 for KH3 (IDL) and IB
   # (factor 0); the R engine keeps the unmodified value, as the operators
   # cannot be applied. D029: IB next to zero sums (Gw(U) is 0 for residues
   # without water molecules). D028: GR2 where some neighbours sum to exactly 1.
+  # D003: G of an all-zero group, undefined in R and 0 in the JAR.
   bad_tags <- tags[bad[, 2L]]
   bad_ids <- names(sequences)[match(rownames(bad), names(sequences))]
   short <- grepl("_(KH3|IB)_", bad_tags) & bad_ids == "s1"
@@ -73,11 +96,96 @@ test_that("values equal ProtDCal 4.0 for sequence descriptors without correction
   unit_sum[unit_sum] <- mapply(function(id, index) {
     parity_gr_unit_sum(sequences[[id]], stats::setNames(pdc_residue_properties[[index]], pdc_aa1), 2L)
   }, bad_ids[unit_sum], bad_index[unit_sum])
-  known <- (grepl("^Gw\\(U\\)_IB_", bad_tags)) | grepl("_(MI|SI|TI)[0-9]+$", bad_tags) | short | unit_sum
+  all_zero <- grepl("_G$", bad_tags) & is.na(cmp$r) & cmp$jar == 0
+  known <- grepl("^Gw\\(U\\)_IB_", bad_tags) | short | unit_sum | all_zero
   expect_gt(sum(unit_sum), 0L)
   expect_identical(bad_tags[!known], character())
-  # D007 and D028 are identified exactly; the other known gaps stay rare.
-  expect_lt(sum(known & !short & !unit_sum), 0.01 * length(tags) * length(sequences))
+  # D003, D007 and D028 are identified exactly; D029 stays rare.
+  expect_lt(sum(known & !short & !unit_sum & !all_zero), 0.01 * length(tags) * length(sequences))
+})
+
+test_that("information content differs from ProtDCal 4.0 only by its bins (D001)", {
+  skip_if_not(oracle_available(), "ProtDCal JAR not configured")
+  sequences <- parity_sequences(c(1, 4, 7, 12, 30, 78, 150), seed = 5)
+  indices <- c("Mw", "HP", "ISA", "Xi", "Gw(U)", "W(U)")
+  groups <- c("PRT", "NPR", "PCR", "UFR")
+  invariants <- c("MI3", "SI5", "TI50")
+  tags <- parity_tags(indices, "NO", groups, invariants)
+  jar <- oracle_idl(list(a = tags), sequences = sequences)$tables$a
+  r <- pdc_calculate(sequences, tags)
+  m <- as.matrix(r[, -1L])
+  rownames(m) <- r$id
+  # The same group values with the JAR's bins give the JAR's values.
+  ctx <- pdc_context(NULL, list(), list(), list())
+  parsed <- pdc_parse_descriptors(tags)
+  legacy <- jar
+  for (id in names(sequences)) {
+    protein <- pdc_as_proteins(sequences[id])[[1L]]
+    protein$cache <- new.env(parent = emptyenv())
+    for (j in seq_along(tags)) {
+      x <- pdc_index_values(protein, parsed$index[[j]], NA, parsed$family[[j]], ctx)
+      x <- x[pdc_group_rows(protein, parsed$group[[j]], NA, ctx)]
+      n <- length(x)
+      mi <- if (n == 0L) NA_real_ else parity_legacy_information(x, parsed$bins[[j]])
+      legacy[id, j] <- switch(parsed$invariant[[j]], MI = mi, TI = n * mi, SI = if (n < 2L) NA_real_ else mi / log2(n))
+    }
+  }
+  legacy[is.na(legacy)] <- -9999
+  expect_lt(max(abs(legacy - jar) / pmax(1, abs(jar))), 1e-9)
+  # The R engine's k bins: a different value wherever the maximum shares the last bin.
+  differs <- !(abs(m[rownames(jar), tags] - jar) / pmax(1, abs(jar)) <= 1e-9)
+  differs[is.na(m[rownames(jar), tags]) & jar == -9999] <- FALSE
+  expect_gt(mean(differs), 0.1)
+})
+
+test_that("G and M with zeros differ from ProtDCal 4.0 only as D003 corrects them", {
+  skip_if_not(oracle_available(), "ProtDCal JAR not configured")
+  sequences <- c(p1 = "AACDRNKLE", p2 = "RNDQEHIKLM", p3 = "ACAGCAGRR")
+  # z is 0 for A, C, G and D: groups with and without zeros, and all-zero ranges.
+  z <- stats::setNames(rep(1.5, 20), pdc_aa1)
+  z[c("A", "C", "G", "D")] <- 0
+  z[c("R", "N", "E")] <- c(-2, 3, 0.5)
+  groups <- list(head = c(1, 3), all = c(1, 9))
+  tags <- c(paste0("z_NO_", rep(c("PRT", "head", "all"), each = 2L), c("_G", "_M")), "z_AC1_PRT_G")
+  for (means in list(c(0, 0), c(1, 1), c(2, 2))) {
+    settings <- list(geometric_zero = means[1], harmonic_zero = means[2])
+    jar <- oracle_idl(list(a = tags), sequences = sequences, properties = list(z = z),
+                      groups = lapply(groups, function(g) list(c(g[1L], 0, g[2L], 0))),
+                      params = list(geometricMeanOption = means[1], armonicMeanOption = means[2]))$tables$a
+    r <- pdc_calculate(sequences, tags, properties = list(z = z), groups = groups, settings = settings)
+    m <- as.matrix(r[, -1L])
+    rownames(m) <- r$id
+    m <- m[rownames(jar), tags]
+    values <- lapply(sequences, function(x) unname(z[strsplit(x, "")[[1L]]]))
+    zeros <- vapply(rownames(jar), function(id) {
+      x <- values[[id]]
+      c(any(x == 0), any(x[1:3] == 0), any(x == 0))
+    }, logical(3))
+    all_zero <- vapply(rownames(jar), function(id) {
+      x <- values[[id]]
+      c(all(x == 0), all(x[1:3] == 0), all(x == 0))
+    }, logical(3))
+    for (id in rownames(jar)) {
+      for (g in 1:3) {
+        gtag <- tags[2L * g - 1L]
+        mtag <- tags[2L * g]
+        if (all_zero[g, id]) {
+          # Undefined in R; the JAR gives G = 0 and M = -9999.
+          expect_true(is.na(m[id, gtag]) && is.na(m[id, mtag]))
+          expect_identical(unname(jar[id, c(gtag, mtag)]), c(0, -9999))
+        } else if (means[1] == 1 && zeros[g, id]) {
+          # Option 1: the JAR gives G = 0 when a value is 0; R skips it, as option 0.
+          expect_identical(unname(jar[id, gtag]), 0)
+          expect_equal(unname(m[id, c(gtag, mtag)]),
+                       unname(as.matrix(pdc_calculate(sequences[id], c(gtag, mtag), properties = list(z = z), groups = groups)[, -1L]))[1L, ])
+          expect_equal(unname(m[id, mtag]), unname(jar[id, mtag]), tolerance = 1e-9)
+        } else {
+          expect_equal(unname(m[id, c(gtag, mtag)]), unname(jar[id, c(gtag, mtag)]), tolerance = 1e-9)
+        }
+      }
+    }
+    if (means[1] != 1) expect_equal(unname(m[, "z_AC1_PRT_G"]), unname(jar[, "z_AC1_PRT_G"]), tolerance = 1e-9)
+  }
 })
 
 test_that("ECI and Pt differ from ProtDCal 4.0 only by their residue values (D018)", {
@@ -112,7 +220,7 @@ test_that("custom properties, custom groups and settings equal ProtDCal 4.0", {
   properties <- list(sp = stats::setNames(round(stats::rnorm(20, sd = 3), 3), pdc_aa1))
   groups <- list(head = c(1, 5), mid = rbind(c(3, 4), c(8, 15)))
   tags <- c(parity_tags("sp", c("NO", "AC2", "GR1", "KH2", "ES"), c("PRT", "head", "mid", "PLR"),
-                        c("N1", "N3", "G", "M", "V", "Q1", "I50", "MI5")),
+                        c("N1", "N3", "G", "M", "V", "Q1", "I50")),
             parity_tags(c("Mw", "HP"), c("NO", "AC1"), c("head", "mid"), c("N1", "G", "M", "MX")))
   for (means in list(c(0, 0), c(1, 2), c(2, 1))) {
     settings <- list(geometric_zero = means[1], harmonic_zero = means[2])
@@ -124,7 +232,7 @@ test_that("custom properties, custom groups and settings equal ProtDCal 4.0", {
                       params = list(geometricMeanOption = means[1], armonicMeanOption = means[2]))$tables$a
     r <- pdc_calculate(sequences, tags, properties = properties, groups = groups, settings = settings)
     bad <- parity_differences(r, jar)
-    expect_identical(tags[bad[, 2L]][!grepl("_MI[0-9]+$", tags[bad[, 2L]])], character(), info = paste(means, collapse = "/"))
+    expect_identical(tags[bad[, 2L]], character(), info = paste(means, collapse = "/"))
   }
 })
 

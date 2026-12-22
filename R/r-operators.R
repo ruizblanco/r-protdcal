@@ -6,43 +6,36 @@
 
 pdc_signed_cbrt <- function(x) sign(x) * abs(x)^(1 / 3)
 
-# Information content with k bins. ProtDCal 4.0 (D001, open): the bin edges
-# advance by repeated addition of the width while the lower edge does not
-# exceed the maximum, so the maximum normally gets a bin of its own.
-pdc_bin_counts <- function(x, k, ctx) {
+# Information content with k bins of width (max - min)/k, closed below; the
+# maximum falls in the last bin (D001, corrected: ProtDCal advances the edges
+# by repeated addition until the lower edge exceeds the maximum, which gives
+# the maximum a bin k + 1 of its own).
+pdc_bin_counts <- function(x, k) {
   low <- min(x)
-  high <- max(x)
-  width <- abs(high - low) / k
-  if (ctx$fix[["D001"]]) {
-    return(tabulate(pmin(floor((x - low) / width), k - 1) + 1L, nbins = k))
-  }
-  edges <- low
-  edge <- low
-  limit <- k + 3L
-  while (edge <= high) {
-    edge <- edge + width
-    edges <- c(edges, edge)
-    if (length(edges) > limit + 1L) break
-  }
-  tabulate(findInterval(x, edges), nbins = length(edges) - 1L)
+  width <- (max(x) - low) / k
+  tabulate(pmin(floor((x - low) / width), k - 1) + 1L, nbins = k)
 }
 
-pdc_information <- function(x, k, ctx) {
+pdc_information <- function(x, k) {
   if (length(x) < 2L) return(NA_real_)
   if (max(x) == min(x)) return(0)
-  share <- pdc_bin_counts(x, k, ctx)
+  share <- pdc_bin_counts(x, k)
   share <- share[share > 0] / length(x)
   -sum(share * log2(share))
 }
 
-pdc_geometric <- function(x, option, ctx) {
-  n <- length(x)
+# Geometric mean G and harmonic mean M with zeros (D003, corrected): an empty
+# or all-zero group is undefined. Otherwise zeros are left out of the product
+# (G) or the sum of reciprocals (M) and, with options 0 and 1, still counted
+# in N; option 2 removes them from N. ProtDCal gives G = 0 for an all-zero
+# group and, with option 1, for any group with a zero.
+# A negative product keeps its sign whatever N (D024, decided as in ProtDCal):
+# the sign carries the information on the signs of the values.
+pdc_geometric <- function(x, option) {
   nonzero <- x[x != 0]
-  if (!length(nonzero)) return(0)
-  if (option == 1L && length(nonzero) < n) return(0)
-  m <- if (option == 2L) length(nonzero) else n
+  if (!length(nonzero)) return(NA_real_)
+  m <- if (option == 2L) length(nonzero) else length(x)
   negative <- sum(nonzero < 0) %% 2 == 1
-  if (ctx$fix[["D024"]] && negative && m %% 2 == 0) return(NA_real_)
   # Roots before the product, as in ProtDCal 4.0, which therefore never overflows.
   (if (negative) -1 else 1) * prod(abs(nonzero)^(1 / m))
 }
@@ -92,19 +85,19 @@ pdc_aggregate <- function(x, specs, ctx) {
   undefined <- colSums(!is.finite(x)) > 0L
   x[, undefined] <- 0
   have <- function(id) id %in% specs$invariant
-  absolute <- ctx$fix[["D015"]]
   cache <- list()
   get <- function(id) {
     if (!is.null(cache[[id]])) return(cache[[id]])
     value <- switch(id,
-      N1 = colSums(if (absolute) abs(x) else x),
+      # Signed sums (D015, decided as in ProtDCal; SI Table SM-6 has |L|).
+      N1 = colSums(x),
       N2 = sqrt(colSums(x^2)),
-      N3 = pdc_signed_cbrt(colSums(if (absolute) abs(x)^3 else x^3)),
+      N3 = pdc_signed_cbrt(colSums(x^3)),
       Ar = colMeans(x),
       P2 = sqrt(colMeans(x^2)),
       P3 = pdc_signed_cbrt(colMeans(x^3)),
       M = apply(x, 2L, pdc_harmonic, option = ctx$harmonic_zero),
-      G = apply(x, 2L, pdc_geometric, option = ctx$geometric_zero, ctx = ctx),
+      G = apply(x, 2L, pdc_geometric, option = ctx$geometric_zero),
       V = if (n < 2L) rep(NA_real_, ncol(x)) else colSums(sweep(x, 2L, colMeans(x))^2) / (n - 1),
       DE = sqrt(get("V")),
       CV = { ar <- get("Ar"); ifelse(ar == 0, NA_real_, get("DE") / ar) },
@@ -128,7 +121,7 @@ pdc_aggregate <- function(x, specs, ctx) {
     if (id %in% c("MI", "SI", "TI")) {
       k <- specs$bins[[r]]
       key <- paste0("MI", k)
-      if (is.null(cache[[key]])) cache[[key]] <- apply(x, 2L, pdc_information, k = k, ctx = ctx)
+      if (is.null(cache[[key]])) cache[[key]] <- apply(x, 2L, pdc_information, k = k)
       mi <- cache[[key]]
       out[r, ] <- switch(id, MI = mi, TI = n * mi, SI = if (n < 2L) NA_real_ else mi / log2(n))
     } else {

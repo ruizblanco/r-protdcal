@@ -18,8 +18,9 @@ that also depends on the other residues of the chain. Modifiers work on the
 residues of a chain in sequence order, before the residues are grouped;
 invariants (Tables SM-6 to SM-9) then aggregate the modified values of a
 group. $N$ is the number of residues of the chain and $d_{ij} = |i - j|$ the
-distance between residues $i$ and $j$ along the sequence. The modifier `NO`
-leaves the values unchanged.
+distance between residues $i$ and $j$ along the sequence. In a structure with
+several chains each chain is modified separately (D058 below). The modifier
+`NO` leaves the values unchanged.
 
 All formulas are those of the R engine (`pdc_engine_r()`). Notes describe the
 legacy engine (the ProtDCal JAR, versions 4.0 and 4.5) where it differs. The
@@ -134,6 +135,32 @@ $S_i$ without absolute values.
 For a custom index with $L = 0$ for A and 3 for R, `IB` of the sequence
 `RAAAAAAA` is $3.5\,(1/3,\ 1/3 + 1/\sqrt{3},\ 1/\sqrt{3} + 1,\ 0, \dots)$ in the
 JAR and $3.5\,(1/3,\ 0,\ 0,\ 0, \dots)$ in the R engine.
+:::
+
+## Structures with several chains (D058)
+
+::: {.decision}
+**Decision (2026-12-22).** Modifiers are applied to each chain separately.
+:::
+
+For each chain, $N$ is the number of residues of that chain, and only
+residues of the same chain are neighbours or enter the sums: residues of two
+chains are never at distance $k$, never share a `KH` segment or an `IB`
+vicinity, and do not enter each other's `ES`. The modified values of all
+chains are then grouped and aggregated together. A sequence is one chain.
+So a structure with chains A and B gives, for any modifier and the group
+`PRT` with `N1`, the sum of the values of the two chains calculated as
+separate proteins.
+
+::: {.legacy}
+**Legacy engine.** The modifier routines of the JAR also loop over the
+chains, with $N$ the length of each chain, and so give the same definition
+in projects. In IDL runs (the JAR wrapper's runs) they append the modifier to
+the index name inside that loop (`Mw` becomes `Mw_AC1`), so the second chain
+reads its values under the extended name, finds none and fails: `AC`, `GR`,
+`IB` and `ES` lose the structure ("Unexpected error procesing the protein",
+no output row) and `KH` gives 0. Independently of modifiers, the JAR's reader
+counts the residues of chains other than A twice (D032).
 :::
 
 ## Worked example

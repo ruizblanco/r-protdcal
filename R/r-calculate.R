@@ -77,11 +77,16 @@ pdc_evaluate_protein <- function(protein, req, ctx) {
   }
   values <- matrix(NA_real_, n, nrow(req$columns))
   modifier_key <- paste(req$columns$modifier, req$columns$modifier_parameter)
+  chains <- pdc_chain_runs(protein$chain)
   for (key in unique(modifier_key)) {
     cols <- which(modifier_key == key)
     first <- cols[[1L]]
-    values[, cols] <- pdc_apply_modifier(base[, req$columns$base[cols], drop = FALSE], req$columns$modifier[[first]],
-                                         req$columns$modifier_parameter[[first]], ctx)
+    x <- base[, req$columns$base[cols], drop = FALSE]
+    # Each chain separately (D058).
+    for (rows in chains) {
+      values[rows, cols] <- pdc_apply_modifier(x[rows, , drop = FALSE], req$columns$modifier[[first]],
+                                               req$columns$modifier_parameter[[first]], ctx)
+    }
   }
   out <- rep(NA_real_, length(req$tags))
   for (g in seq_len(nrow(req$groups))) {

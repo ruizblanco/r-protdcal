@@ -31,7 +31,7 @@
 1. Recheck `dev`, the working tree and remote history; read [NATIVE_CONTRACT.md](NATIVE_CONTRACT.md) sections 7, 10 and 12 and the C05 row of the roadmap.
 2. Establish how `KH<m>` and `IB` treat zero and negative values, by engine runs and class files, before exposing them.
 3. Add `AC<k>`, `GR<k>`, `KH<m>` and `IB` to the tag parser, the plan allowlist and `pdc_run()`, in both modes. Refuse `KH<m>` with any protein shorter than m, `IB` with two-residue proteins, and malformed parameters. Extend the exhaustive combination check to the new modifiers.
-4. Compare the remaining built-in indices with independent formulas or tables (`Gw(U)`, `Gs(U)`, `W(U)`, `Ap`, `L1-9`, `DHf`, `Xi`), pin D024 and test D023.
+4. Compare the remaining built-in indices with independent formulas or tables (`Gw(U)`, `Gs(U)`, `W(U)`, `Ap`, `L1-9`, `DHf`, `Xi`) and test D023 (D024 is pinned in test-r-engine.R).
 5. Decide on `X`, `U`, `B` residues and test `groups.gdm` and `PropertyIndices.idx` edge cases, including chains. Track every remaining omission explicitly.
 6. Run the entire suite with native integration **required** and `R CMD check`, update the documents, commit/push to `dev`, then ask whether to continue or stop.
 

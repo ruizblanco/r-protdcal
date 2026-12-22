@@ -6,14 +6,14 @@
 # status "applied": confirmed errors, always corrected by the R engine.
 # status "open": the help and ProtDCal 4.0 disagree and the author has not yet
 #   decided which is intended. The R engine follows ProtDCal 4.0 by default
-#   and each correction can be switched on (`corrections = c(D015 = TRUE)`).
+#   and each correction can be switched on (`corrections = c(D030 = TRUE)`).
 #   When the author decides, the switch is removed and the decided behaviour
 #   becomes the only one.
 
 pdc_correction_registry <- data.frame(
   id = c("D018", "D016", "D017", "D027", "D026", "D032", "D033", "D034", "D040", "D044", "D050", "D052",
-         "D007", "D028", "D029",
-         "D001", "D015", "D024", "D030", "D039", "D036"),
+         "D007", "D028", "D029", "D001", "D003", "D058",
+         "D030", "D039", "D036"),
   subject = c(
     "GLN and GLU values exchanged in IP, Pa, Pb, Z1, Z2, Z3, ECI; Pt of unknown source (Levitt LEVM780103 used)",
     "Skewness S divides by n(n - 2) instead of (n - 1)(n - 2)",
@@ -30,22 +30,26 @@ pdc_correction_registry <- data.frame(
     "KH<m> gives 0 for proteins shorter than m (IDL); IB loses proteins of one to three residues",
     "GR leaves x_i undivided when its neighbours at distance k sum to exactly 1",
     "IB counts a zero vicinity sum as 1 and tests zeros on another window than it uses (R: unmodified value, 0)",
-    "Information content uses k + 1 bins (the maximum gets its own bin)",
-    "N1 and N3 sum signed values instead of absolute values",
-    "Geometric mean of a negative product: signed root instead of undefined",
+    "Information content uses k + 1 bins: the maximum gets a bin of its own (R: k bins, the maximum in the last)",
+    "Mean option 1 does not print -9999; G of an all-zero group is 0 (R: G, M undefined for empty and all-zero groups)",
+    "Modifiers lose structures with several chains in IDL runs (R: each chain modified separately)",
     "A custom range that ends after the last residue is ignored instead of truncated",
     "DA and DAnp are A - A(unfolded); the help describes A(unfolded) - A",
     "wCO ignores the sequence separation of the contact order"),
-  status = c(rep("applied", 15), rep("open", 6)),
+  status = c(rep("applied", 18), rep("open", 3)),
   stringsAsFactors = FALSE)
 
 pdc_open_corrections <- pdc_correction_registry$id[pdc_correction_registry$status == "open"]
 
 # Entries where the author decided that ProtDCal's behaviour is the intended
 # one: the R engine keeps it and only the documentation changes (docs/tables).
-pdc_decided_as_engine <- c(D004 = "residues without a neighbour at distance k keep their value in AC and GR",
+pdc_decided_as_engine <- c(D002 = "options field 2 is the geometric and field 3 the harmonic mean option, as the parser reads them",
+                           D004 = "residues without a neighbour at distance k keep their value in AC and GR",
                            D005 = "each KH segment contributes the square root of its geometric mean",
                            D006 = "IB has the factor (N - 1)/2: each pair is counted for both residues",
+                           D011 = "Ar is the arithmetic and M the harmonic mean",
+                           D015 = "N1 and N3 sum signed values; N3 is the signed cube root",
+                           D024 = "the geometric mean of a negative product is negative, whatever N",
                            D047 = "lnFD divides by N - 1 - x, as in SI Table SM-3 (x = 2 or 3 there)",
                            D060 = "I50 of a one-residue group is the residue's value")
 
@@ -60,7 +64,7 @@ pdc_decided_as_engine <- c(D004 = "residues without a neighbour at distance k ke
 #' available through the JAR engine.
 #'
 #' @param corrections Optional named logical vector that switches open
-#'   corrections on, for example `c(D015 = TRUE)`.
+#'   corrections on, for example `c(D030 = TRUE)`.
 #' @return A data frame with one row per error and a column `applied`.
 #' @export
 pdc_corrections <- function(corrections = NULL) {
@@ -76,7 +80,7 @@ pdc_resolve_corrections <- function(corrections = NULL) {
   applied <- stats::setNames(rep(FALSE, length(pdc_open_corrections)), pdc_open_corrections)
   if (is.null(corrections)) return(applied)
   if (!is.logical(corrections) || anyNA(corrections) || is.null(names(corrections)) || anyDuplicated(names(corrections))) {
-    pdc_abort("`corrections` must be a named logical vector, for example c(D015 = TRUE).",
+    pdc_abort("`corrections` must be a named logical vector, for example c(D030 = TRUE).",
               class = "protdcal_invalid_argument", argument = "corrections")
   }
   fixed <- intersect(names(corrections), pdc_correction_registry$id[pdc_correction_registry$status == "applied"])

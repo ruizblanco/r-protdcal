@@ -5,10 +5,11 @@
 # and the example structures of the ProtDCal distribution (ProtDCal_v4.5).
 #
 # Every compared value is labelled with the correction that explains a
-# difference (column `correction`: D016/D017 for S and K, D018 for the GLN/GLU
-# properties and DGel (through ECI), D032-D034 for chains and secondary-structure records, D040 SUP,
-# D050 wCLQ, D052 wRWCO, D028 GR and D029 IB where the data trigger them), or "none" when the R engine is meant to give the
-# JAR's value. Undefined values agree (NA in R, -9999 in the JAR: D026).
+# difference (column `correction`: D016/D017 for S and K, D001 for information
+# content, D018 for the GLN/GLU properties and DGel (through ECI), D032-D034 for
+# chains and secondary-structure records, D040 SUP, D050 wCLQ, D052 wRWCO, and
+# where the data trigger them D028 GR, D029 IB and D003 G of an all-zero group),
+# or "none" when the R engine is meant to give the JAR's value. Undefined values agree (NA in R, -9999 in the JAR: D026).
 # Writes every value to <out_dir>/parity-values.csv and a summary per index
 # and input kind, over the values labelled "none", to
 # <out_dir>/parity-summary.csv, and prints the summary.
@@ -85,6 +86,7 @@ correction_of <- function(tags, protein) {
   out[parsed$group == "SUP"] <- "D040"
   out[parsed$index == "wCLQ"] <- "D050"
   out[parsed$index == "wRWCO"] <- "D052"
+  out[parsed$invariant %in% c("MI", "SI", "TI")] <- "D001"
   out[parsed$index %in% c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "ECI", "Pt", "DGel")] <- "D018"
   out[parsed$invariant %in% c("S", "K")] <- "D016/D017"
   if (!is.null(protein$structure) && !protein$chain[[1L]] %in% c("A", " ")) out[] <- "D032"
@@ -107,6 +109,9 @@ batch_compare <- function(tags, sequences = NULL, pdb = NULL, input) {
       out[[length(out) + 1L]] <- data.frame(input = input, protein = r$id[[i]], tag = common,
                                             jar = as.numeric(jar[r$id[[i]], common]), r = unlist(r[i, common]),
                                             correction = correction_of(common, proteins[[i]]), stringsAsFactors = FALSE)
+      # D003: G of an all-zero group is undefined in R and 0 in the JAR.
+      d <- out[[length(out)]]
+      out[[length(out)]]$correction[d$correction == "none" & grepl("_G$", d$tag) & is.na(d$r) & d$jar == 0] <- "D003"
     }
   }
   do.call(rbind, out)

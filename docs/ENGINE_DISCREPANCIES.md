@@ -31,16 +31,16 @@
 | D005 | `KH` exponent | documentation error (decided: the engine is intended) | all `KH`, m > 1 | confirmed, decided |
 | D016 | Skewness `S` factor (n - 1)/n | implementation bug (decided) | all `S` | confirmed, decided |
 | D006 | `IB` factor | documentation error (decided: per-residue form of SM-10) | all `IB` (factor 2) | confirmed, decided |
-| D015 | `N1`, `N3` without absolute value | sources contradict | `N1`, `N3` of signed indices | confirmed |
-| D001 | k + 1 information bins | undocumented | most `MI`, `SI`, `TI` | confirmed |
+| D015 | `N1`, `N3` without absolute value | documentation error (decided: the engine is intended) | `N1`, `N3` of signed indices | confirmed, decided |
+| D001 | k + 1 information bins | implementation bug (decided: k bins, maximum in the last) | most `MI`, `SI`, `TI` | confirmed, corrected in the R engine |
 | D004 | `AC`/`GR` residues without a neighbour | undocumented (decided: the engine is intended) | `AC`, `GR` near the ends | confirmed, decided |
 | D007 | Short proteins with `KH`, `IB` | implementation bug | proteins shorter than m; one to three residues | confirmed, R engine per the modifier rule |
 | D008 | Undefined index changes its neighbour | implementation bug | wrong modifier used | confirmed |
 | D010 | Dropped tag mislabels later bins | implementation bug | labels only | confirmed |
-| D002 | Order of the mean options | documentation error or bug | `G`, `M` with zeros | confirmed |
-| D003 | Mean option 1 | implementation differs | `G`, `M` with zeros | confirmed |
+| D002 | Order of the mean options | documentation error (decided: the parser is kept) | `G`, `M` with zeros | confirmed, decided |
+| D003 | Mean option 1; all-zero groups | implementation differs (decided: new rule) | `G`, `M` with zeros | confirmed, corrected in the R engine |
 | D009 | Failures reported as success | implementation bug | incomplete output | confirmed |
-| D011 | Labels of the means | documentation error (SI) | none, but easy to misread | confirmed |
+| D011 | Labels of the means | documentation error (SI; decided: the code's labels) | none, but easy to misread | confirmed, decided |
 | D012 | `parameter.cfg` is positional | undocumented | precision, options | confirmed |
 | D013 | `Vm`, `Anp`, `At` undefined | documentation error or omission | missing descriptors | confirmed; `Vm`, `At` dropped (decided) |
 | D014 | Project and command-line options | documentation error | labels, input type | mixed |
@@ -49,7 +49,7 @@
 | D021 | `t_cont` and `s_cont` exchanged on a help page | documentation error | user settings for 3D | suspected |
 | D022 | Residue groups accept few operators | undocumented | missing descriptors | confirmed |
 | D023 | Custom properties shadowed by hidden names | undocumented | custom properties | suspected |
-| D024 | `G` of negative values | ambiguous source | `G` of signed indices | confirmed |
+| D024 | `G` of negative values | ambiguous source (decided: the engine is intended) | `G` of signed indices | confirmed, decided |
 | D025 | Custom property names starting with `w` | implementation bug | IDL runs abort | confirmed |
 | D026 | -9999 is both a value and a code | undocumented | custom properties; results equal to -9999 | confirmed |
 | D028 | `GR` keeps x when the neighbours sum to exactly 1 | implementation bug | rare `GR` values | confirmed, corrected per the modifier rule |
@@ -82,7 +82,7 @@
 | D055 | 4.5: `Gc(F)` in an IDL stops the residue table | implementation bug | `<name>_AA.txt` of 4.5 | confirmed |
 | D056 | Amide hydrogens: template placement, prolines included, none at all when a backbone atom is missing | undocumented; dead proline test | `A` and every index built on areas or hydrogen bonds | confirmed (placement), from the source (missing atoms) |
 | D057 | `DGpack`, `DGfold`, `DGscr`: torsion constant applied twice, electrostatic term uses r_i^2 | implementation bug | `DGpack`, `DGfold`, `DGscr` | from the source |
-| D058 | Modifiers lose structures with more than one chain in IDL runs | implementation bug | `AC`, `GR`, `IB`, `ES` (lost), `KH` (0) on multi-chain structures | confirmed |
+| D058 | Modifiers lose structures with more than one chain in IDL runs | implementation bug | `AC`, `GR`, `IB`, `ES` (lost), `KH` (0) on multi-chain structures | confirmed; decided: each chain separately |
 | D059 | Per-residue weights shifted from `NumAtoms` on; pair weight `Ap` mixes two formulas | implementation bug | weighted 3D indices with `NumAtoms`, `DHf`, `Ap`, `TopDist`, `Psi`, `Phi` | confirmed |
 | D060 | `I50` of a one-residue group is the value itself | documentation differs | `I50` of groups with one residue | confirmed, decided: the engine is intended |
 
@@ -139,19 +139,24 @@ Read in the decompiled 4.5 source `[D]` (class names of package `uclv.camdbir.pr
 - **Engine:** the width is (max - min)/k, bins are `[low, high)`, and both edges advance by repeated addition until `low` exceeds the maximum. The maximum therefore normally occupies an extra bin; accumulated rounding occasionally puts it in bin k. `[F]`, `[P]`, bytecode (`Classics`).
 - **Type:** undocumented behavior. **Impact:** most `MI`, `SI`, `TI` values. With one bin the published formula gives 0; the engine gives more than 0.5 bit for nine distinct values.
 - **Resolution:** document the rule, or put the maximum in the last bin. A fix changes most published `MI`/`SI`/`TI` values.
-- **R engine:** by default (D001 is open) it repeats the additions in the same order and reproduces the extra bin. When a value falls exactly on an edge, the outcome depends on the last bits of the additions, which the JAR computes with a different evaluation order in some cases (modified values of `IB`, `KH`): in the comparison behind `[Q]`, 327 of about 21,800 information-content cells (1.5%) differ for this reason. Correction `D001` uses k bins with the maximum in the last one.
+- **Decision (2026-12-22):** the maximum goes in the last bin: k bins of width (max - min)/k, closed below, the last one closed above. Documented, with a note on the legacy engine, in `docs/tables/sm09-information.Rmd`.
+- **R engine:** applied correction, without a switch: bin min(floor((x - min)/w), k - 1) + 1. Where the maximum shares the last bin with other values, `MI`, `SI` and `TI` differ from the JAR; where it is alone there, they agree (91.7% of the 5,608 information-content values of `benchmarks/parity-r-engine.R`, 81% of the cells of `[Q]` with 3 to 50 bins). The same group values with the JAR's bins (a test helper) give exactly the JAR's values `[Q]`. The earlier dependence of the bins on the last bits of the additions (327 of about 21,800 cells in `[Q]`) is gone. `[E]`, `[Q]`
 
 ### D002 - The two mean options are read in the opposite order
 - **Source:** help *Projects*, Tutorial pp. 22-23 and the header of every project file: `harmonicMeanType,geometricMeanType`.
 - **Engine:** field 2 controls the geometric mean `G`, field 3 the harmonic mean `M`. In `parameter.cfg` the order is geometric, then harmonic, as named. `[P]`
 - **Type:** documentation error or parser bug. **Impact:** only when the two options differ and the group contains zeros.
 - **Resolution:** exchange the names in the header and help; swapping the parser would change old projects.
+- **Decision (2026-12-22):** the parser is kept (field 2 for `G`, field 3 for `M`) and the documentation is corrected (`docs/tables/sm07-means.Rmd`). The header's names are not read by the JAR (`Task` only tests that the line starts with `option`); the package keeps writing the legacy header text and reads and writes the fields in the parser's order. In R the options are named (`geometric_zero`, `harmonic_zero`).
 
 ### D003 - Mean option 1 does not print -9999
 - **Source:** Tutorial p. 11 and help *means*: option "PRINT -9999" prints -9999 for an empty group (`G`) or when any element is zero (`M`).
 - **Engine:** with values 0, 2, 4, 8, option 1 gives `G` = 0 and `M` = 4.571429, the same `M` as option 0. An all-zero group gives `G` = 0 and `M` = -9999 under every option. `[P]`
 - **Type:** implementation differs from the documentation. **Impact:** a value is reported where a missing value is documented.
 - **Resolution:** author decision.
+- **Source code `[D]`:** see "Causes in the source code": the routines of options 0 and 1 for `M` are identical; option 1 of `G` returns 0 at the first zero; for an all-zero group every `G` routine assigns -9999 to a local variable and returns 0.
+- **Decision (2026-12-22):** `G` and `M` of an empty or all-zero group are undefined (-9999, `NA` in R). In a mixed group the zeros are skipped and still count in the size N of the group. Documented in `docs/tables/sm07-means.Rmd`, with a note on the legacy engine.
+- **R engine:** applied correction, without a switch. Options 0 and 1 give the same values (zeros skipped, N the group size); option 2 still removes the zeros from N. Differs from the JAR for `G` of all-zero groups (0 in the JAR; 52 values in `benchmarks/parity-r-engine.R`) and for `G` with option 1 in groups with a zero (0 in the JAR). `M` agrees with the JAR in every case `[Q]` (all-zero groups -9999 there, `NA` here). `[E]`, `[Q]`
 
 ### D004 - Residues without a neighbour at distance k keep their value (`AC`, `GR`)
 - **Source:** Paper Eq. 6 (p. 5) and SI Table SM-10 (p. 14): the sum contains only pairs at distance exactly k, so such a residue should get 0. Paper Table 1 has no such case.
@@ -193,6 +198,7 @@ Read in the decompiled 4.5 source `[D]` (class names of package `uclv.camdbir.pr
 - **Engine:** plain sum; signed cube root of the sum of cubes. Values -3, -1, -2 give `N1` = -6 (SM-6: 6) and `N3` = -3.30 (SM-6: 3.30). `[F]`
 - **Type:** contradictory sources. **Impact:** `N1`, `N3` (and `P3`) of every index with negative values: `HP`, `Z1`-`Z3`, `DHf`, `Xi`, `Gw(U)`, `Gs(U)`, and any index after `ES`.
 - **Resolution:** correct SM-6; `N1` as a signed sum is also how the help uses it for totals.
+- **Decision (2026-12-22):** signed values, as in the engine; SM-6 is corrected (`docs/tables/sm06-norms.Rmd`). **R engine:** follows 4.0, without a switch.
 
 ### D016 - Skewness factor
 
@@ -297,6 +303,7 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Source:** SI Table SM-7: the Nth root of the product; undefined for a negative product and even N.
 - **Engine:** the Nth root of the absolute product with the sign of the product: -1.98 for -3, -1, 0, 2, 5, -2 with the zero skipped but counted (N = 6). Observed in one probe, not pinned by a test.
 - **Type:** ambiguous source. **Impact:** `G` of signed indices.
+- **Decision (2026-12-22):** the engine is intended: the root of the absolute product with the sign of the product, for any N. With the absolute value alone all information on the signs would be lost; the sign of `G` tells whether the group has an odd number of negative values. Documented in `docs/tables/sm07-means.Rmd`. **R engine:** follows 4.0, without a switch. `[E]` (-sqrt(6) for -3 and 2)
 
 ### D026 - `-9999` is both a number and the code for undefined
 - **Source:** help *User properties* gives no restriction on residue values; help *Basic environment* mentions -9999 only as the output for a missing mean.
@@ -340,6 +347,7 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Source:** SI Table SM-7 (p. 11): `M` = arithmetic, `A` = harmonic. Help and Tutorial list `Ar` and `M`.
 - **Engine:** `Ar` = arithmetic, `M` = harmonic. `[P]`, `[F]`
 - **Type:** documentation error in the SI. **Impact:** `M` columns interpreted from the SI are misread.
+- **Decision (2026-12-22):** the documentation uses the code's labels, `Ar` arithmetic and `M` harmonic (`docs/tables/sm07-means.Rmd`). Both engines unchanged.
 
 ### D012 - `parameter.cfg` is positional
 - **Source:** the file looks like key=value; the format is not described.
@@ -541,7 +549,10 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 ### D058 - Modifiers lose structures with more than one chain in IDL runs
 - **Source:** nothing restricts modifiers to one chain.
 - **Engine:** the IDL worker calls the modifier routines with `includeWindexID = true`, which appends the modifier to the index name (`Mw` becomes `Mw_AC1`) inside the loop over the chains: the second chain reads the values under the already extended name, finds none and throws. A test structure of 1UBQ (chain A) followed by 1CSP (chain B) gives `Mw_NO_PRT_N1` 15876 (8537 + 7339, correct) and `HBd`, `A` values, but `Mw_AC1`, `Mw_GR1`, `Mw_IB` and `Mw_ES` lose the protein ("Unexpected error procesing the protein", no row, exit status 0) and `Mw_KH2` gives 0. None of the 16 example structures has two chains. Projects use `includeWindexID = false` and were not tested.
-- **Type:** implementation bug. **R engine:** applies modifiers per chain.
+- **Type:** implementation bug.
+- **Source code `[D]`:** `Autocorrelation`, `Gravitational`, `KierHall`, `IvanciucBalaban` and `ElectroTopologicalState` loop over the chains (`getStrandNames`), with N the length of each chain in `GR` and `IB`; the renaming with `includeWindexID` inside that loop is what breaks the second chain. Projects therefore modify each chain separately.
+- **Decision (2026-12-22):** modifiers are applied to each chain separately, as the routines intend. Documented in `docs/tables/sm10-modifiers.Rmd`, with a note on the legacy engine.
+- **R engine:** applied correction. Each run of consecutive residues with the same chain label is modified separately, N is its length, and residues of different chains are never neighbours (`pdc_chain_runs`). Until 2026-12-22 this line claimed per-chain modifiers, but the R engine modified the whole structure as one chain; corrected. `[E]` (two chains give the sums of the chains calculated separately; 1UBQ split into chains A and B gives the sums of its two halves)
 
 ### D059 - Per-residue weights shifted from `NumAtoms` on; pair weight `Ap` mixes two formulas
 - **Source:** help pages of the weighted 3D indices: the weight is the property named.
