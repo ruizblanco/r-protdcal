@@ -23,7 +23,10 @@ test_that("isolated atoms give the JAR's A exactly; DA uses the unfolded areas o
     path <- isolated_residue(res, c("N", "CA", "C", "O", side[[res]]))
     got <- unname(unlist(pdc_calculate(path, c("A_NO_PRT_N1", "DA_NO_PRT_N1", "DAnp_NO_PRT_N1"))[1, -1L]))
     k <- match(res, pdc_aa3)
-    expect_equal(got[[1L]], jar[[res]][[1L]], tolerance = 1e-8, info = res)
+    # N, CA and C on one line define no plane: the R engine places no amide
+    # hydrogen (D056); ProtDCal's degenerate fit counts a fully exposed one.
+    h_sphere <- 4 * pi * (pdc_constant("surface", "radius_element")[["H"]] + pdc_constant("surface", "probe"))^2
+    expect_equal(got[[1L]], jar[[res]][[1L]] - h_sphere, tolerance = 1e-8, info = res)
     expect_equal(got[[2L]], got[[1L]] - pdc_unfolded_areas("total", "isolated")[[k]], tolerance = 1e-8, info = res)
     # The legacy table of unfolded areas is A - DA of ProtDCal.
     expect_equal(jar[[res]][[1L]] - jar[[res]][[2L]], pdc_constant("legacy", "area_unfolded")[[k]], tolerance = 1e-6, info = res)
@@ -64,10 +67,10 @@ test_that("surface groups and indices on 1UBQ", {
   expect_identical(x$one_NO_SUP5_N1, 61)
   # With ProtDCal's own unfolded areas the rule gives the JAR's 61 superficial
   # residues too (15 internal); at higher thresholds the tables differ (D066):
-  # 44 against 51 at 25 %, 9 against 29 at 50 %.
+  # 44 against 52 at 25 %, 9 against 28 at 50 %.
   legacy_u <- pdc_residue_unfolded(p <- pdc_read_pdb(path)[[1L]], pdc_constant("legacy", "area_unfolded"))
   expect_identical(vapply(c(25, 50), function(k) sum(pdc_surface_residues(p, k)), integer(1)), c(44L, 9L))
-  expect_identical(vapply(c(25, 50), function(k) sum(pdc_surface_residues(p, k, legacy_u)), integer(1)), c(51L, 29L))
+  expect_identical(vapply(c(25, 50), function(k) sum(pdc_surface_residues(p, k, legacy_u)), integer(1)), c(52L, 28L))
   p <- pdc_read_pdb(path)[[1L]]
   expect_identical(sum(pdc_surface_residues(p, 5, pdc_residue_unfolded(p, pdc_constant("legacy", "area_unfolded")))), 61L)
   # The bound belongs to SUP (area >= p %, as in ProtDCal 4.0): at 0 % every
@@ -254,4 +257,56 @@ test_that("the non-polar area of every isolated residue type equals ProtDCal 4.0
   k <- match(names(jar), pdc_aa3)
   expect_equal(unname(got[, "np"] - jar), unname(pdc_constant("legacy", "area_unfolded_nonpolar")[k]), tolerance = 1e-6)
   expect_equal(unname(got[, "DAnp"]), unname(got[, "np"] - pdc_unfolded_areas("nonpolar", "isolated")[k]), tolerance = 1e-8)
+})
+
+test_that("amide hydrogens: ProtDCal's template fitted residue by residue (D056)", {
+  path <- testthat::test_path("fixtures", "1UBQ.pdb")
+  p <- pdc_read_pdb(path)[[1L]]
+  bb <- p$structure$backbone
+  h <- pdc_amide_hydrogens(p)
+  # One per residue but proline; the first residue has one too.
+  expect_identical(h$residue, which(p$residues != "P"))
+  unit <- function(v) v / sqrt(sum(v^2))
+  angle <- function(a, b) acos(sum(unit(a) * unit(b))) * 180 / pi
+  for (k in seq_along(h$residue)) {
+    i <- h$residue[[k]]
+    nh <- h$xyz[k, ] - bb$N[i, ]
+    third <- if (i == 1L) bb$C[i, ] else bb$C[i - 1L, ]
+    # The template's N-H (1.012 A within a chain, 1.020 A at its start); H in
+    # the plane of N, CA and the C of the fit, about 120 degrees from CA.
+    t <- matrix(pdc_constant("hydrogen_bond", if (i == 1L) "template_chain_start" else "template_internal"), 4L, byrow = TRUE)
+    expect_equal(sqrt(sum(nh^2)), sqrt(sum((t[4L, ] - t[1L, ])^2)), tolerance = 1e-12)
+    normal <- unit(c((bb$CA[i, ] - bb$N[i, ])[c(2, 3, 1)] * (third - bb$N[i, ])[c(3, 1, 2)] -
+                     (bb$CA[i, ] - bb$N[i, ])[c(3, 1, 2)] * (third - bb$N[i, ])[c(2, 3, 1)]))
+    expect_lt(abs(sum(normal * unit(nh))), 1e-12)
+    expect_lt(abs(angle(nh, bb$CA[i, ] - bb$N[i, ]) - 120), 6)
+  }
+  # The H-bond test uses the same hydrogens.
+  lines <- readLines(path)
+  write_pdb <- function(x) {
+    file <- file.path(tempfile(), "x.pdb")
+    dir.create(dirname(file))
+    writeLines(x, file)
+    pdc_read_pdb(file)[[1L]]
+  }
+  # A gap: residue 31 follows 29 and is fitted on its own N, CA and C; the
+  # others keep their hydrogens.
+  gap <- write_pdb(lines[!grepl("^ATOM.{18}  30 ", lines)])
+  hg <- pdc_amide_hydrogens(gap)
+  at <- which(gap$structure$residue_number == 31L)
+  first <- pdc_fit_amide_template(gap$structure$backbone$N[at, , drop = FALSE], gap$structure$backbone$CA[at, , drop = FALSE],
+                                  gap$structure$backbone$C[at, , drop = FALSE],
+                                  pdc_constant("hydrogen_bond", "template_chain_start"))
+  expect_equal(hg$xyz[match(at, hg$residue), ], as.vector(first), tolerance = 1e-12)
+  keep <- gap$structure$residue_number[hg$residue] %in% c(1:29, 32:76)
+  expect_equal(hg$xyz[keep, ], h$xyz[match(gap$structure$residue_number[hg$residue[keep]], h$residue), ], tolerance = 1e-12)
+  # A residue without CA gets no hydrogen; the others are unaffected.
+  no_ca <- write_pdb(lines[!grepl("^ATOM.{8} CA  ... A  40 ", lines)])
+  hc <- pdc_amide_hydrogens(no_ca)
+  expect_false(40L %in% hc$residue)
+  expect_equal(hc$xyz, h$xyz[h$residue != 40L, ], tolerance = 1e-12)
+  # Collinear atoms define no plane: no hydrogen.
+  line <- matrix(c(0, 0, 0, 1.46, 0, 0, 2.9, 0, 0), 3L, byrow = TRUE)
+  expect_true(all(is.na(pdc_fit_amide_template(line[1, , drop = FALSE], line[2, , drop = FALSE], line[3, , drop = FALSE],
+                                               pdc_constant("hydrogen_bond", "template_internal")))))
 })

@@ -30,7 +30,7 @@ pdc_registry <- function() {
       "engine_unavailable", "This JAR logged that the index is not defined in one project run; verify against the exact engine build."),
     pdc_catalog_rows("index", "sequence", c("L1-9", "DHf", "Xi"),
       "v4 example project", "sequence_operator"),
-    pdc_catalog_rows("index", "structure", c("Gc(F)", "Gw(F)", "Gs(F)", "W(F)",
+    pdc_catalog_rows("index", "structure", c("DGc(F)", "Gw(F)", "Gs(F)", "W(F)",
       "DGs", "HBd", "DGel", "DGw", "DGLJ", "DGtor", "A", "DA", "DAnp", "lnfd", "Phi", "Psi"),
       "v4 project help", "no_modification_operator"),
     pdc_catalog_rows("index", "topographic_contact", c("wSp", "wR2", "wDHBd", "wNc", "wFLC", "wNLC", "wCO", "wLCO", "wRWCO", "wCTP", "wCLQ", "wPsiH", "wPsiS", "wPsiI", "wPhiH", "wPhiS", "wPhiI"),

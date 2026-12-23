@@ -25,7 +25,7 @@ pdc_index_descriptions <- c(
   "L1-9" = "L1-9 (undocumented in the SI)", DHf = "Heat of formation", Xi = "Xi (undocumented in the SI)",
   "Gw(U)" = "Free energy of the first water shell, unfolded state", "Gs(U)" = "Interfacial free energy, unfolded state",
   "W(U)" = "Number of water molecules near the residue, unfolded state",
-  "Gc(F)" = "Configurational free energy, folded state", "Gw(F)" = "Free energy of the first water shell, folded state",
+  "DGc(F)" = "Configurational free energy of folding (residue share of DGconf)", "Gw(F)" = "Free energy of the first water shell, folded state",
   "Gs(F)" = "Interfacial free energy, folded state", "W(F)" = "Number of water molecules near the residue, folded state",
   DGs = "Interfacial free energy change Gs(F) - Gs(U)", HBd = "Number of backbone hydrogen bonds",
   DGel = "Electrostatic free energy contribution", DGw = "Water-shell free energy change",
@@ -83,7 +83,7 @@ pdc_index_catalog <- function() {
     data.frame(id = names(pdc_residue_properties), family = "property", stringsAsFactors = FALSE),
     data.frame(id = names(pdc_tae_properties), family = "tae", stringsAsFactors = FALSE),
     data.frame(id = c("Gw(U)", "Gs(U)", "W(U)"), family = "sequence_thermo", stringsAsFactors = FALSE),
-    data.frame(id = c("Gc(F)", "Gw(F)", "Gs(F)", "W(F)", "DGs", "HBd", "DGel", "DGw", "DGLJ", "DGtor"),
+    data.frame(id = c("DGc(F)", "Gw(F)", "Gs(F)", "W(F)", "DGs", "HBd", "DGel", "DGw", "DGLJ", "DGtor"),
                family = "structure_thermo", stringsAsFactors = FALSE),
     data.frame(id = c("A", "DA", "DAnp", "lnFD", "Phi", "Psi"), family = "topographic", stringsAsFactors = FALSE),
     data.frame(id = pdc_contact_indices, family = "contact", stringsAsFactors = FALSE))

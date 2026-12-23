@@ -76,8 +76,11 @@ $$
 $$
 
 where $\delta^{np+arm}_i = 1$ for the residues G, A, C, V, L, I, M, P, F, Y,
-W and H, $\Delta A^{np}_i$ is `DAnp` (Table SM-3) and $\Delta N$ the change
-of configurational degrees of freedom of the help page *DGconf*.
+W and H, $\Delta A^{np}_i$ is `DAnp` (Table SM-3) and $\Delta N = \sum_i
+\Delta N_i$ the change of configurational degrees of freedom of the help
+page *DGconf*. The share of each residue, $k_{conf}\, \Delta N_i$, is the
+index `DGc(F)` (Table SM-1): with it, `DGconf` can be split over groups of
+residues and seen residue by residue (`pdc_calculate(..., residues = TRUE)`).
 
 ```{r constants}
 f <- function(name) pdc_constant("functions", name)
@@ -264,9 +267,9 @@ native-like tertiary structures of proteins. *Journal of Biosciences*, 32,
 71-81 (the weight 0.256 of the $\psi$ term of `DGtor`).
 
 Ruiz-Blanco, Y.B., Marrero-Ponce, Y., Paz, W., García, Y. and Salgado, J.
-(2013) Global stability of protein folding from an empirical free energy
-function. *Journal of Theoretical Biology*, doi:10.1016/j.jtbi.2012.12.023
-(cited by the help page *DGfold*).
+(2013) Global Stability of Protein Folding from an Empirical Free Energy
+Function. *Journal of Theoretical Biology*, 321, 44-53 (cited by the help
+page *DGfold*).
 
 Ruiz-Blanco, Y.B., Paz, W., Green, J. and Marrero-Ponce, Y. (2015) ProtDCal:
 a program to compute general-purpose-numerical descriptors for sequences and

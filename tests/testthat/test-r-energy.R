@@ -81,16 +81,13 @@ test_that("the chain identifier does not change the values (D032)", {
   expect_identical(pdc_calculate(b, "W(F)_NO_PRT_N1")$`W(F)_NO_PRT_N1`, 1479)
 })
 
-test_that("Gc(F) follows the help (D044: absent from ProtDCal 4.0) and so does wDHBd", {
+test_that("DGc(F) is the residue share of DGconf (D044), Gc(F) is not offered, and wDHBd follows the help", {
   path <- energy_ubq()
-  p <- pdc_read_pdb(path)[[1]]
-  ca <- p$structure$backbone$CA
-  n <- nrow(ca)
-  k <- seq_len(n) - 1
-  r2 <- colSums((t(ca) - ca[1, ])^2)
-  pk <- (3 / (2 * pi * k * 3.8^2))^1.5 * exp(-3 * r2 / (2 * k * 3.8^2))
-  g <- c(0, (pdc_constant("thermodynamics", "RT") * (n - 1) * pk * log(pk))[-1])
-  expect_equal(pdc_calculate(path, "Gc(F)_NO_PRT_N1")$`Gc(F)_NO_PRT_N1`, sum(g), tolerance = 1e-12)
+  x <- pdc_calculate(path, project = pdc_project("DGc(F)", invariants = c("N1", "MX"), functions = "DGconf", input = "pdb"))
+  expect_equal(x[["DGc(F)_NO_PRT_N1"]], x[["DGconf"]], tolerance = 1e-12)
+  expect_equal(x[["DGconf"]], 356.0314555, tolerance = 1e-9)
+  expect_gt(x[["DGc(F)_NO_PRT_MX"]], 0)
+  expect_error(pdc_calculate(path, "Gc(F)_NO_PRT_N1"), class = "protdcal_descriptor_error")
   # wDHBd: 0.5 per buried backbone N-H or O without a hydrogen bond, times the
   # weight; it follows the areas of the R engine (JAR: 19.5, D048).
   dh <- pdc_calculate(path, c("wDHBd(None)_NO_PRT_N1", "wDHBd(None)_NO_PRT_MX", "wDHBd(Mw)_NO_PRT_MX"))
@@ -120,11 +117,11 @@ test_that("DGHBd: 2.929 and 11.715 kJ/mol per unpaired buried N-H and O, proline
   # have no N-H and are not counted (ProtDCal skips them too).
   expect_identical(sum(n_free & aa == "P"), 3L)
   n_free <- n_free & aa != "P"
-  expect_identical(c(sum(n_free), sum(o_free)), c(15L, 2L))
+  expect_identical(c(sum(n_free), sum(o_free)), c(14L, 2L))
   fn <- pdc_calculate(path, project = pdc_project("Mw", functions = "DGHBd", input = "pdb"))
-  expect_equal(fn$DGHBd, 2.929 * 15 + 11.715 * 2)
+  expect_equal(fn$DGHBd, 2.929 * 14 + 11.715 * 2)
   w <- pdc_calculate(path, "wDHBd(None)_NO_PRT_N1")
-  expect_equal(w[["wDHBd(None)_NO_PRT_N1"]], 0.5 * (15 + 2))
+  expect_equal(w[["wDHBd(None)_NO_PRT_N1"]], 0.5 * (14 + 2))
 })
 
 test_that("project functions: DGconf exact, DGpack the full packing term (D049), fitted weights 1 and 0 (D067)", {

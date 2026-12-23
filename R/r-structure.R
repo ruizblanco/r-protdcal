@@ -28,7 +28,7 @@ pdc_structure_index <- function(protein, index, weight, ctx) {
     DGs = pdc_property_table("HP", ctx)[protein$residues[seq_len(n)]] * (pdc_residue_areas(protein)$total - pdc_residue_unfolded(protein)),
     DGw = pdc_constant("water", "kw") * (with(pdc_folded_waters(protein, ctx), pdc_water_free_energy(W, N)) -
       pdc_sequence_thermo(list(residues = protein$residues[seq_len(n)], chain = protein$chain[seq_len(n)]), "Gw(U)")),
-    HBd = , wDHBd = , DGtor = , DGel = , DGLJ = , lnFD = , "Gc(F)" = pdc_energy_index(protein, index, weight, ctx),
+    HBd = , wDHBd = , DGtor = , DGel = , DGLJ = , lnFD = , "DGc(F)" = pdc_energy_index(protein, index, weight, ctx),
     wNc = , wCO = , wLCO = , wRWCO = , wCTP = , wCLQ = , wFLC = , wNLC = , wR2 = pdc_contact_index(protein, index, weight, ctx),
     wSp = as.numeric(pdc_surface_residues(protein, ctx$percent_area)) * pdc_weight_values(protein, weight, ctx)[seq_len(n)],
     pdc_abort(sprintf("The structure index `%s` is not implemented in the R engine yet.", index),

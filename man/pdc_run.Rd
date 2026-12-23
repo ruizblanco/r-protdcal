@@ -55,8 +55,8 @@ normally without any message on its error stream or in its log, wrote exactly
 the expected files (the protein table, the log and the residue table that
 ProtDCal 4.5 always writes, which must hold one row per residue), and the
 table has exactly the requested columns, proteins and order, with a valid
-number in every cell. The residue table is not returned: its columns hold
-unmodified residue values under labels that do not identify the tag. Harmless Java warnings also
+number in every cell. The residue table must also have exactly the columns
+the request gives (see \code{residues} below). Harmless Java warnings also
 cause a refusal.
 
 \strong{Values are the engine's own.} Known defects are reproduced, not
@@ -86,9 +86,17 @@ An object of class \code{protdcal_result}, a list with
 \item{raw_tokens}{Character matrix with the numbers as printed by the engine.}
 \item{sentinel_mask}{Logical matrix marking the cells with -9999.}
 \item{sentinel}{The policy used.}
+\item{residues}{Data frame of the residue values that ProtDCal 4.5 writes
+  beside the protein table: columns \code{id}, \code{position} and
+  \code{residue} (one-letter code), then one numeric column per index. With
+  \code{tags} (an IDL run) the values are unmodified and the columns are
+  named \code{<index>_NO}, whatever the modifier of the tags; with a
+  \code{project} they carry the project's modifier and are named
+  \code{<index>_<modifier>}. Each index appears once. -9999 follows
+  \code{sentinel}.}
 \item{provenance}{Package version, engine and Java fingerprints, request,
-  settings, custom resources, limits, SHA-256 of every generated input file and
-  of the output table, start time and duration. Sequences are not included,
+  settings, custom resources, limits, SHA-256 of every generated input file,
+  of the output table and of the residue table, start time and duration. Sequences are not included,
   only the hash of their file.}
 }
 \section{Warnings}{

@@ -21,8 +21,8 @@ dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 pdb_dir <- "ProtDCal_v4.5/Datasets/Pdb_Protein_Format"
 pdbs <- file.path(pdb_dir, c("1UBQ.pdb", "1CSP.pdb", "1SHG.pdb", "1N88.pdb", "1BNI_A.pdb", "2CI2.pdb"))
 
-# Index and weight. Gc(F) is left out: it stops the residue table (D055).
-indices <- list(c("A", NA), c("DA", NA), c("DAnp", NA), c("W(F)", NA), c("Gw(F)", NA), c("Gs(F)", NA), c("HBd", NA),
+# Index and weight.
+indices <- list(c("DGc(F)", NA), c("A", NA), c("DA", NA), c("DAnp", NA), c("W(F)", NA), c("Gw(F)", NA), c("Gs(F)", NA), c("HBd", NA),
                 c("wDHBd", "None"), c("DGel", NA), c("DGLJ", NA), c("DGtor", NA), c("lnFD", NA), c("Phi", NA), c("Psi", NA),
                 c("wSp", "None"), c("wNc", "None"), c("wNc", "HP"), c("wCO", "None"), c("wLCO", "None"), c("wRWCO", "None"),
                 c("wCTP", "None"), c("wCLQ", "None"), c("wFLC", "None"), c("wNLC", "None"), c("wR2", "None"), c("Mw", NA),

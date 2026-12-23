@@ -9,6 +9,8 @@ seqs <- c(protein1 = "ACDEFGHIK", protein2 = "MKTAYIAKQR")
 pdc_calculate(seqs, c("Mw_NO_PRT_N1", "HP_AC2_NPR_Ar"))            # R engine
 pdc_calculate("structures/", project = "exploration.proj", workers = 4)
 pdc_calculate(seqs, "Mw_NO_PRT_N1", engine = pdc_engine_jar("path/to/ProtDCal.jar"))
+x <- pdc_calculate(seqs, "HP_AC2_PRT_N1", residues = TRUE)            # with residue values
+pdc_residues(x)
 ```
 
 ## Two engines, one interface
@@ -28,7 +30,10 @@ pdc_calculate(seqs, "Mw_NO_PRT_N1", engine = pdc_engine_jar("path/to/ProtDCal.ja
   changed.
 
 Both engines take the same request (descriptor tags or a project, custom
-properties and groups, settings) and return the same kind of table. Projects
+properties and groups, settings) and return the same kind of table. On
+request (`residues = TRUE`) they also return the residue values behind the
+descriptors: the R engine after the modifier, the JAR engine as ProtDCal 4.5
+writes them (unmodified). Projects
 (`.proj`) are built with `pdc_project()` or `pdc_project_template()` and
 read, written and converted to `.idl` with `pdc_project_read()`,
 `pdc_project_write()` and `pdc_project_to_idl()`.
@@ -56,6 +61,7 @@ The JAR wrapper can also be used directly:
 engine <- pdc_engine("path/to/ProtDCal.jar")
 result <- pdc_run(c(protein1 = "ACDEFGHIK"), tags = "Mw_NO_PRT_N1", engine = engine)
 result$data
+result$residues
 ```
 
 `pdc_run()` accepts exact tags or a combination of indices, groups and

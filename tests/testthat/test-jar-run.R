@@ -8,12 +8,14 @@ run_stdout <- c(" Log file has been created.", "Parameters configuration has bee
                 "3 proteins will be processed....",
                 " *** Calculations for these configurations concluded correctly ***", "..::Thanks for using ProtDCal::..")
 crlf <- function(lines) charToRaw(paste0(lines, "\r\n", collapse = ""))
-# The residue table ProtDCal 4.5 writes for the sequences of raw_run().
+# The residue table ProtDCal 4.5 writes for the sequences and tags of
+# raw_run(): one column per run of consecutive tags of one index (Mw, HP, Mw),
+# unmodified values labelled INDEX_NO.
 run_residues <- c("****************************PARAMETERS************************************",
-                  "\tt_cont: 4.0\tn: 3.0\ta: 5.0\tdHSG: 9.4\ts_cont: 8.0\tWindex: None", "AA\tMw_NO\tHP_NO",
-                  "a_A_ALA_1\t71.000\t1.800", "a_A_CYS_2\t103.000\t2.500", "a_A_ASP_3\t115.000\t-3.500",
-                  "a_A_GLU_4\t129.000\t-3.500", "b c_A_ALA_1\t71.000\t1.800", "d_A_GLY_1\t57.000\t-0.400",
-                  "d_A_GLY_2\t57.000\t-0.400")
+                  "\tt_cont: 4.0\tn: 3.0\ta: 5.0\tdHSG: 9.4\ts_cont: 8.0\tWindex: None", "AA\tMw_NO\tHP_NO\tMw_NO",
+                  "a_A_ALA_1\t71.000\t1.800\t71.000", "a_A_CYS_2\t103.000\t2.500\t103.000", "a_A_ASP_3\t115.000\t-3.500\t115.000",
+                  "a_A_GLU_4\t1,129.000\t-3.500\t1,129.000", "b c_A_ALA_1\t71.000\t1.800\t71.000", "d_A_GLY_1\t57.000\t-9999\t57.000",
+                  "d_A_GLY_2\t57.000\t-0.400\t57.000")
 # As the engine writes it: banner and header end in LF, rows in CRLF.
 aa_bytes <- function(lines) c(charToRaw(paste0(lines[1:3], "\n", collapse = "")), if (length(lines) > 3L) crlf(lines[-(1:3)]))
 raw_run <- function(table = run_table, bytes = crlf(table), stdout = run_stdout, stderr = "", log = raw(), status = 0L, tags = run_tags,
@@ -99,13 +101,30 @@ test_that("an incomplete residue table is refused (ProtDCal 4.5)", {
   expect_refused(raw_run(residues = raw()), incomplete, "cut or damaged")
   expect_refused(raw_run(residues = utils::head(aa_bytes(run_residues), -2L)), incomplete, "cut or damaged")
   expect_refused(raw_run(residues = aa_bytes(run_residues[c(1:3, 5L, 4L, 6:10)])), incomplete, "out of order")
-  expect_refused(raw_run(residues = crlf(replace(run_residues, 8L, "b c_A_ALA_1\t71.000"))), incomplete)
-  expect_refused(raw_run(residues = crlf(replace(run_residues, 8L, "b c_A_GLY_1\t71.000\t1.800"))), incomplete)
+  expect_refused(raw_run(residues = crlf(replace(run_residues, 8L, "b c_A_ALA_1\t71.000\t1.800"))), incomplete)
+  expect_refused(raw_run(residues = crlf(replace(run_residues, 8L, "b c_A_GLY_1\t71.000\t1.800\t71.000"))), incomplete)
   expect_refused(raw_run(residues = c(charToRaw(paste0(run_residues[2:3], "\n", collapse = "")), crlf(run_residues[-(1:3)]))), incomplete)
   # CRLF throughout is accepted as well.
   expect_s3_class(reconcile(raw_run(residues = crlf(run_residues))), "protdcal_result")
   # The residue table is fingerprinted with the protein table.
   expect_match(reconcile(raw_run())$provenance$residue_sha256, "^[0-9a-f]{64}$")
+})
+
+test_that("the residue table is returned with one column per index (ProtDCal 4.5, D054)", {
+  residues <- reconcile(raw_run())$residues
+  expect_identical(names(residues), c("id", "position", "residue", "Mw_NO", "HP_NO"))
+  expect_identical(residues$id, c("a", "a", "a", "a", "b c", "d", "d"))
+  expect_identical(residues$position, c(1:4, 1L, 1:2))
+  expect_identical(residues$residue, c("A", "C", "D", "E", "A", "G", "G"))
+  expect_identical(residues$Mw_NO, c(71, 103, 115, 1129, 71, 57, 57))
+  expect_identical(residues$HP_NO[6:7], c(-9999, -0.4))
+  expect_identical(reconcile(raw_run(), sentinel = "na")$residues$HP_NO[6:7], c(NA, -0.4))
+  # The columns must be those the request gives the engine.
+  header <- function(h) aa_bytes(replace(run_residues, 3L, h))
+  expect_refused(raw_run(residues = header("AA\tMw_NO\tHP_NO\tHP_NO")), "protdcal_output_error", "instead of Mw_NO, HP_NO, Mw_NO")
+  expect_refused(raw_run(residues = header("AA\tMw_AC2\tHP_NO\tMw_NO")), "protdcal_output_error")
+  bad <- replace(run_residues, 4L, "a_A_ALA_1\t71,00\t1.800\t71.000")
+  expect_refused(raw_run(residues = aa_bytes(bad)), "protdcal_output_error", "The residue table")
 })
 
 test_that("incomplete tables are refused with the missing parts named", {
@@ -207,7 +226,9 @@ test_that("K is returned unchanged with one classed warning, and only with a ver
   expect_identical(unname(result$raw_tokens[, "HP_ES_PRT_K"]), c("2,710.363", "-9999", "-9999"))
   # The same table without K, and S alone, give no warning.
   expect_no_warning(reconcile(raw_run()))
-  expect_no_warning(reconcile(raw_run(sub("\t[^\t]*\t[^\t]*(\t[^\t]*)$", "\\1", table), tags = tags[c(1, 4)])))
+  mw_only <- c(run_residues[1:2], sub("\t[^\t]*\t[^\t]*$", "", run_residues[-(1:2)]))
+  expect_no_warning(reconcile(raw_run(sub("\t[^\t]*\t[^\t]*(\t[^\t]*)$", "\\1", table), tags = tags[c(1, 4)],
+                                      residues = aa_bytes(mw_only))))
   # Silencing it by class leaves the result identical.
   expect_identical(suppressWarnings(reconcile(run), classes = "protdcal_kurtosis_warning")$data, result$data)
   # A refused run is an error only.

@@ -85,6 +85,53 @@ test_that("the JAR engine runs through the shared front end without changing the
   expect_length(attr(parallel, "engine")$runs, 2L)
 })
 
+test_that("residue values come with their modifier from the R engine, in input order, also with workers", {
+  tags <- c("HP_NO_PRT_N1", "HP_AC2_PRT_N1", "Mw_ES_NPR_MX", "HP_NO_NPR_N1")
+  got <- pdc_calculate(engine_seqs, tags, residues = TRUE)
+  res <- pdc_residues(got)
+  expect_identical(names(res), c("id", "chain", "position", "number", "icode", "residue", "HP_NO", "HP_AC2", "Mw_ES"))
+  expect_identical(res$id, rep(names(engine_seqs), nchar(engine_seqs)))
+  expect_identical(res$residue, unlist(strsplit(engine_seqs, ""), use.names = FALSE))
+  expect_identical(res$position, unlist(lapply(nchar(engine_seqs), seq_len), use.names = FALSE))
+  expect_true(all(is.na(res$number)))
+  # The group sums of the protein table are sums of the residue columns.
+  expect_equal(as.vector(tapply(res$HP_AC2, factor(res$id, names(engine_seqs)), sum)), got$HP_AC2_PRT_N1, tolerance = 1e-12)
+  expect_equal(res$HP_NO, pdc_residue_properties$HP[match(res$residue, pdc_aa1)])
+  # The protein table is unchanged; workers give the same residue table.
+  expect_identical(got[, -1L], pdc_calculate(engine_seqs, tags)[, -1L], ignore_attr = TRUE)
+  expect_identical(pdc_residues(pdc_calculate(engine_seqs, tags, residues = TRUE, workers = 2)), res)
+  expect_error(pdc_residues(pdc_calculate(engine_seqs, tags)), "residues = TRUE", class = "protdcal_invalid_argument")
+  expect_error(pdc_calculate(engine_seqs, tags, residues = NA), class = "protdcal_invalid_argument")
+  # Structures: PDB numbers, and the residue share of DGconf sums to DGconf.
+  ubq <- testthat::test_path("fixtures", "1UBQ.pdb")
+  s <- pdc_calculate(ubq, project = pdc_project(c("DGc(F)", "A"), functions = "DGconf", input = "pdb"), residues = TRUE)
+  sr <- pdc_residues(s)
+  expect_identical(sr$number, 1:76)
+  expect_identical(sr$chain, rep("A", 76L))
+  expect_equal(sum(sr[["DGc(F)_NO"]]), s$DGconf, tolerance = 1e-12)
+  expect_false("DGconf" %in% names(sr))
+})
+
+test_that("the JAR engine returns its residue table: unmodified values, one column per index", {
+  env <- native_contract_environment()
+  jar <- pdc_engine_jar(env$jar, java = env$java)
+  tags <- c("HP_NO_PRT_N1", "HP_ES_PRT_N1", "Mw_NO_NPR_MX", "Z1_ES_PRT_N2")
+  got <- pdc_calculate(engine_seqs, tags, engine = jar, residues = TRUE)
+  res <- pdc_residues(got)
+  expect_identical(names(res), c("id", "chain", "position", "number", "icode", "residue", "HP_NO", "Mw_NO", "Z1_NO"))
+  expect_identical(res$id, rep(names(engine_seqs), nchar(engine_seqs)))
+  r <- pdc_residues(pdc_calculate(engine_seqs, c("HP_NO_PRT_N1", "Mw_NO_PRT_N1", "Z1_NO_PRT_N1"), residues = TRUE))
+  for (column in c("HP_NO", "Mw_NO")) expect_equal(res[[column]], r[[column]], tolerance = 1e-9, info = column)
+  # Z1 of Gln is corrected in the R engine (the JAR gives it the value of Glu).
+  qe <- res$residue %in% c("Q", "E")
+  expect_equal(res$Z1_NO[!qe], r$Z1_NO[!qe], tolerance = 1e-9)
+  expect_identical(unique(res$Z1_NO[res$residue == "Q"]), 3.08)
+  expect_identical(pdc_residues(pdc_calculate(engine_seqs, tags, engine = jar, residues = TRUE, workers = 2)), res)
+  # pdc_run() returns the table as the engine writes it.
+  direct <- pdc_run(engine_seqs, tags, engine = pdc_engine(env$jar), java = env$java)
+  expect_identical(names(direct$residues), c("id", "position", "residue", "HP_NO", "Mw_NO", "Z1_NO"))
+})
+
 test_that("the JAR engine takes custom resources and settings from the shared request", {
   env <- native_contract_environment()
   jar <- pdc_engine_jar(env$jar, java = env$java)

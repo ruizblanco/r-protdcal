@@ -71,6 +71,12 @@ pdc_calculate("structures/", project = project, workers = 4, drop_trivial = TRUE
   `drop_trivial = TRUE` removes those that are empty or constant for your
   proteins, and [composite descriptors](composites.html) lists descriptors
   that are sums or differences of others.
+- **Residue values.** `pdc_calculate(..., residues = TRUE)` also returns
+  the value of every index of the request for every residue, after its
+  modifier (`pdc_residues()`): one row per residue, one column per
+  `INDEX_MODIFIER`. Use them to see which residues drive a descriptor, to
+  colour a structure, or as features of residue-level models (binding
+  sites, post-translational modifications, mutations).
 - **Reproducibility.** Every result records the package version and the
   version and SHA-256 of the constants file it was computed with
   (`attr(result, "engine")`).

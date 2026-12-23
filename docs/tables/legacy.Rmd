@@ -41,10 +41,11 @@ comments, tests and benchmarks of the package.
 ## How much changes
 
 - **Most descriptors are unchanged.** In the package's parity benchmark
-  (`benchmarks/parity-r-engine.R`: 172,152 values of sequences and the 16
-  example structures of ProtDCal), 99.99 % of the 97,253 values to which no
+  (`benchmarks/parity-r-engine.R`: 172,368 values of sequences and six
+  example structures of ProtDCal), 99.91 % of the 97,253 values to which no
   difference below applies agree to a relative $10^{-9}$ or better; the rest
-  differ through one borderline hydrogen bond. Where no row below applies,
+  are dispersions (`CV`, `DE`) of groups whose values are all equal, where
+  ProtDCal returns rounding noise instead of 0. Where no row below applies,
   the residue properties, norms, means, the modifiers `AC`, `ES` and `KH`,
   the contact indices, `wCO`, the torsion classes, `HBd`, `lnFD` and
   `DGconf` agree.
@@ -108,14 +109,14 @@ column as a custom property to the R engine.
 | Descriptors | R engine | Legacy engine | Ref. |
 |---|---|---|---|
 | `A`, and everything built on areas | every atom buries its neighbours | the first atom of every 9.4 Å grid box buries nothing: areas 6-10 % too large, changing when the structure is moved | D038 |
-| `DA`, `DAnp`, `INT`, `SUP`, `wSp`, `W(F)`, `Gw(F)`, `DGw`, `Gs(U)`, `DGs` and the functions | unfolded areas of maximum exposure (the residue between its flanking peptide units), never exceeded by a folded residue | a table of undocumented origin, 55-84 % of the R engine's, exceeded by folded residues | D066 |
-| areas, `HBd`, `wDHBd` | one amide hydrogen per residue (none for proline) from the C=O direction of the previous residue; hydrogens of the file left out | amide hydrogens by template superposition (prolines included), file hydrogens kept, none at all if a backbone atom is missing | D056 |
+| `DA`, `DAnp`, `INT`, `SUP`, `wSp`, `W(F)`, `Gw(F)`, `DGw`, `Gs(U)`, `DGs` and the functions | unfolded areas of maximum exposure (the residue between its flanking peptide units), never exceeded by a folded residue | a table of undocumented origin, 57-84 % of the R engine's, exceeded by folded residues | D066 |
+| areas, `HBd`, `wDHBd` | ProtDCal's amide-hydrogen template fitted to each residue: none for proline or for a residue without the atoms of the fit, which leaves the others unchanged; after a gap, the template of a chain start; hydrogens of the file left out | the same template, but for prolines too and across gaps; hydrogens of the file kept; no hydrogen at all if any residue lacks a backbone atom | D056 |
 | `wDHBd`, `DGHBd` | every hydrogen bond of a residue searched | the search stops at the first bond of either kind | D048 |
 | `W(F)`, `Gw(F)`, `DGw` | neighbours within `dHSG` | `dHSG` ignored, always 9.4 Å | D061 |
 
 For 1UBQ the two tables of unfolded areas select the same 61 superficial
 residues at 5 %, so `W(F)` (1479) and `Gw(F)` agree; at 25 % the R engine
-counts 44 superficial residues against 51.
+counts 44 superficial residues against 52.
 
 ### Contacts
 
@@ -125,7 +126,7 @@ counts 44 superficial residues against 51.
 | `wCO` in projects | calculated | no values | D036 |
 | `wCLQ` | divides by all pairs of contacts (the published coefficient) | divides by the connected pairs: 1 for every residue with a triangle | D050 |
 | `wRWCO` | calculated | no values | D052 |
-| contact weights | every property, TAE and custom property; `TopDist` | `Pa`, `Pb`, `Pt`, TAE and custom properties refused; `Ap`, `NumAtoms`, `Psi`, `Phi` offered with undocumented meanings | D037, D053, D059 |
+| contact weights | every property, TAE and custom property; `TopDist`; `Ap`, `NumAtoms`, `Psi` and `Phi` are not weights | `Pa`, `Pb`, `Pt`, TAE and custom properties refused; `Ap`, `NumAtoms`, `Psi`, `Phi` offered with undocumented meanings | D037, D053, D059 |
 
 ### Energies and project functions
 
@@ -135,7 +136,7 @@ counts 44 superficial residues against 51.
 | `DGwat`, `DGscr`, `DGfold`, `ln(kf)` | sums of their terms (fitted weights 1, intercepts 0) | weighted with the legacy fitted constants | D067, D049 |
 | `DGpack`, `DGscr`, `DGfold` | built from the indices `DGLJ`, `DGel`, `DGtor` and `DGHBd` | torsion constant applied twice; electrostatics with $r_i^2$ instead of $r_i r_j$ | D057 |
 | `ln(kf)` | the help's model | a reduced contact model of its own | D049 |
-| `Gc(F)` | the help's chain-entropy formula | not calculated (0 in IDL runs) | D044 |
+| `DGc(F)` | the residue share of `DGconf`; the sum over the protein is `DGconf` | 0 for the first residue of each chain, so the sum falls short of `DGconf` (1UBQ: 350.97 against 356.03) | D044 |
 
 The fitted constants of ProtDCal were fitted to its own versions of the
 terms. Since the R engine computes the terms more consistently, it sets them
@@ -167,6 +168,7 @@ computed.
 | `W(F)`, `Gw(F)` | superficial = area other than zero, applied to the neighbours | area above 5 % of the unfolded area, applied to residue $i$ too; C$\alpha$ distances | D043 |
 | `DGw`, `DGel`, `DGLJ` constants | help table: $k_w$ 0.459179, $k_{el}$ 0.167777, $k_{LJ}$ 23.043617 | other fitted values in the legacy engine; 1 in the R engine | D042, D045, D046 |
 | `DGel` normalization | the averaged radius of the protein | the mean of $r_i^2$ (squared radius of gyration of the C$\alpha$ atoms) | D045 |
+| `Gc(F)` | a chain-entropy formula, $RT(N-1)\,p_i \ln p_i$ | not computed by either engine: the configurational free energy is `DGconf` (Ruiz-Blanco et al. 2013), per residue `DGc(F)` | D044 |
 | `lnFD` | help: divide by $N - x$ | the number of terms, $N - 1 - x$ (as in the SI) | D047 |
 | `wFLC`, `wNLC` | local contacts from a separation of 1 | from 2 (the consecutive residue is always within reach) | D051 |
 | Weight `TopDist` | undocumented | the sequence separation of the pair | D053 |
@@ -174,7 +176,7 @@ computed.
 | Topological distance | unspecified | the difference of residue numbers (missing residues count) | D063 |
 | Proline in `wDHBd`, `DGHBd` | every buried backbone N | the proline N, which has no hydrogen, is never counted | D064 |
 | `DGHBd` energies | 9.21 and 19.05 kJ/mol | 2.929 and 11.715 kJ/mol (0.7 and 2.8 kcal/mol, Dixon et al. 1994) | D065 |
-| Residue table of 4.5 (`<name>_AA.txt`) | all descriptors of each residue | unmodified values only, every column labelled `_NO` | D054 |
+| Residue table of 4.5 (`<name>_AA.txt`) | all the descriptors of each residue | one column per index: in IDL runs the unmodified values, labelled `<index>_NO`, consecutive tags of one index sharing a column; in projects the values with the project's modifier. The R engine gives every index with its modifier | D054 |
 
 ## Behaviour of ProtDCal 4 that the JAR wrapper guards against
 
@@ -195,10 +197,15 @@ reach a feature table:
 | Custom property names starting with `w` abort IDL runs | refuses such names | D025 |
 | -9999 as a property value is skipped but counted | refuses -9999 as a value | D026 |
 | Contact indices with a modifier lose the protein; `Gc(F)` in an IDL stops the 4.5 residue table | calculates sequences only | D037, D055 |
+| The residue table labels columns by index and modifier only | checks its columns against the request and returns each index once (`pdc_residues()`, `$residues` of `pdc_run()`) | D054 |
 | `KH<m>` fails on proteins shorter than $m$, `IB` on two or three residues | offers the modifiers `NO` and `ES` only | D007 |
 | Its `K` is not a kurtosis | returns the values with a warning | D017 |
 
-## Reference
+## References
+
+Ruiz-Blanco, Y.B., Marrero-Ponce, Y., Paz, W., García, Y. and Salgado, J.
+(2013) Global Stability of Protein Folding from an Empirical Free Energy
+Function. *Journal of Theoretical Biology*, 321, 44-53.
 
 Ruiz-Blanco, Y.B., Paz, W., Green, J. and Marrero-Ponce, Y. (2015) ProtDCal:
 a program to compute general-purpose-numerical descriptors for sequences and

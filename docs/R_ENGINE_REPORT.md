@@ -53,17 +53,22 @@ Two engines behind one front end, `pdc_calculate()`:
 | Front end | `R/core-calculate.R`, `R/core-request.R`, `R/core-engine.R` | `pdc_calculate()`; request (tags or project, custom resources, settings) validated once; four-method plugin interface; chunks and parallel workers for any engine |
 | Shared input and grammar | `R/core-input.R`, `R/core-pdb.R`, `R/core-grammar.R`, `R/core-data.R` | FASTA, sequences, PDB (first model, first altLoc, chains, HELIX/SHEET/TURN); descriptor grammar and catalog; residue tables |
 | Projects and IDL | `R/core-project.R` | `.proj` reading and writing (ProtDCal 4 format and an annotated dialect), comprehensive template, expansion, IDL files |
-| R engine | `R/r-*.R` | 15 property indices, 146 TAE indices, `Gw(U)`, `Gs(U)`, `W(U)`, custom properties; modifiers `NO`, `AC`, `GR`, `KH`, `IB`, `ES`; residue, property, custom and structure groups; 23 invariants; torsions, surface (`A`, `DA`, `DAnp`, `INT`, `SUP`, `wSp`, `W(F)`, `Gw(F)`, `Gs(F)`, `DGs`, `DGw`), energies (`HBd`, `wDHBd`, `DGel`, `DGLJ`, `DGtor`, `lnFD`, `Gc(F)`), contact indices with any weight, project functions |
+| R engine | `R/r-*.R` | 15 property indices, 146 TAE indices, `Gw(U)`, `Gs(U)`, `W(U)`, custom properties; modifiers `NO`, `AC`, `GR`, `KH`, `IB`, `ES`; residue, property, custom and structure groups; 23 invariants; torsions, surface (`A`, `DA`, `DAnp`, `INT`, `SUP`, `wSp`, `W(F)`, `Gw(F)`, `Gs(F)`, `DGs`, `DGw`), energies (`HBd`, `wDHBd`, `DGel`, `DGLJ`, `DGtor`, `lnFD`, `DGc(F)`), contact indices with any weight, project functions; residue values after the modifier |
 | Constants | `inst/constants/r-engine.yml`, `R/r-constants.R` | every fixed constant of the R engine, with unit, source and, for fitted constants, `fitted: factor` or `intercept`; read and checked when the package loads; `pdc_constants()` |
 | JAR engine | `R/jar-*.R` | `dev`'s wrapper (catalog, tags, files, specs, diagnostics, plan, workspace, run, output) and the plugin adapter `R/jar-backend.R` |
 
 ### Interface
 
-- `pdc_calculate(x, descriptors = NULL, project = NULL, engine = pdc_engine_r(), properties, groups, settings, workers = 1, cluster = NULL, drop_trivial = FALSE)`:
+- `pdc_calculate(x, descriptors = NULL, project = NULL, engine = pdc_engine_r(), properties, groups, settings, workers = 1, cluster = NULL, drop_trivial = FALSE, residues = FALSE)`:
   sequences, FASTA or PDB files, directories, or proteins from
   `pdc_read_pdb()`. Returns a data frame, one row per protein, with the
   attribute `engine` (the package version and constants file of the R
-  engine, or the fingerprints of the JAR runs).
+  engine, or the fingerprints of the JAR runs). With `residues = TRUE`,
+  `pdc_residues(result)` gives the residue values: one row per residue
+  (protein, chain, position, PDB number and insertion code, residue type),
+  one column per `INDEX_MODIFIER` of the request; the R engine applies the
+  modifier, the JAR engine returns ProtDCal 4.5's residue table (unmodified
+  values, `INDEX_NO`).
 - `pdc_engine_r()`, `pdc_engine_jar(jar, java, decimals = -1, timeout, memory_mb)`, `pdc_constants(section)`.
 - `pdc_catalog_r(type)`, `pdc_parse_descriptors()`, `pdc_read_fasta()`, `pdc_read_pdb()`, `pdc_trivial_columns()`.
 - Projects: `pdc_project()`, `pdc_project_template()`, `pdc_project_read()`, `pdc_project_write()`, `pdc_project_descriptors()`, `pdc_project_summary()`; IDL: `pdc_project_to_idl()`, `pdc_idl_read()`, `pdc_idl_write()`.
@@ -87,7 +92,7 @@ A project, its file in either dialect and its IDL give identical values
 
 Every fixed constant (radii, probe, tessellation, hydrogen-bond geometry and
 energies, unfolded areas, energy constants, contact windows, the weights of
-the project functions) is in `inst/constants/r-engine.yml` (version 2). The
+the project functions) is in `inst/constants/r-engine.yml` (version 3). The
 constants that ProtDCal fitted to experimental data are 1 (factors) and 0
 (intercepts), with the published values in their sources: they were fitted
 to ProtDCal's own versions of the terms. A refit needs only a new version of
@@ -102,26 +107,29 @@ with the identifier of the documented difference that applies to it, if
 any, and require exact agreement elsewhere.
 
 **Parity benchmark** (`benchmarks/parity-r-engine.R`; sequences, custom
-properties and groups, and the 16 example structures of ProtDCal): 172,152
-values. 74,899 carry a documented difference (D018 41,848; D016/D017 15,568;
-D066 6,084; D001 5,608; D032 1,320; D029 1,188; D028 972; D024 429; D038 360;
-D067 360, with D018 180 and D066 150 more; D050 240; D052 240; D048 180; D034
-120; D003 52). Of the other 97,253, **99.99 % agree to a relative 1e-9**; the
-12 that differ are `HBd` of 1BNI_A, where two borderline hydrogen bonds
-depend on the amide hydrogen placement (D056, open). The D067 values times
-ProtDCal's fitted factor give its values.
+properties and groups, and six example structures of ProtDCal): 172,368
+values. 75,115 carry a documented difference (D018 41,848; D016/D017 15,568;
+D066 6,084; D001 5,608; D032 1,356; D029 1,188; D028 972; D024 429; D038 360;
+D067 360, with D018 180 and D066 150 more; D050 240; D052 240; D044 180; D048
+180; D034 120; D003 52). Of the other 97,253, **99.91 % agree to a relative
+1e-9**; the 84 that differ are coefficients of variation and dispersions
+(`CV`, `DE`) of groups whose values are all equal, where ProtDCal returns
+rounding noise (below 1e-13) and the R engine 0. Every `HBd` value agrees:
+with ProtDCal's template for the amide hydrogens (D056) the two engines find
+the same hydrogen bonds. The D067 values times ProtDCal's fitted factor give
+its values.
 
 | Agreement where no difference applies | Indices |
 |---|---|
-| exact everywhere | `Mw`, `ISA`, `Xi`, `Ap`, `Gw(U)`, `W(U)`; every contact index (`wNc`, `wCO`, `wLCO`, `wCTP`, `wFLC`, `wNLC`, `wR2`) with every weight; torsion classes; `lnFD`, `Phi`, `Psi`; `DGLJ`, `DGtor` times the fitted factor |
+| exact everywhere | `Mw`, `ISA`, `Xi`, `Ap`, `Gw(U)`, `W(U)`, `HBd`; every contact index (`wNc`, `wCO`, `wLCO`, `wCTP`, `wFLC`, `wNLC`, `wR2`) with every weight; torsion classes; `lnFD`, `Phi`, `Psi`; `DGLJ`, `DGtor` times the fitted factor |
 | exact except named cases (≥ 99.7 %) | `HP`, `DHf`, `L1-9`, TAE indices: `CV` and `DE` of groups whose values are all equal (ProtDCal's variance is rounding noise there) |
-| 99 % | `HBd` (two borderline bonds, D056) |
 
 **Residue values** (`benchmarks/residue-parity.R`, the 4.5 residue table of
 five chain-A structures and 2CI2): `Mw`, `HP`, `Gw(U)`, `W(U)`, `Phi`, `Psi`,
-`lnFD`, `wNc`, `wCO`, `wLCO`, `wCTP`, `wFLC`, `wNLC`, `wR2` agree for every
-residue of the chain-A structures (2CI2 differs through its doubled chain,
-D032), `DGLJ` and `DGtor` times their factors; the areas and the indices
+`HBd`, `lnFD`, `wNc`, `wCO`, `wLCO`, `wCTP`, `wFLC`, `wNLC`, `wR2` agree for
+every residue of the chain-A structures (2CI2 differs through its doubled
+chain, D032), `DGLJ` and `DGtor` times their factors, and `DGc(F)` for every
+residue but the first of each chain, which ProtDCal sets to 0 (D044); the areas and the indices
 built on them follow the documented surface differences (D038, D066).
 
 **Source-level confirmation** (`benchmarks/jar-source-repro.R`): ProtDCal's
@@ -140,8 +148,8 @@ exchange (D018) and `Gs(U)` (D066), with `NA` in the same places.
 `DGHBd` with ProtDCal's energies and the full bond search; `DGpack` the full
 packing term (contacts, torsions, `DGHBd`) built from the indices; `DGscr`,
 `DGfold` and `ln(kf)` as sums of their terms (fitted weights 1, intercepts
-0). For 1UBQ: `DGpack` −71.65, `DGwat` −4,711.09, `DGconf` 356.03, `DGscr`
-−4,782.74, `DGfold` −4,426.71 kJ/mol, `ln(kf)` 14.03. With $k_{np}$ = 1
+0). For 1UBQ: `DGpack` −74.58, `DGwat` −4,706.07, `DGconf` 356.03, `DGscr`
+−4,780.65, `DGfold` −4,424.62 kJ/mol, `ln(kf)` 14.03. With $k_{np}$ = 1
 kJ/(mol Å²) the area term dominates; the functions become calibrated free
 energies after a refit.
 
@@ -202,7 +210,7 @@ Summary of `ARCHITECTURE.md`:
 | `test-r-structure.R` | PDB reading, chains, secondary structure, torsions; comparison on nine structures | partly (example data) |
 | `test-r-surface.R` | radii, isolated residues (exact), non-polar areas of all 20 residue types, `DA`/`DAnp`/polar difference never positive, chain ends and gaps, file hydrogens, OXT, `INT`/`SUP`/`wSp`, `W(F)`, `Gw(F)`, `DGw` | no |
 | `test-r-constants.R` | the constants file: complete, sources given, residue codes N and Y kept, fitted constants 1 and 0, malformed files refused, an edited file changes the values, provenance in the result | no |
-| `test-r-energy.R` | `HBd`, `lnFD` exact, `DGel`, `DGLJ`, `DGtor` exact up to the fitted factors, chain B = chain A, `Gc(F)`, `wDHBd`, functions | no |
+| `test-r-energy.R` | `HBd`, `lnFD` exact, `DGel`, `DGLJ`, `DGtor` exact up to the fitted factors, chain B = chain A, `DGc(F)` sums to `DGconf`, `wDHBd`, functions | no |
 | `test-r-contacts.R` | every contact index and weight, chains and residue numbers | no |
 | `test-jar-*.R` | `dev`'s tests of the JAR wrapper, unchanged | partly |
 

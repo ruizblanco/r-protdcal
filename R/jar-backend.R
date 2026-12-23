@@ -48,7 +48,8 @@ pdc_plugin_prepare.pdc_engine_jar <- function(engine, request, proteins) {
   # their own sequences.
   job <- list(fingerprint = pdc_fingerprint_engine(pdc_engine(engine$jar), engine$java), tags = request$tags,
               properties = pdc_jar_properties(request$properties), groups = request$groups,
-              geometric_zero = request$settings$geometric_zero, harmonic_zero = request$settings$harmonic_zero)
+              geometric_zero = request$settings$geometric_zero, harmonic_zero = request$settings$harmonic_zero,
+              residues = isTRUE(request$residues))
   pdc_jar_plan(engine, job, pdc_jar_sequences(proteins))
   job
 }
@@ -65,6 +66,11 @@ pdc_plugin_run.pdc_engine_jar <- function(engine, job, proteins) {
                                 protdcal_kurtosis_warning = function(w) invokeRestart("muffleWarning"))
   values <- as.matrix(result$data[, -1L, drop = FALSE])
   dimnames(values) <- NULL
+  if (isTRUE(job$residues)) {
+    # The engine's residue table: unmodified values, one column INDEX_NO per
+    # index (IDL run).
+    attr(values, "residues") <- as.matrix(result$residues[, -(1:3), drop = FALSE])
+  }
   structure(values, provenance = result$provenance)
 }
 

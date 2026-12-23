@@ -19,13 +19,13 @@ write_constants <- function(lines) {
 test_that("the constants file is read when the package loads and every constant has a unit and a source", {
   table <- pdc_constants()
   expect_true(file.exists(attr(table, "file")))
-  expect_identical(attr(table, "version"), "2")
+  expect_identical(attr(table, "version"), "3")
   expect_identical(attr(table, "sha256"), digest::digest(attr(table, "file"), algo = "sha256", file = TRUE))
   expect_true(all(nzchar(table$source)))
   expect_false(anyDuplicated(table$constant) > 0)
   expect_setequal(unique(sub("/.*$", "", table$constant)),
                   c("thermodynamics", "surface", "unfolded_state", "water", "hydrogen_bond", "torsion", "electrostatics",
-                    "lennard_jones", "contacts", "chain_entropy", "conformation", "functions", "legacy"))
+                    "lennard_jones", "contacts", "conformation", "functions", "legacy"))
   expect_identical(pdc_constants("water")$constant, paste0("water/", c("count", "unfolded_window", "surface_fraction", "kw")))
   expect_error(pdc_constants("nope"), "Unknown section", class = "protdcal_invalid_argument")
   # Fitted constants: factors 1, intercepts 0 until refitted (D067).
@@ -77,7 +77,7 @@ test_that("editing the constants file changes the values: refitted constants nee
   lines <- constants_text()
   lines <- set_constant(lines, "kw", 2)
   lines <- set_constant(lines, "ktor", 2)
-  lines <- sub("^version: 2$", "version: 3", lines)
+  lines <- sub("^version: 3$", "version: 4", lines)
   refit <- write_constants(lines)
   on.exit(pdc_load_constants(), add = TRUE)
   pdc_load_constants(refit)
@@ -88,7 +88,7 @@ test_that("editing the constants file changes the values: refitted constants nee
   expect_identical(after[["A_NO_PRT_N1"]], before[["A_NO_PRT_N1"]])
   # The result records which constants it was calculated with.
   expect_identical(attr(result, "engine")$constants,
-                   list(version = "3", sha256 = digest::digest(refit, algo = "sha256", file = TRUE)))
+                   list(version = "4", sha256 = digest::digest(refit, algo = "sha256", file = TRUE)))
   pdc_load_constants()
-  expect_identical(attr(pdc_calculate(path, "A_NO_PRT_N1"), "engine")$constants$version, "2")
+  expect_identical(attr(pdc_calculate(path, "A_NO_PRT_N1"), "engine")$constants$version, "3")
 })

@@ -1,4 +1,4 @@
-# Parity matrix of the R engine against the ProtDCal 4.0 JAR.
+# Parity matrix of the R engine against the ProtDCal 4.5 JAR.
 #
 # Usage: Rscript benchmarks/parity-r-engine.R [out_dir]
 # Needs PROTDCAL_TEST_JAR and PROTDCAL_TEST_JAVA (see tests/testthat/helper-oracle.R)
@@ -8,7 +8,7 @@
 # difference (column `correction`: D016/D017 for S and K, D001 for information
 # content, D018 for the GLN/GLU properties and DGel (through ECI), D032-D034 for
 # chains and secondary-structure records, D040 SUP, D050 wCLQ, D052 wRWCO,
-# D038 the surface, D048 wDHBd, D066 the unfolded areas (DA, DAnp, INT, wSp,
+# D038 the surface, D044 DGc(F), D048 wDHBd, D066 the unfolded areas (DA, DAnp, INT, wSp,
 # the water indices W(F), Gw(F), DGw, and Gs(U), DGs), D067 the fitted
 # factors set to 1 (DGLJ, DGtor, DGel and DGw, each with the correction it
 # already had), and
@@ -98,6 +98,8 @@ correction_of <- function(tags, protein) {
   out[parsed$invariant %in% c("MI", "SI", "TI")] <- "D001"
   out[parsed$index %in% c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "ECI", "Pt")] <- "D018"
   out[parsed$index %in% c("DGLJ", "DGtor")] <- "D067"
+  # The JAR's DGc(F) is 0 for the first residue of each chain.
+  out[parsed$index == "DGc(F)"] <- "D044"
   out[parsed$index == "DGel"] <- "D018/D067"
   out[parsed$index == "DGw"] <- "D066/D067"
   out[parsed$invariant %in% c("S", "K")] <- "D016/D017"
@@ -148,7 +150,7 @@ values <- list(batch_compare(seq_tags, sequences = sequences, input = "sequence"
 # weights None/HP/Mw/TopDist, chain-A and other-chain examples.
 pdbs <- file.path(pdb_dir, c("1UBQ.pdb", "1CSP.pdb", "1SHG.pdb", "1N88.pdb", "1BNI_A.pdb", "2CI2.pdb"))
 pdbs <- pdbs[file.exists(pdbs)]
-plain3d <- catalog$id[catalog$structure & !catalog$weighted & catalog$id != "Gc(F)"]
+plain3d <- catalog$id[catalog$structure & !catalog$weighted]
 weighted3d <- catalog$id[catalog$structure & catalog$weighted]
 w3d <- unlist(lapply(weighted3d, function(i) {
   w <- c("None", "HP", "Mw", if (i %in% pdc_pair_weighted_indices) "TopDist")

@@ -17,7 +17,7 @@
 #
 # For each residue type, model residues are taken from structures (bond
 # lengths and angles as found there, the amide hydrogen placed by the R
-# engine from the previous carbonyl). Their exposure is maximized over the
+# engine, pdc_amide_hydrogens()). Their exposure is maximized over the
 # free rotations: phi (the amide hydrogen with the preceding peptide unit
 # about N-CA; not for proline), psi (the carbonyl O with the following unit
 # about CA-C) and every side-chain angle chi (the rings of PHE, TYR, TRP, HIS

@@ -131,23 +131,71 @@ pdc_residue_unfolded <- function(protein, table = NULL, part = "total") {
   out
 }
 
-# Amide hydrogens: one per residue near N, opposite the carbonyl of the
-# previous residue (the residue's own carbonyl for the first one). ProtDCal
-# places the hydrogen by superposing a template with CDK's Kabsch alignment,
-# reproduced in benchmarks/jar-source-repro.R; the two agree except in rare
-# geometries.
+# Amide hydrogens (D056): ProtDCal's template of N, CA, C and H superposed on
+# each residue. A residue bonded to the previous one is fitted on its N and
+# CA and the previous C (template_internal); the first residue of a chain
+# and a residue after a gap on its own N, CA and C (template_chain_start).
+# The fit is the least-squares rotation of the template, centred with atomic
+# masses (template_mass), and the hydrogen is set from N. The four template
+# atoms lie in one plane, so the rotation is that of the plane of the three
+# fitted atoms and has a closed form for all residues at once; it equals
+# CDK's Kabsch alignment used by ProtDCal (benchmarks/jar-source-repro.R).
+# A residue without the three atoms gets no hydrogen and leaves the others
+# unchanged; proline has none (D064). Returns the hydrogens and their
+# residues.
 pdc_amide_hydrogens <- function(protein) {
-  bb <- protein$structure$backbone
-  n <- nrow(bb$N)
-  prev_c <- rbind(bb$C[1L, ], bb$C[-n, , drop = FALSE])
-  prev_o <- rbind(bb$O[1L, ], bb$O[-n, , drop = FALSE])
-  # The C=O vector is not normalized (about 1.23 A in proteins): with atoms
-  # 50 A apart the JAR's hydrogen is fully exposed and does not touch N.
-  h <- bb$N + (prev_c - prev_o)
-  # Proline has no amide hydrogen (D064). ProtDCal adds one, inside the
-  # sphere of CD, where it changes no area (D056).
-  ok <- stats::complete.cases(h) & protein$residues[seq_len(n)] != "P"
-  list(xyz = h[ok, , drop = FALSE], residue = which(ok))
+  pdc_structure_cache(protein, "amide_hydrogens", function() {
+    bb <- protein$structure$backbone
+    n <- nrow(bb$N)
+    internal <- pdc_residue_ends(protein)$previous
+    third <- bb$C
+    third[internal, ] <- bb$C[which(internal) - 1L, , drop = FALSE]
+    h <- matrix(NA_real_, n, 3L)
+    for (kind in c("internal", "chain_start")) {
+      at <- if (kind == "internal") internal else !internal
+      if (!any(at)) next
+      h[at, ] <- pdc_fit_amide_template(bb$N[at, , drop = FALSE], bb$CA[at, , drop = FALSE], third[at, , drop = FALSE],
+                                        pdc_constant("hydrogen_bond", paste0("template_", kind)))
+    }
+    ok <- stats::complete.cases(h) & protein$residues[seq_len(n)] != "P"
+    list(xyz = h[ok, , drop = FALSE], residue = which(ok))
+  })
+}
+
+# Hydrogens of a planar template (`template`: x, y, z of N, CA, C and H)
+# superposed on the rows of N, CA and C. Each set is written in a frame of
+# its own plane (first axis N to CA, second towards C); the rotation angle in
+# the plane is the least-squares one of the centred coordinates. A row whose
+# atoms are missing or collinear gives NA.
+pdc_fit_amide_template <- function(N, CA, C, template) {
+  mass <- pdc_constant("hydrogen_bond", "template_mass")
+  w <- unname(mass[c("N", "C", "C")])
+  unit <- function(v) v / sqrt(rowSums(v^2))
+  frame <- function(a, b, c) {
+    e1 <- unit(b - a)
+    v <- c - a
+    list(e1 = e1, e2 = unit(v - rowSums(v * e1) * e1))
+  }
+  t3 <- matrix(template, 4L, 3L, byrow = TRUE)
+  tf <- frame(t3[1L, , drop = FALSE], t3[2L, , drop = FALSE], t3[3L, , drop = FALSE])
+  t2 <- cbind(t3 %*% t(tf$e1), t3 %*% t(tf$e2))
+  t2 <- sweep(t2, 2L, colSums(t2[1:3, ] * w) / sum(w))
+  f <- frame(N, CA, C)
+  centre <- (w[1L] * N + w[2L] * CA + w[3L] * C) / sum(w)
+  s <- 0
+  co <- 0
+  atoms <- list(N, CA, C)
+  for (k in 1:3) {
+    x <- rowSums((atoms[[k]] - centre) * f$e1)
+    y <- rowSums((atoms[[k]] - centre) * f$e2)
+    s <- s + t2[k, 1L] * y - t2[k, 2L] * x
+    co <- co + t2[k, 1L] * x + t2[k, 2L] * y
+  }
+  angle <- atan2(s, co)
+  nh <- t2[4L, ] - t2[1L, ]
+  x <- cos(angle) * nh[1L] - sin(angle) * nh[2L]
+  y <- sin(angle) * nh[1L] + cos(angle) * nh[2L]
+  N + x * f$e1 + y * f$e2
 }
 
 # Accessible area per residue: total and non-polar (C, S and other atoms

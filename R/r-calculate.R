@@ -15,10 +15,10 @@ pdc_plugin_prepare.pdc_engine_r <- function(engine, request, proteins) {
   ctx <- c(list(properties = request$properties, groups = request$groups), request$settings)
   req <- pdc_compile_request(request$tags, ctx, request$parsed)
   req$functions <- request$functions
-  list(req = req, ctx = ctx)
+  list(req = req, ctx = ctx, residues = isTRUE(request$residues))
 }
 
-pdc_plugin_run.pdc_engine_r <- function(engine, job, proteins) pdc_evaluate_chunk(proteins, job$req, job$ctx)
+pdc_plugin_run.pdc_engine_r <- function(engine, job, proteins) pdc_evaluate_chunk(proteins, job$req, job$ctx, job$residues)
 
 # Starting a chunk costs nothing; more chunks than workers balance the load.
 pdc_plugin_chunks.pdc_engine_r <- function(engine, workers, proteins) if (workers > 1L) 4L * workers else 1L
@@ -57,8 +57,17 @@ pdc_compile_request <- function(tags, ctx, parsed = NULL) {
        structure = any(parsed$structure))
 }
 
-# All descriptors of one protein, as a numeric vector in request order.
-pdc_evaluate_protein <- function(protein, req, ctx) {
+# Residue columns of a compiled request: one per index (with its weight) and
+# modifier, named INDEX_MODIFIER as in the tags.
+pdc_residue_column_names <- function(req) {
+  tags <- req$tags[match(seq_len(nrow(req$columns)), req$column)]
+  sub("^([^_]+_[^_]+)_.*$", "\\1", tags)
+}
+
+# All descriptors of one protein, as a numeric vector in request order; with
+# `residues`, the residue values with their modifier (one row per residue,
+# one column per pdc_residue_column_names()) in the attribute "residues".
+pdc_evaluate_protein <- function(protein, req, ctx, residues = FALSE) {
   if (req$structure && is.null(protein$structure)) {
     pdc_abort(sprintf("Protein `%s` has no structure, but structure descriptors or groups were requested.", protein$id),
               class = "protdcal_input_error", id = protein$id)
@@ -93,10 +102,20 @@ pdc_evaluate_protein <- function(protein, req, ctx) {
   }
   out <- c(out, pdc_protein_functions(protein, req$functions, ctx))
   out[!is.finite(out)] <- NA_real_
+  if (residues) {
+    values[!is.finite(values)] <- NA_real_
+    attr(out, "residues") <- values
+  }
   out
 }
 
-pdc_evaluate_chunk <- function(proteins, req, ctx) {
-  rows <- lapply(proteins, pdc_evaluate_protein, req = req, ctx = ctx)
-  matrix(unlist(rows, use.names = FALSE), ncol = length(req$tags) + length(req$functions), byrow = TRUE)
+pdc_evaluate_chunk <- function(proteins, req, ctx, residues = FALSE) {
+  rows <- lapply(proteins, pdc_evaluate_protein, req = req, ctx = ctx, residues = residues)
+  out <- matrix(unlist(rows, use.names = FALSE), ncol = length(req$tags) + length(req$functions), byrow = TRUE)
+  if (residues) {
+    table <- do.call(rbind, lapply(rows, attr, "residues"))
+    colnames(table) <- pdc_residue_column_names(req)
+    attr(out, "residues") <- table
+  }
+  out
 }

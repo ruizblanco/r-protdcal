@@ -1,5 +1,6 @@
 \name{pdc_calculate}
 \alias{pdc_calculate}
+\alias{pdc_residues}
 \alias{pdc_catalog_r}
 \alias{pdc_parse_descriptors}
 \alias{pdc_read_fasta}
@@ -13,12 +14,16 @@ column per descriptor. By default it uses the package's own R engine (see
 program can be used instead to reproduce feature sets computed with it. Both
 engines take the same request and give the same kind of result. Proteins can
 be calculated in parallel; each worker calculates all descriptors of its
-share of the proteins.
+share of the proteins. On request, the residue values behind the
+descriptors are returned as well.
 }
 \usage{
 pdc_calculate(x, descriptors = NULL, project = NULL, engine = pdc_engine_r(),
               properties = list(), groups = list(), settings = list(),
-              workers = 1L, cluster = NULL, drop_trivial = FALSE)
+              workers = 1L, cluster = NULL, drop_trivial = FALSE,
+              residues = FALSE)
+
+pdc_residues(x)
 
 pdc_catalog_r(type = c("index", "modifier", "group", "invariant", "weight"))
 
@@ -31,7 +36,8 @@ pdc_read_pdb(paths)
 \arguments{
 \item{x}{Proteins: a named character vector of sequences (the 20 standard
   uppercase residue letters), paths of FASTA or PDB files, or directories
-  containing them.}
+  containing them. For \code{pdc_residues()}: a result of
+  \code{pdc_calculate()} calculated with \code{residues = TRUE}.}
 \item{descriptors}{Character vector of descriptor tags
   \code{INDEX_MODIFIER_GROUP_INVARIANT}, for example
   \code{"Mw_AC2_NPR_MI50"} or \code{"wNc(HP)_NO_PRT_Ar"}. Supply either
@@ -71,6 +77,8 @@ pdc_read_pdb(paths)
   defined values equal (see \code{\link{pdc_trivial_columns}}, which also
   explains why this depends on the proteins calculated together). Their
   names are kept in the attribute \code{trivial}.}
+\item{residues}{\code{TRUE} also returns the residue values, in the
+  attribute \code{residues}; read them with \code{pdc_residues()}.}
 \item{type}{Catalog part to list.}
 \item{tags}{Descriptor tags to parse.}
 \item{paths}{File or directory paths.}
@@ -92,13 +100,29 @@ column without information for the proteins at hand can be removed with
 \strong{Structures.} The R engine calculates every structure index and
 group, and allows weighted contact indices such as \code{wNc(HP)}. Accessible
 areas are computed from the atoms of the file (hydrogens of the file left
-out, one amide hydrogen placed per residue). The unfolded state used by
+out, one amide hydrogen per residue placed with ProtDCal's template). The unfolded state used by
 \code{DA}, \code{DAnp}, the surface groups and the water indices is the
 state of maximum exposure of each residue in an extended chain, so the
 folded minus unfolded area is never positive. Modifiers act on each chain of
 a structure separately. A modifier that cannot be applied to a residue (no
 neighbour at the distance, a chain shorter than the operator, a zero
 denominator) returns the residue's unmodified value.
+
+\strong{Residue values.} Every descriptor aggregates residue values over a
+group. With \code{residues = TRUE} the values themselves are returned, one
+row per residue of every protein, in input order: the columns \code{id},
+\code{chain}, \code{position} (1 to the number of residues of the
+protein), \code{number} and \code{icode} (residue number and insertion code
+of a PDB file; \code{NA} and empty for sequences) and \code{residue}
+(one-letter code), then one column per index and modifier of the request,
+named \code{INDEX_MODIFIER} as in the tags (for example \code{HP_AC2} or
+\code{wNc(HP)_NO}). The R engine gives the values after the modifier, so
+that the sum of \code{HP_AC2} over the residues of a protein is its
+\code{HP_AC2_PRT_N1}. They serve to inspect a descriptor residue by
+residue, to map it on a structure, or as features of residue-level models.
+Project functions have no residue values. The JAR engine returns the residue
+table of ProtDCal 4.5: unmodified values, one column \code{INDEX_NO} per
+index.
 
 \strong{Relation to ProtDCal 4.} The definitions are those documented in the
 descriptor reference of the package sources (\file{docs/tables}), which also
@@ -118,7 +142,8 @@ attribute \code{engine}: a list naming the engine (\code{"r"} or
 the version and SHA-256 of its constants file, for the JAR engine the fingerprints of the JAR and of Java and of each run's input
 and output. Undefined values are \code{NA} with either engine. With
 \code{drop_trivial = TRUE}, the attribute \code{trivial} names the columns
-removed.
+removed. With \code{residues = TRUE}, the attribute \code{residues} holds
+the residue values (see Details), which \code{pdc_residues()} returns.
 \code{pdc_catalog_r()}: a data frame of
 identifiers. \code{pdc_parse_descriptors()}: a data frame with one row per tag
 and its parts. \code{pdc_read_fasta()}: a named character vector.
@@ -128,6 +153,9 @@ seqs <- c(p1 = "MKTAYIAKQRQISFVKSHFSRQ", p2 = "GSHMLEDPV")
 pdc_calculate(seqs, c("Mw_NO_PRT_N1", "HP_AC2_NPR_Ar", "Z1_NO_PRT_K"))
 # A range past the last residue keeps the residues up to the end.
 pdc_calculate(seqs, "Mw_NO_tail_N1", groups = list(tail = c(18, 25)))
+# The residue values behind the descriptors, after the modifier.
+x <- pdc_calculate(seqs, c("HP_NO_PRT_N1", "HP_AC2_PRT_N1"), residues = TRUE)
+head(pdc_residues(x))
 \dontrun{
 pdc_calculate(seqs, "Mw_NO_PRT_N1", engine = pdc_engine_jar("ProtDCal.jar"),
               workers = 2)

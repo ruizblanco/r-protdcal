@@ -278,7 +278,7 @@ md_table(data.frame(
 Members of the groups of 1UBQ (76 residues), counted as the `N1` of a
 property equal to 1 for every residue. The R engine gives the same counts
 when each tag is calculated on its own. The legacy engine compares with its
-own unfolded areas, 55-84 % of the R engine's, and its residue
+own unfolded areas, 57-84 % of the R engine's, and its residue
 areas are 6-10 % larger. So even where its rule is right, as in
 project runs, its groups differ above small thresholds: both give 61
 superficial residues at 5 %, but `r r[["one_NO_SUP25_N1"]]` at 25 % in the R

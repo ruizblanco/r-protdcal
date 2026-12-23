@@ -11,19 +11,20 @@ pdc_ca_distances <- function(protein) {
 }
 
 # Backbone hydrogen bonds: bond[i, j] is TRUE when the N-H of residue i is
-# bonded to the O of residue j. H lies 1 A from N, along the C=O vector of
-# the previous residue (the residue's own for the first one); a bond needs
-# H...O below 2.5 A and the angle N-H...O between 120 and 180 degrees (help
-# figure). Proline has no amide hydrogen.
+# bonded to the O of residue j. The amide hydrogens are those of the
+# accessible areas (pdc_amide_hydrogens(): ProtDCal's template, none for
+# proline); a bond needs H...O below 2.5 A and the angle N-H...O between 120
+# and 180 degrees (help figure).
 pdc_hbonds <- function(protein) {
   pdc_structure_cache(protein, "hbonds", function() {
     bb <- protein$structure$backbone
     n <- nrow(bb$N)
-    u <- rbind(bb$C[1L, ] - bb$O[1L, ], bb$C[-n, , drop = FALSE] - bb$O[-n, , drop = FALSE])
-    h <- bb$N + pdc_constant("hydrogen_bond", "nh_length") * u / sqrt(rowSums(u^2))
+    amide <- pdc_amide_hydrogens(protein)
+    h <- matrix(NA_real_, n, 3L)
+    h[amide$residue, ] <- amide$xyz
     max_h_o <- pdc_constant("hydrogen_bond", "max_h_o")
     min_angle <- pdc_constant("hydrogen_bond", "min_angle")
-    donor <- stats::complete.cases(h) & protein$residues[seq_len(n)] != "P"
+    donor <- stats::complete.cases(h)
     bond <- matrix(FALSE, n, n)
     for (i in which(donor)) {
       to_o <- t(bb$O) - h[i, ]
@@ -90,17 +91,9 @@ pdc_energy_index <- function(protein, index, weight, ctx) {
       x <- ifelse(seq_len(n) %in% c(1L, n), 1, 2)
       -rowSums(fd) / (n - 1 - x)
     },
-    "Gc(F)" = {
-      # The help's formula; ProtDCal 4.0 has no Gc(F) (projects refuse it; IDL prints 0, D044).
-      ca <- s$backbone$CA
-      r2 <- colSums((t(ca) - ca[1L, ])^2)
-      k <- seq_len(n) - 1
-      b <- pdc_constant("chain_entropy", "bond_length")
-      p <- (3 / (2 * pi * k * b^2))^1.5 * exp(-3 * r2 / (2 * k * b^2))
-      g <- pdc_constant("thermodynamics", "RT") * (n - 1) * ifelse(p > 0, p * log(p), 0)
-      g[1L] <- 0
-      g
-    })
+    # The share of each residue in DGconf (D044): the sum over the protein
+    # is DGconf.
+    "DGc(F)" = pdc_constant("conformation", "kconf") * pdc_conf_dn(protein))
 }
 
 # Project functions: protein-level values in the folding model of Ruiz-Blanco
@@ -109,23 +102,28 @@ pdc_energy_index <- function(protein, index, weight, ctx) {
 # constants are in the constants file (section `functions`); the fitted
 # weights are 1 and the intercepts 0 until refitted.
 
-# Change of the number of configurational degrees of freedom (help DGconf).
+# Change of the number of configurational degrees of freedom (help DGconf;
+# Ruiz-Blanco et al. 2013), per residue: residue i contributes through its
+# contacts with the residues after it and with those before it. The sum is
+# DeltaN of the protein.
 pdc_conf_dn <- function(protein) {
-  d <- pdc_ca_distances(protein)
-  n <- nrow(d)
-  if (n < 3L) return(0)
-  sep <- abs(row(d) - col(d))
-  delta <- sep / d >= pdc_constant("conformation", "contact_separation") / pdc_constant("conformation", "contact_distance")
-  dn <- 0
-  for (i in seq_len(n - 2L)) {
-    j <- (i + 2L):n
-    dn <- dn + (n - i) / (n - 1) * sum(delta[i, j] * sep[i, j]) / sum(sep[i, j])
-  }
-  for (i in 3:n) {
-    j <- seq_len(i - 2L)
-    dn <- dn + (i - 1) / (n - 1) * sum(delta[i, j] * sep[i, j]) / sum(sep[i, j])
-  }
-  dn
+  pdc_structure_cache(protein, "conf_dn", function() {
+    d <- pdc_ca_distances(protein)
+    n <- nrow(d)
+    dn <- numeric(n)
+    if (n < 3L) return(dn)
+    sep <- abs(row(d) - col(d))
+    delta <- sep / d >= pdc_constant("conformation", "contact_separation") / pdc_constant("conformation", "contact_distance")
+    for (i in seq_len(n - 2L)) {
+      j <- (i + 2L):n
+      dn[i] <- dn[i] + (n - i) / (n - 1) * sum(delta[i, j] * sep[i, j]) / sum(sep[i, j])
+    }
+    for (i in 3:n) {
+      j <- seq_len(i - 2L)
+      dn[i] <- dn[i] + (i - 1) / (n - 1) * sum(delta[i, j] * sep[i, j]) / sum(sep[i, j])
+    }
+    dn
+  })
 }
 
 # Buried backbone N and O without a hydrogen bond (1 each), per residue.
@@ -157,7 +155,7 @@ pdc_protein_functions <- function(protein, functions, ctx) {
   get <- function(name) {
     if (!exists(name, envir = terms, inherits = FALSE)) {
       value <- switch(name,
-        DGconf = pdc_constant("conformation", "kconf") * pdc_conf_dn(protein),
+        DGconf = pdc_constant("conformation", "kconf") * sum(pdc_conf_dn(protein)),
         DGwat = {
           danp <- pdc_structure_index(protein, "DAnp", NA_character_, ctx)
           np <- protein$residues %in% pdc_constant("functions", "nonpolar_aromatic")

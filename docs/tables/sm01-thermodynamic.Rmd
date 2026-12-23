@@ -45,7 +45,7 @@ number of residues.
 | `W(F)`, `Gw(F)`, `DGw` | see below | Water molecules near the surface and their free energy. |
 | `Gs(F)` | $HP_i \, A_i$ | Hydrophobic term of the folded state: Kyte-Doolittle hydrophobicity times the solvent-accessible area of the residue (Table SM-3). |
 | `DGs` | $HP_i \, (A_i - A^U_i)$ | `Gs(F)` − `Gs(U)`: change of the hydrophobic term on folding, with the unfolded area $A^U_i$ of Table SM-3. Never positive for a hydrophobic residue, since $A_i \le A^U_i$. |
-| `Gc(F)` | $RT\,(N-1)\, p_i \ln p_i$, $p_i = \left(\dfrac{3}{2\pi k b^2}\right)^{3/2} \exp\!\left(-\dfrac{3 \rho_i^2}{2 k b^2}\right)$ | Chain entropy: probability of a random walk of $k = i - 1$ steps of $b$ = `r num(pdc_constant("chain_entropy", "bond_length"))` Å reaching the C$\alpha$ of $i$ at the distance $\rho_i$ from the first one; 0 for the first residue. |
+| `DGc(F)` | $k_{conf}\, \Delta N_i$, $\Delta N_i = \dfrac{N-i}{N-1} \dfrac{\sum_{j \ge i+2} \delta_{ij} \lvert j-i \rvert}{\sum_{j \ge i+2} \lvert j-i \rvert} + \dfrac{i-1}{N-1} \dfrac{\sum_{j \le i-2} \delta_{ij} \lvert j-i \rvert}{\sum_{j \le i-2} \lvert j-i \rvert}$ | Configurational free energy of folding, the share of residue $i$ in `DGconf` (Table SM-5; Ruiz-Blanco et al. 2013): $\delta_{ij} = 1$ when residues $i$ and $j$ are closer in space than their sequence separation allows in an extended chain, $\lvert j-i \rvert / d_{ij} \ge `r num(pdc_constant("conformation", "contact_separation"))` / `r num(pdc_constant("conformation", "contact_distance"))`$ Å$^{-1}$; $k_{conf}$ = `r num(pdc_constant("conformation", "kconf"))` kJ/mol. The sum over the protein is `DGconf`. |
 | `wDHBd` | see below | Unpaired buried backbone groups. |
 
 $k_{el}$, $k_{LJ}$, $k_{tor}$ and $k_w$ (below) are constants that ProtDCal
@@ -61,9 +61,10 @@ by its fitted constants 63.9809, 7.607573, 1.219202 and 0.295857; legacy
 values are the R engine's times these factors, apart from the other
 differences of this page. Its `DGel` uses the `ECI` values of GLN and GLU
 exchanged (Table SM-4); its surface, and hence `Gs(F)`, `DGs` and
-`wDHBd`, differ (Table SM-3); and it does not calculate `Gc(F)` (projects
-refuse it, IDL runs print 0; the index it lists as `DGc(F)` is the residue
-form of `DGconf`, Table SM-5).
+`wDHBd`, differ (Table SM-3); and its `DGc(F)` is 0 for the first residue
+of each chain, so that its sum falls short of `DGconf`. The help page
+*Gc(F)* describes a chain-entropy formula that no version of ProtDCal
+computes; the configurational term of ProtDCal is `DGconf`.
 :::
 
 ## Water molecules of the folded state: `W(F)`, `Gw(F)`, `DGw`
@@ -160,7 +161,7 @@ the residue areas, smaller than the legacy engine's.
   the same for any `dHSG`. The two engines agree at the default 9.4 Å.
 - *Unfolded areas.* The engine compares the residue areas with its own
   unfolded areas (Table SM-3, legacy columns), which folded residues can
-  exceed. They are 55-84 % of the R engine's, so the engine can count more
+  exceed. They are 57-84 % of the R engine's, so the engine can count more
   superficial residues and more waters; for 1UBQ both count 61 at 5 % and the
   same 1479 waters.
 - *$k_w$.* The engine multiplies by its fitted 0.295857: `DGw`
@@ -178,8 +179,8 @@ lost its bond to water without a replacement. For residue $i$:
 - $\delta^O_i = 1$ if its backbone O is buried and accepts no hydrogen bond;
   0 otherwise.
 
-A hydrogen bond is the one of `HBd`: the amide hydrogen lies 1 Å from N
-along the C=O direction of the previous residue, H$\cdots$O is below
+A hydrogen bond is the one of `HBd`: the amide hydrogen is the one of the
+accessible areas (ProtDCal's template, Table SM-3), H$\cdots$O is below
 2.5 Å, and the angle N-H$\cdots$O is at least 120°. The accessible areas
 are those of Table SM-3.
 
@@ -283,6 +284,10 @@ amide-amide hydrogen bond strengths. *The Journal of Physical Chemistry*, 98,
 
 Harano, Y. et al. (2007) Physical basis for characterizing native structures
 of proteins. *Chemical Physics Letters*, 437, 112-116.
+
+Ruiz-Blanco, Y.B., Marrero-Ponce, Y., Paz, W., García, Y. and Salgado, J.
+(2013) Global Stability of Protein Folding from an Empirical Free Energy
+Function. *Journal of Theoretical Biology*, 321, 44-53.
 
 Ruiz-Blanco, Y.B. et al. (2014) A physics-based scoring function for protein
 structural decoys: dynamic testing on targets of CASP-ROLL. *Chemical Physics

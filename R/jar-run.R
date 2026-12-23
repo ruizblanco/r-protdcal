@@ -4,8 +4,9 @@
 pdc_run_table <- "request/request_Prot.txt"
 pdc_run_log <- "request/request.log"
 # ProtDCal 4.5 always writes the residue table as well (NATIVE_CONTRACT.md,
-# section 13). It is checked for completeness but not returned: its columns
-# hold unmodified residue values under labels that do not identify them.
+# section 13): one column per index, with the residue values of an IDL run
+# unmodified (labelled INDEX_NO) and those of a project with the project's
+# modifier (INDEX_<modifier>).
 pdc_run_residues <- "request/request_AA.txt"
 
 # Every failure carries the raw run, so that nothing has to be repeated to
@@ -86,6 +87,44 @@ pdc_check_residue_table <- function(run) {
   invisible(NULL)
 }
 
+# The residue table as numbers: one row per residue (protein, position and
+# residue type) and one column per index of the request, named as the engine
+# names it. An IDL run gives consecutive tags of one index one column and
+# unmodified values (INDEX_NO); a project gives one column per index with its
+# modifier. Columns repeated by the IDL hold the same values and are given
+# once. A header that differs from these rules is refused.
+pdc_read_residue_table <- function(run, sentinel) {
+  plan <- run$plan
+  lines <- strsplit(rawToChar(run$files[[pdc_run_residues]]), "\r?\n")[[1L]]
+  header <- pdc_split_tsv(lines[[3L]])[-1L]
+  index <- sub("_.*$", "", plan$descriptors)
+  expected <- if (identical(names(plan$request), "tags")) {
+    paste0(rle(index)$values, "_NO")
+  } else {
+    paste(unique(index), plan$request$modifier, sep = "_")
+  }
+  if (!identical(header, expected)) {
+    pdc_run_error(run, sprintf("The residue table has the columns %s instead of %s.", paste(header, collapse = ", "),
+                               paste(expected, collapse = ", ")), class = "protdcal_output_error")
+  }
+  rows <- lapply(lines[-(1:3)], pdc_split_tsv)
+  tokens <- matrix(unlist(lapply(rows, `[`, -1L), use.names = FALSE), ncol = length(header), byrow = TRUE)
+  values <- tryCatch(matrix(pdc_parse_output_numbers(tokens, "us"), ncol = length(header)),
+                     protdcal_output_error = function(e) {
+                       pdc_run_error(run, paste("The residue table", conditionMessage(e)), class = "protdcal_output_error",
+                                     parent = e)
+                     })
+  if (sentinel == "na") values[values == -9999] <- NA_real_
+  keep <- !duplicated(header)
+  letters <- strsplit(unname(plan$sequences), "", fixed = TRUE)
+  out <- data.frame(id = rep(names(plan$sequences), lengths(letters)),
+                    position = unlist(lapply(lengths(letters), seq_len), use.names = FALSE),
+                    residue = unlist(letters, use.names = FALSE), stringsAsFactors = FALSE)
+  out <- cbind(out, as.data.frame(values[, keep, drop = FALSE], stringsAsFactors = FALSE))
+  names(out) <- c("id", "position", "residue", header[keep])
+  out
+}
+
 pdc_check_table <- function(run, sentinel) {
   if (!setequal(names(run$files), c(pdc_run_table, pdc_run_log, pdc_run_residues))) {
     pdc_run_error(run, sprintf("The engine did not write exactly the expected files (found: %s).",
@@ -161,7 +200,8 @@ pdc_run_plan <- function(plan, sentinel = "preserve", ...) {
   table <- pdc_check_table(run, sentinel)
   pdc_warn_kurtosis(run$plan$descriptors)
   structure(list(data = table$data, raw_tokens = table$raw_tokens, sentinel_mask = table$sentinel_mask,
-                 sentinel = sentinel, provenance = pdc_provenance(run, started, elapsed)),
+                 sentinel = sentinel, residues = pdc_read_residue_table(run, sentinel),
+                 provenance = pdc_provenance(run, started, elapsed)),
             class = "protdcal_result")
 }
 
@@ -194,6 +234,6 @@ pdc_run <- function(sequences, tags = NULL, project = NULL, engine, java = NULL,
 print.protdcal_result <- function(x, ...) {
   cat(sprintf("<ProtDCal result: %d proteins x %d descriptors>\n", nrow(x$raw_tokens), ncol(x$raw_tokens)))
   cat(sprintf("Undefined values (-9999): %d%s\n", sum(x$sentinel_mask), if (x$sentinel == "na") ", shown as NA" else ""))
-  cat("Table in $data; engine, settings and file fingerprints in $provenance.\n")
+  cat("Table in $data; residue values in $residues; engine, settings and file fingerprints in $provenance.\n")
   invisible(x)
 }

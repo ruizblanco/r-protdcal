@@ -48,13 +48,17 @@ pdc_parallel_map <- function(chunks, proteins, engine, job, workers, cluster) {
 #' @export
 pdc_calculate <- function(x, descriptors = NULL, project = NULL, engine = pdc_engine_r(),
                           properties = list(), groups = list(), settings = list(), workers = 1L, cluster = NULL,
-                          drop_trivial = FALSE) {
+                          drop_trivial = FALSE, residues = FALSE) {
   engine <- pdc_as_engine(engine)
   workers <- pdc_check_workers(workers)
-  if (!is.logical(drop_trivial) || length(drop_trivial) != 1L || is.na(drop_trivial)) {
-    pdc_abort("`drop_trivial` must be TRUE or FALSE.", class = "protdcal_invalid_argument", argument = "drop_trivial")
+  for (flag in c("drop_trivial", "residues")) {
+    value <- get(flag)
+    if (!is.logical(value) || length(value) != 1L || is.na(value)) {
+      pdc_abort(sprintf("`%s` must be TRUE or FALSE.", flag), class = "protdcal_invalid_argument", argument = flag)
+    }
   }
   request <- pdc_request(descriptors, project, properties, groups, settings)
+  request$residues <- residues
   proteins <- pdc_as_proteins(x)
   job <- pdc_plugin_prepare(engine, request, proteins)
   count <- if (is.null(cluster)) workers else length(cluster)
@@ -82,7 +86,53 @@ pdc_calculate <- function(x, descriptors = NULL, project = NULL, engine = pdc_en
     attr(result, "engine") <- engine_info
     attr(result, "trivial") <- trivial
   }
+  if (residues) attr(result, "residues") <- pdc_residue_table(engine, proteins, chunks, parts)
   result
+}
+
+# The residue table of a calculation: the residues of every protein, in input
+# order, identified by protein, chain, position, PDB number and insertion code
+# and residue type, followed by the engine's residue columns.
+pdc_residue_table <- function(engine, proteins, chunks, parts) {
+  wrong <- function() {
+    pdc_abort("The engine returned a residue table of the wrong shape.", class = "protdcal_engine_error",
+              engine = class(engine)[[1L]])
+  }
+  tables <- lapply(parts, attr, "residues")
+  if (!all(vapply(tables, function(t) is.numeric(t) && is.matrix(t) && !is.null(colnames(t)), logical(1)))) wrong()
+  columns <- colnames(tables[[1L]])
+  for (k in seq_along(chunks)) {
+    expected <- sum(vapply(proteins[chunks[[k]]], function(p) length(p$residues), numeric(1)))
+    if (nrow(tables[[k]]) != expected || !identical(colnames(tables[[k]]), columns)) wrong()
+  }
+  values <- do.call(rbind, tables[order(vapply(chunks, `[[`, integer(1), 1L))])
+  values[!is.finite(values)] <- NA_real_
+  ids <- lapply(proteins, function(p) {
+    n <- length(p$residues)
+    s <- p$structure
+    data.frame(id = rep(p$id, n), chain = p$chain[seq_len(n)], position = seq_len(n),
+               number = if (is.null(s)) rep(NA_integer_, n) else s$residue_number[seq_len(n)],
+               icode = if (is.null(s)) rep("", n) else trimws(s$icode[seq_len(n)]),
+               residue = p$residues, stringsAsFactors = FALSE)
+  })
+  out <- do.call(rbind, unname(ids))
+  out <- cbind(out, as.data.frame(unname(values), stringsAsFactors = FALSE))
+  names(out) <- c("id", "chain", "position", "number", "icode", "residue", columns)
+  rownames(out) <- NULL
+  out
+}
+
+#' Residue values of a calculation
+#'
+#' The help page is maintained by hand in man/pdc_calculate.Rd.
+#' @export
+pdc_residues <- function(x) {
+  table <- attr(x, "residues")
+  if (is.null(table)) {
+    pdc_abort("`x` has no residue values: calculate with pdc_calculate(..., residues = TRUE).",
+              class = "protdcal_invalid_argument", argument = "x")
+  }
+  table
 }
 
 #' Trivial descriptor columns

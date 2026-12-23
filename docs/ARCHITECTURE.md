@@ -45,9 +45,9 @@ Files are grouped by role, and tests carry the same prefix:
 
 | Prefix | Role | R files | Code lines (no comments or blank lines) | Tests |
 |---|---|---|---|---|
-| `core-` | shared by both engines: conditions, residue data, input (FASTA, PDB), descriptor grammar, projects and IDL, request, engine interface, front end | 9 | 1,416 | `test-core-*` (3 files) |
-| `jar-` | the JAR engine: `dev`'s wrapper (catalog, tags, files, specs, engine diagnostics, plan, workspace, run, output) and its plugin adapter | 10 | 1,267 | `test-jar-*` (20 files) |
-| `r-` | the R engine: indices, modifiers, groups, operators, structures, surface, energies, contacts, constants, plugin | 10 | 870 | `test-r-*` (7 files) |
+| `core-` | shared by both engines: conditions, residue data, input (FASTA, PDB), descriptor grammar, projects and IDL, request, engine interface, front end | 9 | 1,457 | `test-core-*` (3 files) |
+| `jar-` | the JAR engine: `dev`'s wrapper (catalog, tags, files, specs, engine diagnostics, plan, workspace, run, output) and its plugin adapter | 10 | 1,303 | `test-jar-*` (20 files) |
+| `r-` | the R engine: indices, modifiers, groups, operators, structures, surface, energies, contacts, constants, plugin | 10 | 917 | `test-r-*` (7 files) |
 
 The fixed constants of the R engine's indices and functions are not in the
 code: they are set in `inst/constants/r-engine.yml` (value, unit and source
@@ -68,7 +68,7 @@ a commit of their own, so `git` follows them through the renames (section 7).
 | Generic | Runs | Does |
 |---|---|---|
 | `pdc_plugin_prepare(engine, request, proteins)` | once, in the calling process | refuses what the engine cannot calculate and returns the job: everything the chunks need, serializable |
-| `pdc_plugin_run(engine, job, proteins)` | once per chunk, on a worker | returns a numeric matrix, one row per protein and one column per tag (then per project function), `NA` for undefined values |
+| `pdc_plugin_run(engine, job, proteins)` | once per chunk, on a worker | returns a numeric matrix, one row per protein and one column per tag (then per project function), `NA` for undefined values; with `residues = TRUE` also the attribute `residues`, one row per residue and one named column per residue value, which the front end binds in input order |
 | `pdc_plugin_chunks(engine, workers, proteins)` | once | how many chunks: R engine four per worker (no start-up cost, better balance), JAR one per worker (each chunk starts Java) |
 | `pdc_plugin_describe(engine, job, runs)` | once, after all chunks | provenance: R engine the package version and the version and SHA-256 of its constants file; JAR the fingerprints of the JAR and of Java and of each run's input and output |
 
