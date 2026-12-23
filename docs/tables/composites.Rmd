@@ -1,0 +1,127 @@
+---
+title: "Composite descriptors and the parameters they depend on (R engine)"
+date: "Draft, 2026-12-23"
+output:
+  html_document:
+    css: tables.css
+    toc: true
+    mathjax: default
+---
+
+```{r setup, include = FALSE}
+source("_setup.R")
+```
+
+Several descriptors of the R engine are built from other descriptors: as a
+sum or difference of them, as a linear combination with weights, or through
+a non-linear function. They are called *composite* here, and the descriptors
+they are built from their *base descriptors*. A composite descriptor depends
+on the parameters of its base descriptors as well as on its own:
+
+::: {.dependency}
+**The value of a composite descriptor changes whenever a parameter of one of
+its base descriptors is adjusted**, even if none of its own parameters
+changes. A composite descriptor with fitted parameters of its own (for
+example the weights of `DGfold`) was fitted to the values its base
+descriptors had at the time: after a parameter of a base descriptor is
+refitted or otherwise changed, the composite's fitted parameters no longer
+match and must be refitted too. Refit the base descriptors first and the
+composite descriptors afterwards, in the order of the table below (or all
+together in one fit).
+:::
+
+Every parameter named below is in the constants file of the package
+(`inst/constants/r-engine.yml`; `pdc_constants()` lists them, with the
+column `fitted` marking the fitted ones, D067). The aggregated descriptors of
+an index (invariants, modifiers, groups; Tables SM-6 to SM-11) inherit all of
+its parameters and are not listed separately.
+
+## Derived constants
+
+The unfolded areas (section `unfolded_state`) are not free parameters: they
+are estimated with the radii, probe and tessellation of the surface (section
+`surface`) by `data-raw/unfolded-areas.R` (D066). A change of a surface
+parameter therefore requires estimating the unfolded areas again; otherwise
+a folded residue could exceed its unfolded area. Everything that uses the
+unfolded areas below inherits the surface parameters through them.
+
+## Composite descriptors
+
+```{r composites}
+# Base descriptors and parameters of each composite descriptor of the R
+# engine, in refit order. Constants are named section/name as in the file;
+# the chunk stops if one is missing.
+composite <- list(
+  list("`DA`, `DAnp`", "SM-3", "$A_i - A^U_i$; non-polar part likewise", "`A` (`Anp`), unfolded areas",
+       character(), c("surface/*", "unfolded_state/*")),
+  list("`Gs(F)`", "SM-1", "$H_i A_i$", "`A`, property `HP`", character(), "surface/*"),
+  list("`Gs(U)`", "SM-2", "$H_i A^U_i$", "unfolded areas, property `HP`", character(), "unfolded_state/*"),
+  list("`DGs`", "SM-1", "`Gs(F)` − `Gs(U)`", "`Gs(F)`, `Gs(U)`", character(), c("surface/*", "unfolded_state/*")),
+  list("`INT<p>`, `SUP<p>`, `wSp`", "SM-11, SM-3", "area at least $p$ % of $A^U$", "`A`, unfolded areas",
+       character(), c("surface/*", "unfolded_state/*")),
+  list("`W(F)`", "SM-1", "waters of superficial neighbours", "`A`, unfolded areas",
+       c("water/count", "water/surface_fraction"), c("surface/*", "unfolded_state/*")),
+  list("`Gw(F)`", "SM-1", "$-RT \\ln W(F)_i! / (W(F)_i - N^w_i)!$", "`W(F)`", "thermodynamics/RT",
+       c("water/count", "water/surface_fraction", "surface/*", "unfolded_state/*")),
+  list("`Gw(U)`", "SM-2", "$-RT \\ln W(U)_i! / (W(U)_i - N^w_i)!$", "`W(U)`", "thermodynamics/RT",
+       c("water/count", "water/unfolded_window")),
+  list("`DGw`", "SM-1", "$k_w$ (`Gw(F)` − `Gw(U)`)", "`Gw(F)`, `Gw(U)`", "water/kw",
+       c("thermodynamics/RT", "water/count", "water/unfolded_window", "water/surface_fraction", "surface/*", "unfolded_state/*")),
+  list("`wDHBd`", "SM-3", "unpaired buried backbone N-H and O", "`HBd` bonds, atom areas",
+       "surface/buried_area", c("hydrogen_bond/nh_length", "hydrogen_bond/max_h_o", "hydrogen_bond/min_angle", "surface/*")),
+  list("`DGHBd`", "SM-5", "$c_N n_N + c_O n_O$", "unpaired groups of `wDHBd`",
+       c("hydrogen_bond/energy_n", "hydrogen_bond/energy_o"), c("surface/buried_area", "hydrogen_bond/*", "surface/*")),
+  list("`DGwat`", "SM-5", "$k_{np} \\sum \\delta \\Delta A^{np} + \\sum$ `DGw`", "`DAnp`, `DGw`",
+       c("functions/knp", "functions/nonpolar_aromatic"), c("water/kw", "water/*", "thermodynamics/RT", "surface/*", "unfolded_state/*")),
+  list("`DGpack`", "SM-5", "$\\sum$ `DGLJ` + $\\sum$ `DGel` + $\\sum$ `DGtor` + `DGHBd`", "`DGLJ`, `DGel`, `DGtor`, `DGHBd`",
+       character(), c("lennard_jones/klj", "electrostatics/kel", "torsion/ktor", "torsion/psi_weight", "lennard_jones/*",
+                      "electrostatics/*", "hydrogen_bond/*", "surface/*")),
+  list("`DGscr`", "SM-5", "`DGwat` + $\\gamma$ `DGpack`", "`DGwat`, `DGpack`", "functions/dgscr_pack",
+       c("functions/knp", "water/kw", "lennard_jones/klj", "electrostatics/kel", "torsion/ktor", "hydrogen_bond/*", "surface/*", "unfolded_state/*")),
+  list("`DGfold`", "SM-5", "$w_1$ `DGpack` + $w_2$ (`DGconf` + `DGwat`) + $w_3$", "`DGpack`, `DGconf`, `DGwat`",
+       c("functions/dgfold_w1", "functions/dgfold_w2", "functions/dgfold_w3"),
+       c("conformation/kconf", "functions/knp", "water/kw", "lennard_jones/klj", "electrostatics/kel", "torsion/ktor",
+         "hydrogen_bond/*", "surface/*", "unfolded_state/*")),
+  list("`ln(kf)`", "SM-5", "$a_1 \\ln(\\Delta G_{conf} + \\Delta G_{cp} + \\sum \\Delta G_{tor}) + a_2 \\ln N + a_3 \\ln \\sum FD + a_4$",
+       "`DGconf`, `DGLJ`, `DGel`, `DGtor`, `lnFD`", "functions/lnkf",
+       c("conformation/kconf", "lennard_jones/klj", "electrostatics/kel", "torsion/ktor", "torsion/psi_weight")))
+keys <- pdc_constants()$constant
+known <- function(k) if (endsWith(k, "/*")) any(startsWith(keys, sub("\\*$", "", k))) else k %in% keys
+stopifnot(all(vapply(unlist(lapply(composite, `[`, 5:6)), known, logical(1))))
+fitted <- pdc_constants()$constant[nzchar(pdc_constants()$fitted)]
+show <- function(k) {
+  if (!length(k)) return("none")
+  mark <- ifelse(k %in% fitted, " (fitted)", "")
+  paste0("`", k, "`", mark, collapse = ", ")
+}
+md_table(data.frame(
+  Composite = vapply(composite, `[[`, "", 1L), Table = vapply(composite, `[[`, "", 2L),
+  Definition = vapply(composite, `[[`, "", 3L), `Built from` = vapply(composite, `[[`, "", 4L),
+  `Own parameters` = vapply(composite, function(x) show(x[[5L]]), ""),
+  `Inherited parameters` = vapply(composite, function(x) show(x[[6L]]), ""),
+  check.names = FALSE))
+```
+
+`section/*` stands for every constant of a section. "Fitted" marks the
+constants that were obtained by fitting to experimental data (1 or 0 in the
+R engine until refitted, D067).
+
+## Fitted parameters on two levels
+
+The fitted constants sit on two levels, and the second depends on the first:
+
+1. **Base indices:** $k_{LJ}$ (`DGLJ`), $k_{el}$ (`DGel`), $k_{tor}$
+   (`DGtor`), $k_w$ (`DGw`).
+2. **Functions built on them:** $k_{np}$ and, through `DGw`, $k_w$ in
+   `DGwat`; $\gamma$ in `DGscr`; $w_1$, $w_2$, $w_3$ in `DGfold`; $a_1$ to
+   $a_4$ in `ln(kf)`.
+
+A weight of the second level scales a base index that already carries its
+own constant: $w_1$ multiplies `DGpack`, which contains $k_{LJ}$, $k_{el}$
+and $k_{tor}$. Only the products are determined by data, so the two levels
+cannot be fitted independently of each other. Refitting a constant of the
+first level changes `DGpack`, `DGwat`, `DGscr`, `DGfold` and `ln(kf)` and
+requires refitting the second level; fitting the second level alone keeps
+the first level fixed at its current values (1 in the R engine). The legacy
+engine shows the consequence: its weights were fitted to its own term
+constants and lose their meaning with any other (D049, D067).

@@ -67,6 +67,17 @@ refitted to the terms of the R engine (D067). These constants, $N^w$ and the
 5 % are in the constants file (section `water`).
 $G_w(U)$ is the unfolded-state index of Table SM-2.
 
+
+::: {.dependency}
+**Composite descriptors.** `W(F)` depends on the residue areas and the
+unfolded areas (the 5 % rule), `Gw(F)` on `W(F)`, and `DGw` on `Gw(F)` and
+`Gw(U)` (Table SM-2) and on $k_w$; `DGs` = `Gs(F)` − `Gs(U)` depends on the
+areas and the unfolded areas. Their values change whenever a parameter of
+these base descriptors changes (radii, probe, unfolded areas, $N^w$, $RT$),
+and $k_w$ must then be refitted with them. See
+[composite descriptors](composites.html).
+:::
+
 The threshold of 5 % is not the parameter `area` (`percent_area`), which
 defines the groups `INT` and `SUP` and the index `wSp` (Table SM-11): the
 same structure can have residues in `INT5` that are superficial for the water

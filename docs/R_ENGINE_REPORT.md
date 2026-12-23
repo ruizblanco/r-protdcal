@@ -300,10 +300,11 @@ with knp = 1 kJ/(mol A^2); the functions are only meaningful again after a
 refit.
 
 Through the shared front end (`benchmarks/engines.R`), the two engines give
-the same values (relative difference at most 6.1e-13) on 450,000 values of
+the same values (relative difference at most 5.9e-13) on 450,000 values of
 500 proteins × 900 common sequence descriptors, except the D018 indices
-(`IP`, `Pa`, `Pb`, `Z1`-`Z3`, `ECI`, `Pt`: 68.9 % of their 200,000 values differ),
-and `NA` in the same places.
+(`IP`, `Pa`, `Pb`, `Z1`-`Z3`, `ECI`, `Pt`: 68.9 % of their 200,000 values differ)
+and `Gs(U)` (D066: the unfolded areas, every value differs), and `NA` in the
+same places (rerun 2026-12-23).
 
 ## 4. Performance
 
@@ -374,7 +375,8 @@ confirmed.
 from residue numbers, as the JAR) is followed by the R engine.
 
 **Constants and formulas** where the help and the JAR disagree: D045 (the
-radius of `DGel`), D051 (local contacts), D049 (the model of `ln(kf)`). The
+radius of `DGel`), D051 (local contacts). D049 is decided (`ln(kf)` keeps
+the help's model, with its coefficients following D067). The
 fitted constants (D042 kw, D045 kel, D046 kLJ, ktor, knp, the weights of
 `DGscr` and `DGfold`, the `ln(kf)` coefficients) are decided (D067): 1 for
 factors and 0 for intercepts until they are refitted to the R engine's
@@ -382,7 +384,11 @@ terms, when the data are at hand. The two published sets (the JAR's, also in
 the SI, and the help's, with the opposite sign on `DGconf` + `DGwat`) are
 compared in `docs/tables/sm05-functions.Rmd`. Not treated as fitted: the
 relative weight 0.256 of the ψ term of `DGtor`, taken from Thukral et al.
-(2007) to account for the larger variability of ψ (author, 2026-12-23).
+(2007) to account for the larger variability of ψ (author, 2026-12-23). Composite descriptors (`DGw`, `DGs`, `DA`,
+`DAnp`, the surface groups, the water indices, `DGpack`, `DGwat`, `DGscr`,
+`DGfold`, `ln(kf)`) change whenever a parameter of their base descriptors
+changes; a refit must treat the base indices first and the functions after
+them, or both together (`docs/tables/composites.Rmd`).
 
 **Package structure**: approve merging with the two-engine layout (M1) and the
 order of the migration steps M2-M8 in `ARCHITECTURE.md`, in particular one
@@ -394,9 +400,6 @@ and the Java option `-XX:+UseSerialGC` for the JAR engine (M7), which changes
 
 - D056: whether the R engine should adopt the JAR's template hydrogen
   (D038 is decided as a bug; the R engine keeps its correct surface).
-- D049: the constants of the project functions (the WF values or the help's
-  table, D042, D045, D046); `DGpack` as the full packing term is decided,
-  D057 corrected, and the `DGHBd` energies are decided (D065).
 - D059: confirm as a bug and decide the intended meaning of the
   per-residue weights `NumAtoms`, `DHf`, `Ap`, `TopDist`, `Psi`, `Phi` and of
   the pair weight `Ap`.

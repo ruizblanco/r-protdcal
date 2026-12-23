@@ -75,13 +75,15 @@ if (nzchar(jar_path) && file.exists(jar_path)) {
   a <- pdc_calculate(sequences, tags, engine = jar)
   b <- pdc_calculate(sequences, tags)
   rel <- abs(as.matrix(a[, -1L]) - as.matrix(b[, -1L])) / pmax(1, abs(as.matrix(a[, -1L])))
-  # D018 (the GLN/GLU values of IP, Pa, Pb, Z1-Z3, ECI; Pt from Levitt) is the only correction
-  # these tags meet.
-  d018 <- pdc_parse_descriptors(tags)$index %in% c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "ECI", "Pt", "DGel")
-  cat(sprintf(paste("JAR against R engine: %d values; without the D018 indices largest relative difference %.2g,",
-                    "NA in the same places: %s; D018 indices: %.1f %% of their values differ\n"),
-              length(rel), max(rel[, !d018], na.rm = TRUE), identical(is.na(a[, -1L]), is.na(b[, -1L])),
-              100 * mean(rel[, d018] > 1e-9, na.rm = TRUE)))
+  # D018 (the GLN/GLU values of IP, Pa, Pb, Z1-Z3, ECI; Pt from Levitt) and
+  # D066 (the unfolded areas of Gs(U)) are the only corrections these tags meet.
+  index <- pdc_parse_descriptors(tags)$index
+  d018 <- index %in% c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "ECI", "Pt", "DGel")
+  d066 <- index == "Gs(U)"
+  cat(sprintf(paste("JAR against R engine: %d values; without the D018 and D066 indices largest relative difference %.2g,",
+                    "NA in the same places: %s; D018 indices: %.1f %%, Gs(U) (D066): %.1f %% of their values differ\n"),
+              length(rel), max(rel[, !d018 & !d066], na.rm = TRUE), identical(is.na(a[, -1L]), is.na(b[, -1L])),
+              100 * mean(rel[, d018] > 1e-9, na.rm = TRUE), 100 * mean(rel[, d066] > 1e-9, na.rm = TRUE)))
 }
 print(do.call(rbind, rows), row.names = FALSE)
 

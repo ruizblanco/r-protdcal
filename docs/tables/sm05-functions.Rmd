@@ -37,6 +37,18 @@ until refitted: the fitted values belong to ProtDCal's terms, which the R
 engine computes differently, so they lost their meaning.
 :::
 
+::: {.dependency}
+**Composite descriptors.** Every function of this table is built from
+other descriptors: `DGpack` from `DGLJ`, `DGel`, `DGtor` and `DGHBd`;
+`DGwat` from `DAnp` and `DGw`; `DGscr` and `DGfold` from `DGpack`, `DGwat`
+and `DGconf`; `ln(kf)` from `DGconf`, `DGLJ`, `DGel`, `DGtor` and `lnFD`.
+Their values change whenever a parameter of a base descriptor changes
+($k_{LJ}$, $k_{el}$, $k_{tor}$, $k_w$, the `DGHBd` energies, the surface
+parameters, the unfolded areas), and their own fitted weights ($k_{np}$,
+$\gamma$, $w_1$-$w_3$, $a_1$-$a_4$) must then be refitted. See
+[composite descriptors](composites.html).
+:::
+
 $$
 \Delta G_{pack} = \sum_i \Delta G_{LJ,i} + \sum_i \Delta G_{el,i} + \sum_i \Delta G_{tor,i} + \Delta G_{Hbd},
 $$
@@ -227,10 +239,12 @@ md_table(data.frame(
 ## Still to agree
 
 ::: {.pending}
-The model of `ln(kf)` (D049). The fitted constants ($k_{LJ}$, $k_{el}$,
-$k_{tor}$, $k_{np}$, $k_w$, $\gamma$, $w_1$-$w_3$, $a_1$-$a_4$) need
-refitting to the terms of the R engine when the data are at hand; the
-constants file then takes the new values (D067).
+Nothing to decide: the formulas are decided (D049; `ln(kf)` keeps the help's
+model) and so are the constants (D067). The fitted constants ($k_{LJ}$,
+$k_{el}$, $k_{tor}$, $k_{np}$, $k_w$, $\gamma$, $w_1$-$w_3$, $a_1$-$a_4$)
+need refitting to the terms of the R engine when the data are at hand, the
+base indices first (see "Composite descriptors" below); the constants file
+then takes the new values.
 :::
 
 ## References

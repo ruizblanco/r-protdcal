@@ -56,7 +56,12 @@ in the sources), read when the package is loaded. Each constant carries its
 unit and source; the constants that ProtDCal fitted to experimental data
 are marked \code{fitted} and set to 1 (factors) or 0 (intercepts) until
 refitted (D067). Refitted constants are used by editing that file: the
-package checks it when it loads. \code{pdc_constants()} lists the constants
+package checks it when it loads. Composite descriptors (\code{DGw},
+\code{DGs}, \code{DA}, \code{DAnp}, the surface groups, \code{DGwat},
+\code{DGpack}, \code{DGscr}, \code{DGfold}, \code{ln(kf)}) are built from
+other descriptors: their values change when a constant of a base descriptor
+changes, and their own fitted constants must then be refitted (base
+constants first). \code{pdc_constants()} lists the constants
 in use, and every result of the R engine records the file's version and
 SHA-256 (\code{attr(result, "engine")$constants}). The residue property
 scales are data, not constants of the indices, and are not in the file.

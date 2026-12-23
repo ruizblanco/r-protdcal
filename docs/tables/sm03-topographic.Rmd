@@ -142,6 +142,16 @@ are the totals of the chain ends and of a residue without neighbours.
 
 ### Where the unfolded areas are used
 
+::: {.dependency}
+**Composite descriptors.** `DA` and `DAnp` are differences of the folded
+and unfolded areas, and every descriptor listed in this section is built on
+them or on the same comparison. They change whenever the surface parameters
+(radii, probe, tessellation) or the unfolded areas change, and the unfolded
+areas themselves must be estimated again after a change of the surface
+parameters (`data-raw/unfolded-areas.R`). See
+[composite descriptors](composites.html).
+:::
+
 `DA`, `DAnp`, the groups `INT<p>` and `SUP<p>` and the index `wSp` (area at
 least $p$ % of $A^U$; Table SM-11), the superficial residues of `W(F)`,
 `Gw(F)` and `DGw` (area above 5 % of $A^U$; Table SM-1), and

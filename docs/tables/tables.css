@@ -26,3 +26,12 @@ td, th { padding: 2px 8px; }
   padding: 0.6em 1em;
   margin: 1em 0;
 }
+
+/* Composite descriptors: the value changes when a parameter of a base
+   descriptor changes (docs/tables/composites.Rmd). */
+.dependency {
+  border-left: 5px solid #7b4fa0;
+  background: #f5f0fa;
+  padding: 0.6em 1em;
+  margin: 1em 0;
+}
