@@ -29,7 +29,8 @@ pdc_plugin_run.pdc_engine_r <- function(engine, job, proteins) pdc_evaluate_chun
 pdc_plugin_chunks.pdc_engine_r <- function(engine, workers, proteins) if (workers > 1L) 4L * workers else 1L
 
 pdc_plugin_describe.pdc_engine_r <- function(engine, job, runs) {
-  list(engine = "r", package_version = getNamespaceVersion("protdcal")[[1L]], corrections = engine$corrections)
+  list(engine = "r", package_version = getNamespaceVersion("protdcal")[[1L]], corrections = engine$corrections,
+       constants = pdc_constants_provenance())
 }
 
 # Calculation context: corrections, custom resources and settings shared by

@@ -20,14 +20,14 @@ pdc_structure_index <- function(protein, index, weight, ctx) {
     A = pdc_residue_areas(protein)$total,
     # Folded minus unfolded area, never positive (D039 decided as ProtDCal's
     # sign; D066: the unfolded areas are those of maximum exposure).
-    DA = pdc_residue_areas(protein)$total - pdc_unfolded_total[match(protein$residues[seq_len(n)], pdc_aa1)],
-    DAnp = pdc_residue_areas(protein)$nonpolar - pdc_unfolded_nonpolar[match(protein$residues[seq_len(n)], pdc_aa1)],
+    DA = pdc_residue_areas(protein)$total - pdc_residue_unfolded(protein),
+    DAnp = pdc_residue_areas(protein)$nonpolar - pdc_residue_unfolded(protein, pdc_unfolded_areas("nonpolar")),
     "W(F)" = pdc_folded_waters(protein, ctx)$W,
     "Gw(F)" = with(pdc_folded_waters(protein, ctx), pdc_water_free_energy(W, N)),
     "Gs(F)" = pdc_property_table("HP", ctx)[protein$residues[seq_len(n)]] * pdc_residue_areas(protein)$total,
-    DGs = pdc_property_table("HP", ctx)[protein$residues[seq_len(n)]] * pdc_residue_areas(protein)$total -
-      pdc_gs_unfolded[match(protein$residues[seq_len(n)], pdc_aa1)],
-    DGw = pdc_kw * (with(pdc_folded_waters(protein, ctx), pdc_water_free_energy(W, N)) -
+    # Gs(F) - Gs(U) = HP (A - A^U), with the unfolded areas of D066.
+    DGs = pdc_property_table("HP", ctx)[protein$residues[seq_len(n)]] * (pdc_residue_areas(protein)$total - pdc_residue_unfolded(protein)),
+    DGw = pdc_constant("water", "kw") * (with(pdc_folded_waters(protein, ctx), pdc_water_free_energy(W, N)) -
       pdc_sequence_thermo(list(residues = protein$residues[seq_len(n)], chain = protein$chain[seq_len(n)]), "Gw(U)")),
     HBd = , wDHBd = , DGtor = , DGel = , DGLJ = , lnFD = , "Gc(F)" = pdc_energy_index(protein, index, weight, ctx),
     wNc = , wCO = , wLCO = , wRWCO = , wCTP = , wCLQ = , wFLC = , wNLC = , wR2 = pdc_contact_index(protein, index, weight, ctx),
@@ -66,7 +66,8 @@ pdc_angle_class <- function(protein, index) {
   angles <- pdc_backbone_dihedrals(protein)
   phi <- startsWith(index, "wPhi")
   x <- if (phi) angles$phi else angles$psi
-  range <- if (phi) list(H = c(-87, -27), S = c(-159, -99)) else list(H = c(-77, -17), S = c(94, 154))
+  angle <- if (phi) "phi" else "psi"
+  range <- list(H = pdc_constant("torsion", paste0("helix_", angle)), S = pdc_constant("torsion", paste0("sheet_", angle)))
   helix <- x >= range$H[1L] & x <= range$H[2L]
   sheet <- x >= range$S[1L] & x <= range$S[2L]
   defined <- x != 0

@@ -7,7 +7,9 @@
 # Every compared value is labelled with the correction that explains a
 # difference (column `correction`: D016/D017 for S and K, D001 for information
 # content, D018 for the GLN/GLU properties and DGel (through ECI), D032-D034 for
-# chains and secondary-structure records, D040 SUP, D050 wCLQ, D052 wRWCO, and
+# chains and secondary-structure records, D040 SUP, D050 wCLQ, D052 wRWCO,
+# D038 the surface, D048 wDHBd, D066 the unfolded areas (DA, DAnp, INT, wSp,
+# the water indices W(F), Gw(F), DGw, and Gs(U), DGs), and
 # where the data trigger them D028 GR, D029 IB, D003 G of an all-zero group
 # and D024 G with the JAR's magnitude and the other sign),
 # or "none" when the R engine is meant to give the JAR's value. Undefined values agree (NA in R, -9999 in the JAR: D026).
@@ -84,11 +86,12 @@ correction_of <- function(tags, protein) {
     out[parsed$group %in% affected] <- "D034"
     if (protein$chain[[1L]] == " ") out[parsed$group %in% c(names(ss), "RCL")] <- "D033"
   }
+  out[parsed$group == "INT"] <- "D066"
   out[parsed$group == "SUP"] <- "D040"
   out[parsed$index == "wCLQ"] <- "D050"
   out[parsed$index == "wRWCO"] <- "D052"
-  out[parsed$index %in% c("A", "Gs(F)", "DGs")] <- "D038"
-  out[parsed$index %in% c("DA", "DAnp")] <- "D066"
+  out[parsed$index %in% c("A", "Gs(F)")] <- "D038"
+  out[parsed$index %in% c("DA", "DAnp", "DGs", "Gs(U)", "W(F)", "Gw(F)", "DGw", "wSp")] <- "D066"
   out[startsWith(parsed$index, "wDHBd")] <- "D048"
   out[parsed$invariant %in% c("MI", "SI", "TI")] <- "D001"
   out[parsed$index %in% c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "ECI", "Pt", "DGel")] <- "D018"

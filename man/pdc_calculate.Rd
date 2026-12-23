@@ -45,9 +45,11 @@ pdc_read_pdb(paths)
   full packing term of ProtDCal (\code{DGLJ}, \code{DGel}, \code{DGtor} and
   \code{DGHBd}), which \code{DGscr} and \code{DGfold} contain (D049);
   otherwise they follow the help pages, with the hydrogen-bond energies of
-  ProtDCal in \code{DGHBd} (2.929 and 11.715 kJ/mol, D065); the ProtDCal 4.0 values of \code{DGpack},
-  \code{ln(kf)}, \code{DGscr} and \code{DGfold} could not be reproduced
-  (D049 in \file{ENGINE_DISCREPANCIES.md}).}
+  ProtDCal in \code{DGHBd} (2.929 and 11.715 kJ/mol, D065). \code{DGfold}
+  uses the help's weights w1, w2, w3, which belong to another parameter set
+  than ProtDCal's term constants used here: its absolute value is not
+  calibrated (D049 in \file{ENGINE_DISCREPANCIES.md}). The constants are in
+  the constants file (\code{\link{pdc_constants}}).}
 \item{engine}{The calculation engine: \code{pdc_engine_r()} (the default,
   or \code{"r"}) or \code{pdc_engine_jar(jar)}; an engine description from
   \code{\link{pdc_engine}} is taken as the JAR engine. See
@@ -100,7 +102,9 @@ topological distance of the two chain orders.
 Accessible areas use every neighbouring atom (D038). \code{DA} and
 \code{DAnp} are the folded minus the unfolded area, never positive: the
 unfolded areas are those of the isolated residue in its most exposed
-conformation (D066). Unpaired backbone hydrogen bonds (\code{wDHBd},
+conformation (D066), and the same areas define \code{INT}, \code{SUP},
+\code{wSp}, the superficial residues of the water indices, \code{Gs(U)} and
+\code{DGs}. Unpaired backbone hydrogen bonds (\code{wDHBd},
 \code{DGHBd}) are found with a full bond search (D048).
 Modifiers act on each chain of
 a structure separately. A modifier that cannot be applied

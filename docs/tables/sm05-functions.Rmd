@@ -37,12 +37,12 @@ $$
 $$
 
 $$
-\Delta G_{scr} = \Delta G_{wat} + \Delta G_{pack},
+\Delta G_{scr} = \Delta G_{wat} + \gamma\,\Delta G_{pack},
 \qquad
 \Delta G_{fold} = w_1\,\Delta G_{pack} + w_2 \left(\Delta G_{conf} + \Delta G_{wat}\right) + w_3,
 $$
 
-with the indices `DGLJ`, `DGel` and `DGtor` of Table SM-1 (each with its
+with $\gamma = 1$ (the help's formula), the indices `DGLJ`, `DGel` and `DGtor` of Table SM-1 (each with its
 own constant) and `DGHBd` of Table SM-1, section "Unpaired backbone hydrogen
 bonds". The remaining terms:
 
@@ -57,13 +57,85 @@ W and H, $\Delta A^{np}_i$ is `DAnp` (Table SM-3) and $\Delta N$ the change
 of configurational degrees of freedom of the help page *DGconf*.
 
 ```{r constants}
+f <- function(name) pdc_constant("functions", name)
 md_table(data.frame(
-  Constant = c("$k_{np}$", "$k_{conf}$", "$w_1$", "$w_2$", "$w_3$"),
-  `R engine` = num(c(pdc_knp, pdc_kconf, pdc_fold_weights)),
-  `Legacy engine` = c("0.078953", "5.15456", "0.010238 (scale of `DGpack`)", "-0.080165", "none"),
-  `Help` = c("0.074095", "", "0.089938", "0.283830", "10.21"),
+  Constant = c("$k_{np}$", "$k_{conf}$", "$\\gamma$ (`DGscr`)", "$w_1$", "$w_2$", "$w_3$"),
+  `R engine` = num(c(f("knp"), pdc_constant("conformation", "kconf"), f("dgscr_pack"), f("dgfold_w1"), f("dgfold_w2"),
+                     f("dgfold_w3"))),
+  `Legacy engine` = c("0.078953", "5.15456", "0.010238", "0.010238", "-0.080165", "none"),
+  `SI (2015)` = c("0.054262", "2.08 RT", "0.01024", "0.01024", "-0.08016", "none"),
+  `Help` = c("0.074095", "", "none (formula); $w_1$ (table)", "0.089938", "0.283830", "10.21"),
   check.names = FALSE))
 ```
+
+The constants are read from the constants file of the package
+(`inst/constants/r-engine.yml`, section `functions`; `pdc_constants("functions")`
+lists them with their sources). The R engine uses the help's $w_1$, $w_2$,
+$w_3$ and its unweighted formula of `DGscr`; the next section explains why
+these values are provisional. $k_{np}$ was fitted with the legacy engine's
+unfolded areas and has not been refitted to those of maximum exposure
+(D066), as the data to fit it are not at hand.
+
+### The weights: two parameter sets (D049)
+
+```{r parameter-sets}
+md_table(data.frame(
+  Constant = c("$k_{LJ}$ (`DGLJ`)", "$k_{el}$ (`DGel`)", "$k_{tor}$ (`DGtor`)", "$k_{np}$ (`DGwat`)", "$k_w$ (`DGw`)",
+               "$c_N$, $c_O$ (`DGHBd`)", "weight of `DGpack` in `DGscr`", "weight of `DGpack` in `DGfold`",
+               "weight of `DGconf` + `DGwat` in `DGfold`", "constant term of `DGfold`"),
+  Help = c("23.043617", "0.167777", "1.219202", "0.074095", "0.459179", "9.21, 19.05", "none (formula); $w_1$ (table)",
+           "$w_1$ = 0.089938", "$w_2$ = 0.283830", "$w_3$ = 10.21"),
+  `SI (2015)` = c("63.981", "7.608", "1.219", "0.054262", "($k_p$ = 0.162562)", "2.929, 11.715", "$\\gamma$ = 0.01024",
+                  "$\\alpha_2$ = 0.01024", "$\\alpha_1$ = -0.08016", "none"),
+  `Legacy engine` = c("63.9809", "7.607573", "1.219202", "0.078953", "0.295857", "2.929, 11.715", "0.010238",
+                      "0.010238", "-0.080165", "none"),
+  `R engine` = c(num(pdc_constant("lennard_jones", "klj")), num(pdc_constant("electrostatics", "kel")),
+                 num(pdc_constant("torsion", "ktor")), num(f("knp")), num(pdc_constant("water", "kw")),
+                 paste(num(pdc_constant("hydrogen_bond", "energy_n")), num(pdc_constant("hydrogen_bond", "energy_o")), sep = ", "),
+                 num(f("dgscr_pack")), num(f("dgfold_w1")), num(f("dgfold_w2")), num(f("dgfold_w3"))),
+  check.names = FALSE))
+```
+
+The help's table of parameters is not another notation for the constants of
+the legacy engine but a different parameter set. The supporting information
+of the ProtDCal article (Table SM-1 of Ruiz-Blanco et al. 2015) gives the
+legacy engine's set, rounded, except for the constants of `DGwat`.
+
+- *Scale.* The term constants differ by large factors ($k_{LJ}$ 2.78 times,
+  $k_{el}$ 45.3 times, with another normalization of `DGel`, D045), so the
+  help's weights were fitted to packing energies on another scale.
+- *Sign.* The weight of `DGconf` + `DGwat` is positive in the help and
+  negative in the legacy engine and the SI. In the help, as in a sum of
+  free-energy contributions, a less favourable `DGconf` + `DGwat` raises
+  `DGfold`; in the legacy engine it lowers it. The source code and the SI
+  agree, so it is not a slip of one of them.
+- *Ranking.* The ratio of the two weights is +3.16 in the help and −7.83 in
+  the legacy engine: the two functions order proteins differently, not only
+  on another scale. The legacy engine has no constant term.
+- *`DGscr`.* The help's formula has no weight on the packing term, but its
+  table lists $w_1$ for `DGscr`; the legacy engine and the SI weight it by
+  0.010238 (0.01024).
+
+The R engine uses the term constants of the legacy engine (decided in D042,
+D045, D046, D065) with the help's weights: a combination that neither set was
+fitted with, so its `DGfold` and `DGscr` have no calibrated absolute value.
+Setting $\gamma$ = $w_1$ = 0.010238, $w_2$ = −0.080165 and $w_3$ = 0 in the
+constants file gives the functions of the legacy engine and the SI (with
+D057 corrected), without changing the code.
+
+```{r weights-example}
+pr <- pdc_project(c("DGLJ", "DGel", "DGtor", "DGw"), functions = pdc_project_functions, input = "pdb")
+y <- pdc_calculate(ubq, project = pr)
+legacy_fold <- 0.010238 * y$DGpack - 0.080165 * (y$DGconf + y$DGwat)
+legacy_scr <- y$DGwat + 0.010238 * y$DGpack
+stopifnot(isTRUE(all.equal(y$DGfold, 0.089938 * y$DGpack + 0.283830 * (y$DGconf + y$DGwat) + 10.21)))
+md_table(data.frame(
+  Weights = c("help ($w_1$, $w_2$, $w_3$; `DGscr` unweighted), R engine", "legacy engine and SI"),
+  DGscr = num(signif(c(y$DGscr, legacy_scr), 7)), DGfold = num(signif(c(y$DGfold, legacy_fold), 7)),
+  check.names = FALSE))
+```
+
+1UBQ, in kJ/mol: the same terms of the R engine with either set of weights.
 
 `ln(kf)` keeps the help's model,
 $\ln k_f = 6.76 \ln(\Delta G_{conf} + \Delta G_{cp} + \sum_i \Delta G_{tor,i}) - 13.31 \ln N - 416.92 \ln \sum_i FD_i + 29.67$,
@@ -107,9 +179,10 @@ md_table(data.frame(
 ## Still to agree
 
 ::: {.pending}
-The constants of `DGpack` and `DGfold` (the legacy engine's scale 0.010238 and
-weight −0.080165, or the help's $w_1$, $w_2$, $w_3$), $k_{np}$ and the model
-of `ln(kf)` (D049).
+The weights of `DGscr` and `DGfold`: the help's $w_1$, $w_2$, $w_3$ (in use)
+or the legacy engine's and the SI's 0.010238 and −0.080165; the model of
+`ln(kf)` (D049). $k_{np}$ and $k_w$ need refitting to the unfolded areas of
+D066 when the data are at hand; the constants file then takes the new values.
 :::
 
 ## References

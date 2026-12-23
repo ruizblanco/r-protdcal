@@ -33,14 +33,15 @@ register `docs/ENGINE_DISCREPANCIES.md`.
 indices when its solvent-accessible area is above a fixed 5 % of its unfolded
 area, as in the legacy engine; the project parameter `area` does not apply.
 Neighbours are the residues within `dHSG` (default 9.4 Å), the documented
-parameter, which the legacy engine ignores.
+parameter, which the legacy engine ignores. The unfolded areas are those of
+maximum exposure (D066, Table SM-3), not the legacy engine's.
 :::
 
 $N^w_j$ is the number of water molecules associated with a residue of type
 $j$ (zero for non-polar residues):
 
 ```{r waters}
-md_table(data.frame(t(stats::setNames(pdc_water_count, pdc_aa3)), check.names = FALSE))
+md_table(data.frame(t(stats::setNames(unname(pdc_constant("water", "count")), pdc_aa3)), check.names = FALSE))
 ```
 
 The waters near residue $i$ in the folded state sum $N^w_j$ over the
@@ -57,10 +58,13 @@ $$
 
 with $\delta^{ng}_{ij} = 1$ if the C$\alpha$ atoms of $i$ and $j$ are at most
 `dHSG` apart, and $\delta^s_j = 1$ if residue $j$ is superficial: its area,
-truncated to two decimals, is above 5 % of its unfolded area (the residue
-areas of Table SM-4). An internal residue has $W(F)_i = 0$ and
-$G_w(F)_i = 0$. $RT$ = `r num(pdc_rt)` kJ/mol and $k_w$ = `r num(pdc_kw)`
-(D042, still to agree). $G_w(U)$ is the unfolded-state index of Table SM-2.
+truncated to two decimals, is above 5 % of its unfolded area (the areas of
+maximum exposure of Table SM-3, D066). An internal residue has $W(F)_i = 0$
+and $G_w(F)_i = 0$. $RT$ = `r num(pdc_constant("thermodynamics", "RT"))`
+kJ/mol and $k_w$ = `r num(pdc_constant("water", "kw"))` (D042, the legacy
+engine's value, fitted with its own unfolded areas and not refitted). These
+constants, $N^w$ and the 5 % are in the constants file (section `water`).
+$G_w(U)$ is the unfolded-state index of Table SM-2.
 
 The threshold of 5 % is not the parameter `area` (`percent_area`), which
 defines the groups `INT` and `SUP` and the index `wSp` (Table SM-11): the
@@ -81,9 +85,13 @@ md_table(data.frame(
 
 `N1` of 1UBQ. The water indices do not follow `area` (`wSp` does); they
 follow `dHSG`. The legacy engine gives 1479, −1152.881 and −88.65619 for
-`W(F)`, `Gw(F)` and `DGw` in every row. Its `wSp` is 61, 52 and 15 for
-`area` 5, 25 and 75: its residue areas are larger (D038), which moves
-residues across the higher thresholds.
+`W(F)`, `Gw(F)` and `DGw` in every row, and 61, 52 and 15 for `wSp` at
+`area` 5, 25 and 75. The difference comes from the unfolded areas (D066):
+with the legacy engine's own areas, the rules above give its 1479, −1152.881
+and −88.65619 exactly. The R engine's areas are 1.6 to 3.1 times larger, so
+fewer residues are superficial (60 at 5 % against 61) and fewer waters are
+counted; its residue areas, smaller than the legacy engine's (D038), add to
+the difference of `wSp` at the higher thresholds.
 
 ::: {.legacy}
 **Legacy engine.**
@@ -99,6 +107,11 @@ residues across the higher thresholds.
   HSG" (7.6-10.6 Å), but the engine compares the C$\alpha$ distance with the
   literal 9.4 and never reads the parameter: `W(F)`, `Gw(F)` and `DGw` are
   the same for any `dHSG`. The two engines agree at the default 9.4 Å.
+- *Unfolded areas (D066).* The engine compares the residue areas with its own
+  unfolded areas (Table SM-3, legacy columns), which folded residues can
+  exceed. They are 32-63 % of the R engine's, so the engine counts more
+  superficial residues and more waters: `W(F)` 1479 against 1402, `DGw`
+  −88.66 against −77.64 kJ/mol for 1UBQ.
 :::
 
 ## Unpaired backbone hydrogen bonds: `wDHBd` and `DGHBd` (D064, D065)
@@ -153,8 +166,8 @@ md_table(data.frame(
   Derivation = c("$\\Delta G_{Hbd}$ (amide-amide) / 2 = 35.16 / 2",
                  "$\\Delta H_{H_2O\\cdots H_2O} - \\Delta H_{t\\text{-}NMA\\cdots H_2O}$, 0.7 and 2.8 kcal/mol at 4.187 kJ/kcal",
                  "0.7 and 2.8 kcal/mol at 4.184 kJ/kcal", "unknown"),
-  `$c_N$` = c("17.58", "2.931", num(pdc_hbd_energy[["N"]]), "9.21"),
-  `$c_O$` = c("17.58", "11.724", num(pdc_hbd_energy[["O"]]), "19.05"),
+  `$c_N$` = c("17.58", "2.931", num(pdc_constant("hydrogen_bond", "energy_n")), "9.21"),
+  `$c_O$` = c("17.58", "11.724", num(pdc_constant("hydrogen_bond", "energy_o")), "19.05"),
   check.names = FALSE))
 ```
 
@@ -182,7 +195,7 @@ pro_n <- sum(buried("N") & rowSums(bond) == 0 & aa == "P")
 u <- pdc_unbalanced_backbone(p)
 dg <- pdc_calculate(ubq, project = pdc_project("Mw", functions = "DGHBd", input = "pdb"))$DGHBd
 w <- pdc_calculate(ubq, "wDHBd(None)_NO_PRT_N1")[["wDHBd(None)_NO_PRT_N1"]]
-stopifnot(isTRUE(all.equal(dg, sum(pdc_hbd_energy * c(sum(u$N), sum(u$O))))))
+stopifnot(isTRUE(all.equal(dg, pdc_constant("hydrogen_bond", "energy_n") * sum(u$N) + pdc_constant("hydrogen_bond", "energy_o") * sum(u$O))))
 md_table(data.frame(
   Quantity = c("unpaired buried N-H", "unpaired buried O", "buried proline N (not counted)",
                "`wDHBd(None)` `N1`", "`DGHBd` (kJ/mol)"),

@@ -11,21 +11,20 @@
 #
 # Radii (r + probe, probe 1.4) were measured on isolated atoms with the JAR:
 # O 2.8, N 3.1, S 3.2, C 3.3; carbonyl and guanidino carbons 3.1; TYR CZ 3.2;
-# the amide hydrogen the JAR adds 2.6.
-
-pdc_surface_probe <- 1.4
+# the amide hydrogen the JAR adds 2.6. Radii, probe and tessellation level are
+# in the constants file (section `surface`).
 
 pdc_atom_radius <- function(res_name, name, element) {
-  r <- c(C = 1.9, N = 1.7, O = 1.4, S = 1.8, H = 1.2)[element]
-  r[is.na(r)] <- 1.9
+  r <- pdc_constant("surface", "radius_element")[element]
+  r[is.na(r)] <- pdc_constant("surface", "radius_other")
   special <- paste(res_name, name)
-  r[name == "C" | special %in% c("ARG CZ", "ASN CG", "ASP CG", "GLN CD", "GLU CD")] <- 1.7
-  r[special == "TYR CZ"] <- 1.8
+  r[name == "C" | special %in% pdc_constant("surface", "trigonal_carbons")] <- pdc_constant("surface", "radius_trigonal_carbon")
+  r[special == "TYR CZ"] <- pdc_constant("surface", "radius_tyr_cz")
   unname(r)
 }
 
 # Tessellation points of the unit sphere with their multiplicities.
-pdc_tessellation <- function(level = 4L) {
+pdc_tessellation <- function(level = pdc_constant("surface", "tessellation_level")) {
   tau <- 0.8506508
   one <- 0.5257311
   v <- rbind(c(tau, one, 0), c(-tau, one, 0), c(-tau, -one, 0), c(tau, -one, 0),
@@ -87,32 +86,23 @@ pdc_atom_areas <- function(xyz, radius, tess = pdc_tessellation()) {
   area
 }
 
-# Legacy non-polar accessible area of each residue type in the unfolded state
-# (ARNDCQEGHILKMFPSTWYV), no longer used by DAnp (D066), derived from
-# ProtDCal 4.0: DAnp of a residue whose
-# atoms are 50 A apart, subtracted from its non-polar area (atoms other than N,
-# O and the added amide hydrogen). The total unfolded areas are
-# `pdc_area_unfolded` (A - DA of the same residues).
-pdc_area_unfolded_np <- c(78.67995, 84.99787, 46.50951, 53.84705, 113.05063, 70.58375, 79.03364, 44.38494, 114.13775,
-                          152.43252, 156.02627, 127.50676, 180.75808, 181.53631, 107.89198, 57.36433, 83.81898, 187.28151,
-                          157.64872, 124.30501)
-
 # Accessible areas of the residue types in the unfolded state, the state of
 # maximum exposure (D066): the isolated model residue -NH-CHR-CO- (heavy
 # atoms, one amide hydrogen, none for proline, no terminal OH) in the
 # conformation that exposes it most, non-polar (C, S) and polar (N, O, H)
-# parts separately; the total is their sum (ARNDCQEGHILKMFPSTWYV). Estimated
-# by data-raw/unfolded-areas.R from the 16 example structures of ProtDCal
-# 4.5 (data-raw/unfolded-areas.csv), rounded up. DA and DAnp use them;
-# pdc_area_unfolded, the legacy table, still defines the surface groups and
-# Gs(U).
-pdc_unfolded_nonpolar <- c(129.5316, 176.7009, 103.5630, 106.4608, 162.6499, 148.3762, 144.9009, 94.8067, 195.0982,
-                           217.0970, 215.6902, 221.5077, 229.3474, 254.9919, 190.7043, 108.5558, 143.7405, 274.5655,
-                           223.4835, 187.4151)
-pdc_unfolded_polar <- c(109.6167, 244.7808, 207.9496, 192.5769, 108.3970, 211.1688, 195.4700, 118.3170, 165.5198,
-                        108.5824, 109.2855, 172.5647, 108.3262, 108.6072, 70.9298, 149.1921, 147.4189, 135.3871,
-                        150.0480, 107.6489)
-pdc_unfolded_total <- pdc_unfolded_nonpolar + pdc_unfolded_polar
+# parts separately; the total is their sum. Estimated by
+# data-raw/unfolded-areas.R from the 16 example structures of ProtDCal 4.5
+# and kept in the constants file (section `unfolded_state`); read them with
+# pdc_unfolded_areas(). Every index of the R engine that compares an area
+# with the unfolded state uses them: DA, DAnp, INT, SUP, wSp, the surface
+# rule of the water indices, Gs(U) and DGs. ProtDCal's own unfolded areas
+# (section `legacy`) are kept for comparison only.
+
+# The unfolded area of each residue of a protein (`table`: by residue type).
+pdc_residue_unfolded <- function(protein, table = pdc_unfolded_areas("total")) {
+  n <- nrow(protein$structure$backbone$CA)
+  unname(table[protein$residues[seq_len(n)]])
+}
 
 # Amide hydrogens: one per residue near N, opposite the carbonyl of the
 # previous residue (the residue's own carbonyl for the first one). This is the
@@ -145,8 +135,8 @@ pdc_residue_areas <- function(protein) {
     heavy <- !at$element %in% c("H", "D")
     h <- pdc_amide_hydrogens(protein)
     xyz <- rbind(as.matrix(at[heavy, c("x", "y", "z")]), h$xyz)
-    radius <- c(pdc_atom_radius(at$res_name[heavy], at$name[heavy], at$element[heavy]), rep(1.2, nrow(h$xyz))) +
-      pdc_surface_probe
+    radius <- c(pdc_atom_radius(at$res_name[heavy], at$name[heavy], at$element[heavy]), rep(pdc_constant("surface", "radius_element")[["H"]], nrow(h$xyz))) +
+      pdc_constant("surface", "probe")
     area <- pdc_atom_areas(xyz, radius)
     atoms <- numeric(nrow(at))
     atoms[heavy] <- area[seq_len(sum(heavy))]
@@ -166,42 +156,39 @@ pdc_residue_areas <- function(protein) {
 # Residues whose area is at least `percent` % of their unfolded area are on
 # the surface (SUP<p>, wSp); the others are internal (INT<p>). ProtDCal 4.0
 # uses the same rule (ResidueUtility.SuperficialByCutoff, area >= p % of the
-# unfolded area), but in IDL runs files the internal residues under SUP<p>
-# (D040) and gives all INT and all SUP tags of a run one group each (D041).
-pdc_surface_residues <- function(protein, percent) {
-  n <- nrow(protein$structure$backbone$CA)
-  areas <- pdc_residue_areas(protein)$total
-  unfolded <- pdc_area_unfolded[match(protein$residues[seq_len(n)], pdc_aa1)]
-  areas >= percent / 100 * unfolded
+# unfolded area), but with its own unfolded areas (D066), and in IDL runs
+# files the internal residues under SUP<p> (D040) and gives all INT and all
+# SUP tags of a run one group each (D041). `unfolded` is the unfolded area of
+# each residue (default: those of the R engine).
+pdc_surface_residues <- function(protein, percent, unfolded = pdc_residue_unfolded(protein)) {
+  pdc_residue_areas(protein)$total >= percent / 100 * unfolded
 }
 
 # Superficial residues of the water indices W(F), Gw(F), DGw: area, truncated
-# to two decimals, above 5 % of the unfolded area. The threshold is fixed: it
-# does not follow the project's `area` (ProtDCal 4.0, ResidueUtility.Superficial;
-# the help says "accessible surface area different than zero", D043).
-pdc_water_surface_residues <- function(protein) {
-  n <- nrow(protein$structure$backbone$CA)
+# to two decimals, above 5 % of the unfolded area (constants file,
+# water/surface_fraction). The threshold is fixed: it does not follow the
+# project's `area` (ProtDCal 4.0, ResidueUtility.Superficial; the help says
+# "accessible surface area different than zero", D043). ProtDCal compares
+# with its own unfolded areas (D066).
+pdc_water_surface_residues <- function(protein, unfolded = pdc_residue_unfolded(protein)) {
   areas <- floor(pdc_residue_areas(protein)$total * 100) / 100
-  unfolded <- pdc_area_unfolded[match(protein$residues[seq_len(n)], pdc_aa1)]
-  areas > 0.05 * unfolded
+  areas > pdc_constant("water", "surface_fraction") * unfolded
 }
-
-# kw of DGw in ProtDCal 4.0, recovered as DGw / (Gw(F) - Gw(U)); the help's
-# table of parameters gives 0.459179 (D042).
-pdc_kw <- 0.295857
 
 # Water molecules near each residue in the folded state: the waters N^w of
 # the residues whose C-alpha lies within dHSG of the residue's C-alpha (the
 # residue included), counting only surface residues; an internal residue gets
 # 0 (ProtDCal 4.0; the help gates only the neighbours, D043). ProtDCal 4.0
 # ignores dHSG and always uses 9.4 A (D061); the R engine uses dHSG.
-pdc_folded_waters <- function(protein, ctx) {
-  pdc_structure_cache(protein, paste0("waters_", ctx$dHSG), function() {
+# `unfolded` as in pdc_water_surface_residues() (other values are not cached).
+pdc_folded_waters <- function(protein, ctx, unfolded = NULL) {
+  compute <- function() {
     n <- nrow(protein$structure$backbone$CA)
-    nw <- pdc_water_count[match(protein$residues[seq_len(n)], pdc_aa1)]
-    surface <- pdc_water_surface_residues(protein)
+    nw <- unname(pdc_constant("water", "count")[protein$residues[seq_len(n)]])
+    surface <- if (is.null(unfolded)) pdc_water_surface_residues(protein) else pdc_water_surface_residues(protein, unfolded)
     near <- as.matrix(stats::dist(protein$structure$backbone$CA)) <= ctx$dHSG
     near[is.na(near)] <- FALSE
     list(W = surface * as.vector(near %*% (surface * nw)), N = nw)
-  })
+  }
+  if (is.null(unfolded)) pdc_structure_cache(protein, paste0("waters_", ctx$dHSG), compute) else compute()
 }

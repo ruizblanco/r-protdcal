@@ -2,6 +2,7 @@
 \alias{pdc_engine_r}
 \alias{pdc_engine_jar}
 \alias{pdc_corrections}
+\alias{pdc_constants}
 \title{Calculation engines}
 \description{
 \code{\link{pdc_calculate}} sends the same request to either of two
@@ -19,6 +20,8 @@ pdc_engine_jar(jar, java = NULL, decimals = -1L, timeout = 600L,
                memory_mb = 1024L)
 
 pdc_corrections(corrections = NULL)
+
+pdc_constants(section = NULL)
 }
 \arguments{
 \item{corrections}{Named logical vector switching open corrections on,
@@ -33,6 +36,8 @@ pdc_corrections(corrections = NULL)
 \item{timeout}{Limit in seconds for each Java run.}
 \item{memory_mb}{Java heap of each run, in megabytes. With parallel workers,
   each worker runs its own Java.}
+\item{section}{Name of one section of the constants file (for example
+  \code{"water"} or \code{"functions"}); \code{NULL} for all.}
 }
 \details{
 The JAR engine reuses the JAR wrapper (\code{\link{pdc_run}}) unchanged: the
@@ -43,6 +48,17 @@ verified before it is used. It calculates sequences only and refuses project
 functions. The kurtosis warning of \code{\link{pdc_run}} is given once per
 calculation.
 
+The fixed constants of the R engine's indices and functions (energy
+constants, radii, hydrogen-bond geometry, the unfolded areas of the residue
+types, the weights of the project functions, ...) are set in one file of the
+package, \file{constants/r-engine.yml} (\file{inst/constants/r-engine.yml}
+in the sources), read when the package is loaded. Each constant carries its
+unit and source. Refitted constants are used by editing that file: the
+package checks it when it loads. \code{pdc_constants()} lists the constants
+in use, and every result of the R engine records the file's version and
+SHA-256 (\code{attr(result, "engine")$constants}). The residue property
+scales are data, not constants of the indices, and are not in the file.
+
 Engines are plugins of \code{pdc_calculate()}: an engine is an object with
 methods for four internal generics (prepare, run a chunk, number of chunks,
 provenance), described in \file{R/core-engine.R} and
@@ -52,10 +68,15 @@ provenance), described in \file{R/core-engine.R} and
 \code{pdc_engine_r()} and \code{pdc_engine_jar()}: engine objects for the
 \code{engine} argument of \code{pdc_calculate()}. \code{pdc_corrections()}: a
 data frame of corrections (identifier, subject, status \code{applied} or
-\code{open}) and whether each is applied.
+\code{open}) and whether each is applied. \code{pdc_constants()}: a data
+frame with one row per constant (\code{constant} as \code{section/name},
+\code{value} a list column, \code{unit}, \code{source}), with the file's path,
+version and SHA-256 as attributes \code{file}, \code{version} and
+\code{sha256}.
 }
 \examples{
 pdc_corrections()
+pdc_constants("functions")
 seqs <- c(p1 = "MKTAYIAKQRQISFVKSHFSRQ")
 pdc_engine_r()
 \dontrun{

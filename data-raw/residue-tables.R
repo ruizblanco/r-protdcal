@@ -93,14 +93,13 @@ out <- c(
   "",
   "# Transferable atom equivalent (TAE) residue properties.",
   table_text("pdc_tae_properties", tae),
-  "",
-  "# Number of water molecules bound to each residue type (N^w), from W(U).",
-  sprintf("pdc_water_count <- c(%s)", paste(exact(water), collapse = ", ")),
-  "# Gs(U) of each residue type and the unfolded-state area A^U = Gs(U) / HP.",
-  literal("pdc_gs_unfolded", values[, "Gs(U)"], indent = "") |> sub(pattern = "^\"pdc_gs_unfolded\" = ", replacement = "pdc_gs_unfolded <- "),
-  literal("pdc_area_unfolded", area_unfolded, indent = "") |> sub(pattern = "^\"pdc_area_unfolded\" = ", replacement = "pdc_area_unfolded <- "),
-  sprintf("# RT in kJ/mol, recovered from Gw(U) = -RT ln(N^w!)."),
-  sprintf("pdc_rt <- %s", exact(mean(rt))),
   "")
+# N^w, RT and ProtDCal's unfolded areas are constants of the indices: they are
+# kept in the constants file (inst/constants/r-engine.yml: water/count,
+# thermodynamics/RT, legacy/area_unfolded), which must agree with the JAR.
+pkgload::load_all(".", quiet = TRUE)
+stopifnot(identical(unname(pdc_constant("water", "count")), as.double(water)),
+          isTRUE(all.equal(pdc_constant("thermodynamics", "RT"), mean(rt), tolerance = 1e-12)),
+          isTRUE(all.equal(unname(pdc_constant("legacy", "area_unfolded")), unname(area_unfolded), tolerance = 1e-12)))
 writeLines(out, "R/core-data.R")
 cat("Wrote R/core-data.R:", length(properties), "properties,", length(tae), "TAE properties\n")

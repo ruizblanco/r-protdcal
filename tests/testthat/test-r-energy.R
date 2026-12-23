@@ -67,13 +67,13 @@ test_that("formulas: help constants versus ProtDCal 4.0 constants", {
 
 test_that("the chain identifier does not change the values (D032)", {
   # ProtDCal 4.0 doubles every residue of a chain not named A (2CI2, chain I):
-  # HBd, DGel and DGLJ would be 4 times larger and W(F) too.
+  # HBd, DGel and DGLJ would be 4 times larger and W(F) too (chain A: 1402).
   b <- energy_ubq("B")
   x <- unlist(pdc_calculate(b, energy_tags)[1, energy_tags], use.names = FALSE)
   expect_equal(x, unlist(pdc_calculate(energy_ubq(), energy_tags)[1, energy_tags], use.names = FALSE), tolerance = 1e-12)
   el <- energy_tags %in% energy_dgel_tags
   expect_equal(x[!el], energy_jar[!el], tolerance = 1e-12)
-  expect_identical(pdc_calculate(b, "W(F)_NO_PRT_N1")$`W(F)_NO_PRT_N1`, 1479)
+  expect_identical(pdc_calculate(b, "W(F)_NO_PRT_N1")$`W(F)_NO_PRT_N1`, 1402)
 })
 
 test_that("Gc(F) follows the help (D044: absent from ProtDCal 4.0) and so does wDHBd", {
@@ -84,7 +84,7 @@ test_that("Gc(F) follows the help (D044: absent from ProtDCal 4.0) and so does w
   k <- seq_len(n) - 1
   r2 <- colSums((t(ca) - ca[1, ])^2)
   pk <- (3 / (2 * pi * k * 3.8^2))^1.5 * exp(-3 * r2 / (2 * k * 3.8^2))
-  g <- c(0, (pdc_rt * (n - 1) * pk * log(pk))[-1])
+  g <- c(0, (pdc_constant("thermodynamics", "RT") * (n - 1) * pk * log(pk))[-1])
   expect_equal(pdc_calculate(path, "Gc(F)_NO_PRT_N1")$`Gc(F)_NO_PRT_N1`, sum(g), tolerance = 1e-12)
   # wDHBd: 0.5 per buried backbone N-H or O without a hydrogen bond, times the
   # weight; it follows the areas of the R engine (JAR: 19.5, D048).
@@ -132,8 +132,8 @@ test_that("project functions: DGconf exact, DGwat by the 4.0 constants, DGpack t
   # DGwat = 0.078953 sum over non-polar and aromatic residues of DAnp + sum DGw
   # (JAR: -353.82, with its own unfolded areas, D066, and surface, D038).
   p <- pdc_read_pdb(path)[[1L]]
-  np <- p$residues %in% pdc_nonpolar_aromatic
-  danp <- pdc_residue_areas(p)$nonpolar - pdc_unfolded_nonpolar[match(p$residues, pdc_aa1)]
+  np <- p$residues %in% c("G", "A", "C", "V", "L", "I", "M", "P", "F", "Y", "W", "H")
+  danp <- pdc_residue_areas(p)$nonpolar - pdc_residue_unfolded(p, pdc_unfolded_areas("nonpolar"))
   expect_equal(corrected$DGwat, 0.078953 * sum(danp[np]) + corrected$DGw_NO_PRT_N1, tolerance = 1e-12)
   # DGpack is the full packing term, as in ProtDCal: contacts, torsions and
   # unpaired hydrogen bonds; DGscr and DGfold contain it (D049). The help's

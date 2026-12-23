@@ -61,9 +61,9 @@ pdc_contact_index <- function(protein, index, weight, ctx) {
     wFLC = , wNLC = {
       # D051: local contacts are 2 <= |i - j| <= 4 within s_cont; wFLC divides
       # by the weighted contacts with |i - j| >= 2 within s_cont (help: from 1).
-      near <- sep >= 2L & d <= ctx$s_cont
+      near <- sep >= pdc_constant("contacts", "local_min") & d <= ctx$s_cont
       near[is.na(near)] <- FALSE
-      local <- near & sep <= 4L
+      local <- near & sep <= pdc_constant("contacts", "local_max")
       if (index == "wNLC") 0.5 * rowSums(local * pair) else rowSums(local * pair) / sum(near * pair)
     },
     wR2 = {

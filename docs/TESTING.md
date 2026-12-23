@@ -4,8 +4,8 @@
 
 On the isolated Windows environment (R 4.4.3, the Conda OpenJDK 8 runtime, and the locally supplied ProtDCal 4.5 JAR), the complete suite of branch `feature/native-r-engine` (both engines, checkpoint R13) last reported:
 
-- **29 files, 223 test blocks**
-- **6,334 passing expectations**
+- **30 files, 227 test blocks**
+- **6,375 passing expectations**
 - **0 failures, warnings, or skips** (native integration required)
 - Native test files run in parts, the others in one batch (`bash .local/suite.sh`)
 - `R CMD check --no-manual`: 0 errors, 0 warnings, 1 NOTE (license stub)
@@ -40,6 +40,7 @@ The real-engine matrix executes 18 sequence indices across all 32 FASTA-compatib
 - `test-core-engines.R`: the shared front end `pdc_calculate()` with a test engine (order of proteins and columns, wrong shapes, non-finite values), both engines through the same interface, JAR values through the front end identical to `pdc_run()`, JAR equal to the R engine on uncorrected tags, JAR with workers equal to serial, custom resources and settings, refusals before Java starts, one kurtosis warning per calculation.
 - `test-core-project.R`: projects and IDL files shared by both engines: building, both dialects, template, expansion, round trips, JAR runs of written files.
 - `test-r-engine.R`, `test-r-structure.R`, `test-r-surface.R`, `test-r-energy.R`, `test-r-contacts.R`: the R engine against independent formulas and values read from the JAR; `test-r-engine-parity.R` against the JAR. See [R_ENGINE_REPORT.md](R_ENGINE_REPORT.md).
+- `test-r-constants.R`: the constants file `inst/constants/r-engine.yml` (complete, sourced, malformed files refused, edits take effect, provenance recorded).
 - `helper-oracle.R`: runs the JAR without the wrapper's allowlist, for the R engine's parity tests only.
 
 Fixtures in `tests/testthat/fixtures/` are small synthetic inputs and output examples. The native integration test stages the engine, manifest dependencies, configuration resources, and FASTA into a disposable temporary workspace; it does not calculate inside or modify the original ProtDCal installation.

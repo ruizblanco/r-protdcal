@@ -34,8 +34,11 @@ register `docs/ENGINE_DISCREPANCIES.md`.
 exposure, so the folded minus the unfolded area can never be positive, for
 the total area and for its non-polar and polar parts. `DA` and `DAnp` keep
 the sign of the legacy engine (D039). Their unfolded areas are those of the
-isolated model residue -NH-CHR-CO- in its most exposed conformation (D066).
-Every neighbouring atom buries the surface (D038, corrected).
+isolated model residue -NH-CHR-CO- in its most exposed conformation (D066),
+and every index that compares an area with the unfolded state uses them: the
+groups `INT` and `SUP`, `wSp`, the surface rule of the water indices, and
+`Gs(U)` with `DGs`. No constant is refitted to them. Every neighbouring atom
+buries the surface (D038, corrected).
 :::
 
 ### Accessible area `A`
@@ -43,13 +46,15 @@ Every neighbouring atom buries the surface (D038, corrected).
 The accessible area of an atom is that of a sphere of radius $r + 1.4$ Å
 (probe 1.4 Å) not inside the sphere of any other atom, measured on 3,840
 test points per atom (an icosahedron subdivided three times). The radii are
-those of the legacy engine:
+those of the legacy engine (constants file, section `surface`):
 
 ```{r radii}
+el <- pdc_constant("surface", "radius_element")
 md_table(data.frame(
-  Atom = c("C (aliphatic and aromatic)", "C (backbone, ARG CZ, ASN CG, ASP CG, GLN CD, GLU CD)", "TYR CZ", "N", "O", "S",
-           "amide H"),
-  `r (Å)` = num(c(1.9, 1.7, 1.8, 1.7, 1.4, 1.8, 1.2)), check.names = FALSE))
+  Atom = c("C (aliphatic and aromatic)", paste0("C (backbone, ", paste(pdc_constant("surface", "trigonal_carbons"), collapse = ", "), ")"),
+           "TYR CZ", "N", "O", "S", "amide H"),
+  `r (Å)` = num(c(el[["C"]], pdc_constant("surface", "radius_trigonal_carbon"), pdc_constant("surface", "radius_tyr_cz"),
+                 el[["N"]], el[["O"]], el[["S"]], el[["H"]])), check.names = FALSE))
 ```
 
 A residue is its heavy atoms plus one amide hydrogen, placed at N plus the
@@ -86,27 +91,55 @@ folded protein can then exceed them, since other atoms only bury its surface.
 
 ```{r unfolded}
 u <- utils::read.csv(file.path("..", "..", "data-raw", "unfolded-areas.csv"))
-stopifnot(all(abs(pdc_unfolded_nonpolar - u$nonpolar) < 1e-4), all(abs(pdc_unfolded_polar - u$polar) < 1e-4))
+unp <- unname(pdc_unfolded_areas("nonpolar")); up <- unname(pdc_unfolded_areas("polar"))
+legacy_u <- unname(pdc_constant("legacy", "area_unfolded")); legacy_np <- unname(pdc_constant("legacy", "area_unfolded_nonpolar"))
+stopifnot(all(abs(unp - u$nonpolar) < 1e-4), all(abs(up - u$polar) < 1e-4))
 md_table(data.frame(
   Residue = pdc_aa3,
-  `$A^{U,np}$` = num(pdc_unfolded_nonpolar), `$A^{U,p}$` = num(pdc_unfolded_polar), `$A^U$` = num(pdc_unfolded_total),
-  `Legacy $A^U$` = num(signif(pdc_area_unfolded, 7)), `Legacy $A^{U,np}$` = num(signif(pdc_area_unfolded_np, 7)),
+  `$A^{U,np}$` = num(unp), `$A^{U,p}$` = num(up), `$A^U$` = num(unp + up),
+  `Legacy $A^U$` = num(signif(legacy_u, 7)), `Legacy $A^{U,np}$` = num(signif(legacy_np, 7)),
   `Residues (searched)` = paste0(u$residues, " (", u$searched, ")"),
   check.names = FALSE))
 ```
 
-Areas in Å². In a chain, the neighbouring residues always cover part of the
-backbone, so even the most exposed residue of a folded protein has a clearly
-negative `DA`. In the 16 example structures (1,195 residues) the largest
-`DA` of an alanine is −112.5 Å².
+Areas in Å², kept in the constants file (section `unfolded_state`; the
+legacy engine's areas in section `legacy`). In a chain, the neighbouring
+residues always cover part of the backbone, so even the most exposed residue
+of a folded protein has a clearly negative `DA`. In the 16 example structures
+(1,195 residues) the largest `DA` of an alanine is −112.5 Å².
+
+### Where the unfolded areas are used
+
+`DA`, `DAnp`, the groups `INT<p>` and `SUP<p>` and the index `wSp` (area at
+least $p$ % of $A^U$; Table SM-11), the superficial residues of `W(F)`,
+`Gw(F)` and `DGw` (area above 5 % of $A^U$; Table SM-1), and
+$G_s(U)_i = H_i A^U_{t(i)}$ (Table SM-2), hence
+$\Delta G_{s,i} = H_i (A_i - A^U_{t(i)})$, with $H$ the property `HP`.
+
+```{r fraction}
+pu <- pdc_read_pdb(ubq)[[1L]]
+frac <- pdc_residue_areas(pu)$total / pdc_residue_unfolded(pu)
+frac_legacy <- pdc_residue_areas(pu)$total / pdc_residue_unfolded(pu, pdc_constant("legacy", "area_unfolded"))
+ratio <- range(pdc_unfolded_areas() / pdc_constant("legacy", "area_unfolded"))
+```
+
+Since $A^U$ is the area of the isolated residue, a threshold $p$ refers to the
+residue alone, not to a residue in an extended chain: the most exposed residue
+of 1UBQ has `r num(round(100 * max(frac), 1))` % of its unfolded area, so
+`SUP<p>` is empty above that. With the legacy engine's areas, which are
+`r num(round(100 / ratio[2]))`-`r num(round(100 / ratio[1]))` % of these, the
+same residue had `r num(round(100 * max(frac_legacy)))` %. Thresholds chosen
+for the legacy engine select other residues in the R engine (Table SM-11).
+No constant has been refitted to the new areas ($k_{np}$, $k_w$; Table SM-5).
 
 ```{r area-example}
 p <- pdc_read_pdb(ubq)[[1L]]
 a <- pdc_residue_areas(p)
 k <- match(p$residues, pdc_aa1)
 x <- pdc_calculate(ubq, c("A_NO_PRT_N1", "DA_NO_PRT_N1", "DA_NO_PRT_MX", "DAnp_NO_PRT_N1", "DAnp_NO_PRT_MX"))
-legacy <- c(sum(a$total - pdc_area_unfolded[k]), max(a$total - pdc_area_unfolded[k]),
-            sum(a$nonpolar - pdc_area_unfolded_np[k]), max(a$nonpolar - pdc_area_unfolded_np[k]))
+lu <- pdc_constant("legacy", "area_unfolded")[k]
+lnp <- pdc_constant("legacy", "area_unfolded_nonpolar")[k]
+legacy <- c(sum(a$total - lu), max(a$total - lu), sum(a$nonpolar - lnp), max(a$nonpolar - lnp))
 md_table(data.frame(
   Descriptor = c("`DA_NO_PRT_N1`", "`DA_NO_PRT_MX`", "`DAnp_NO_PRT_N1`", "`DAnp_NO_PRT_MX`"),
   `R engine` = num(signif(unlist(x[1, c("DA_NO_PRT_N1", "DA_NO_PRT_MX", "DAnp_NO_PRT_N1", "DAnp_NO_PRT_MX")]), 7)),
@@ -140,7 +173,12 @@ polar part.
 - *Unfolded areas (D066).* The engine's table (`LoadProperties`, of
   undocumented origin; alanine 103.19 Å², glycine 69.12 Å²) is exceeded by
   folded residues, so `DA` and `DAnp` can be positive, and so can the polar
-  difference.
+  difference. The engine uses the same table for its surface groups, `wSp`,
+  the water indices and `Gs(U)`: with it, the rules of the R engine give the
+  engine's values exactly, so these indices differ between the engines only
+  through the table (and, for the areas themselves, D038). For 1UBQ:
+  `W(F)` 1479 against 1402, `Gs(U)` −7289.56 against −16040.20, and the sum of
+  `DGs` −2276.14 against +6748.04 kJ/mol.
 - *Burial (D038).* The engine's neighbour list leaves out the first atom of
   every grid box, so that atom buries nothing: areas are 6-10 % too large,
   and they change when the structure is moved.

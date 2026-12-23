@@ -24,9 +24,9 @@ test_that("isolated atoms give the JAR's A exactly; DA uses the unfolded areas o
     got <- unname(unlist(pdc_calculate(path, c("A_NO_PRT_N1", "DA_NO_PRT_N1", "DAnp_NO_PRT_N1"))[1, -1L]))
     k <- match(res, pdc_aa3)
     expect_equal(got[[1L]], jar[[res]][[1L]], tolerance = 1e-8, info = res)
-    expect_equal(got[[2L]], got[[1L]] - pdc_unfolded_total[[k]], tolerance = 1e-8, info = res)
+    expect_equal(got[[2L]], got[[1L]] - pdc_unfolded_areas("total")[[k]], tolerance = 1e-8, info = res)
     # The legacy table of unfolded areas is A - DA of ProtDCal.
-    expect_equal(jar[[res]][[1L]] - jar[[res]][[2L]], pdc_area_unfolded[[k]], tolerance = 1e-6, info = res)
+    expect_equal(jar[[res]][[1L]] - jar[[res]][[2L]], pdc_constant("legacy", "area_unfolded")[[k]], tolerance = 1e-6, info = res)
   }
   # Single atoms: 4 pi (r + 1.4)^2 with the JAR's radii (backbone C 1.7, CA 1.9).
   for (atom in list(c("N", 3.1), c("CA", 3.3), c("C", 3.1), c("O", 2.8), c("CB", 3.3))) {
@@ -55,12 +55,17 @@ test_that("surface groups and indices on 1UBQ", {
   one <- list(one = stats::setNames(rep(1, 20), pdc_aa1))
   x <- pdc_calculate(path, c("A_NO_PRT_N1", "one_NO_INT5_N1", "one_NO_SUP5_N1", "wSp(None)_NO_PRT_N1", "one_NO_PRT_N1"),
                      properties = one)
-  # wSp counts the residues above 5 % of their unfolded area; INT is the rest
-  # (JAR: 15 internal residues, 61 for wSp). SUP holds the same residues as
-  # wSp; in IDL runs of ProtDCal 4.0 it holds the internal ones (JAR: 15, D040).
-  expect_identical(x$one_NO_INT5_N1, 15)
-  expect_identical(x[["wSp(None)_NO_PRT_N1"]], 61)
-  expect_identical(x$one_NO_SUP5_N1, 61)
+  # wSp counts the residues above 5 % of their unfolded area; INT is the rest.
+  # With the unfolded areas of D066: 16 internal, 60 superficial. SUP holds the
+  # same residues as wSp; in IDL runs of ProtDCal 4.0 it holds the internal
+  # ones (D040).
+  expect_identical(x$one_NO_INT5_N1, 16)
+  expect_identical(x[["wSp(None)_NO_PRT_N1"]], 60)
+  expect_identical(x$one_NO_SUP5_N1, 60)
+  # With ProtDCal's own unfolded areas the rule gives the JAR's 61 superficial
+  # residues (15 internal): the difference is the table (D066).
+  p <- pdc_read_pdb(path)[[1L]]
+  expect_identical(sum(pdc_surface_residues(p, 5, pdc_residue_unfolded(p, pdc_constant("legacy", "area_unfolded")))), 61L)
   # The bound belongs to SUP (area >= p %, as in ProtDCal 4.0): at 0 % every
   # residue is superficial and INT0 is empty (undefined).
   zero <- pdc_calculate(path, c("one_NO_SUP0_N1", "one_NO_INT0_N1"), properties = one)
@@ -68,11 +73,16 @@ test_that("surface groups and indices on 1UBQ", {
   expect_true(is.na(zero$one_NO_INT0_N1))
   # Each INT/SUP tag has its own threshold, alone or with others (D041); INT
   # and SUP of one threshold are complementary (D040).
-  tags <- paste0("one_NO_", c("INT5", "SUP5", "INT25", "SUP25", "INT95", "SUP95"), "_N1")
+  tags <- paste0("one_NO_", c("INT5", "SUP5", "INT25", "SUP25", "INT50", "SUP50"), "_N1")
   together <- unlist(pdc_calculate(path, tags, properties = one)[1, tags])
   alone <- vapply(tags, function(t) pdc_calculate(path, t, properties = one)[[t]], numeric(1))
   expect_identical(together, alone)
   expect_identical(unname(together[c(TRUE, FALSE)] + together[c(FALSE, TRUE)]), c(76, 76, 76))
+  # No residue of a chain reaches 95 % of the area of the isolated residue
+  # (D066): SUP95 is empty (undefined) and INT95 holds every residue.
+  high <- pdc_calculate(path, c("one_NO_INT95_N1", "one_NO_SUP95_N1"), properties = one)
+  expect_identical(high$one_NO_INT95_N1, 76)
+  expect_true(is.na(high$one_NO_SUP95_N1))
   # The JAR gives 5224.16 for A (about 9 % more, D038).
   expect_equal(x$A_NO_PRT_N1, 5224.161, tolerance = 0.12)
 })
@@ -82,14 +92,16 @@ test_that("DA, DAnp and the polar difference are never positive (D066)", {
   p <- pdc_read_pdb(path)[[1L]]
   a <- pdc_residue_areas(p)
   k <- match(p$residues, pdc_aa1)
-  expect_equal(pdc_unfolded_total, pdc_unfolded_nonpolar + pdc_unfolded_polar)
-  expect_true(all(a$total <= pdc_unfolded_total[k]))
-  expect_true(all(a$nonpolar <= pdc_unfolded_nonpolar[k]))
-  expect_true(all(a$total - a$nonpolar <= pdc_unfolded_polar[k]))
+  expect_equal(pdc_unfolded_areas("total"), pdc_unfolded_areas("nonpolar") + pdc_unfolded_areas("polar"))
+  expect_true(all(a$total <= pdc_unfolded_areas("total")[k]))
+  expect_true(all(a$nonpolar <= pdc_unfolded_areas("nonpolar")[k]))
+  expect_true(all(a$total - a$nonpolar <= pdc_unfolded_areas("polar")[k]))
   x <- pdc_calculate(path, c("DA_NO_PRT_MX", "DAnp_NO_PRT_MX"))
   expect_true(x$DA_NO_PRT_MX < 0 && x$DAnp_NO_PRT_MX < 0)
   # The legacy table is exceeded by some residues of 1UBQ.
-  expect_gt(sum(a$total > pdc_area_unfolded[k]) + sum(a$total - a$nonpolar > (pdc_area_unfolded - pdc_area_unfolded_np)[k]), 0L)
+  legacy <- pdc_constant("legacy", "area_unfolded")
+  legacy_np <- pdc_constant("legacy", "area_unfolded_nonpolar")
+  expect_gt(sum(a$total > legacy[k]) + sum(a$total - a$nonpolar > (legacy - legacy_np)[k]), 0L)
 })
 
 test_that("areas: one amide hydrogen per residue but proline, file hydrogens and OXT left out", {
@@ -129,24 +141,39 @@ test_that("water and interfacial indices of the folded state (1UBQ, JAR values)"
   path <- testthat::test_path("fixtures", "1UBQ.pdb")
   tags <- c("W(F)_NO_PRT_N1", "W(F)_NO_PRT_N2", "W(F)_NO_PRT_V", "Gw(F)_NO_PRT_N1", "Gw(F)_NO_PRT_MN",
             "DGw_NO_PRT_N1", "DGw_NO_PRT_MX", "Gs(F)_NO_PRT_N1", "DGs_NO_PRT_N1", "Gw(U)_NO_PRT_N1")
-  x <- unlist(pdc_calculate(path, tags)[1, tags])
-  # Exact: waters of surface residues whose C-alpha lies within dHSG, the
+  x <- unlist(pdc_calculate(path, c(tags, "Gs(U)_NO_PRT_N1"))[1, c(tags, "Gs(U)_NO_PRT_N1")])
+  # The rule of ProtDCal, with its own unfolded areas, gives the JAR's values
+  # exactly: waters of surface residues whose C-alpha lies within dHSG, the
   # residue itself included, 0 for internal residues (D043); kw = 0.295857 (D042).
-  expect_equal(unname(x[1:7]), c(1479, 201.561404637, 157.931754386, -1152.880832, -44.744997, -88.65619, 8.032601),
+  p <- pdc_read_pdb(path)[[1L]]
+  legacy <- pdc_residue_unfolded(p, pdc_constant("legacy", "area_unfolded"))
+  w <- pdc_folded_waters(p, list(dHSG = 9.4), unfolded = legacy)
+  gw <- pdc_water_free_energy(w$W, w$N)
+  dgw <- 0.295857 * (gw - pdc_sequence_thermo(p, "Gw(U)"))
+  expect_equal(c(sum(w$W), sum(gw), min(gw), sum(dgw), max(dgw)), c(1479, -1152.880832, -44.744997, -88.65619, 8.032601),
                tolerance = 1e-8)
+  # The R engine compares with the unfolded areas of D066: fewer superficial
+  # residues, hence fewer waters.
+  expect_equal(unname(x[1:7]), c(1402, 192.468179188, 149.077192982, -1115.651118116, -44.744996795, -77.641518469, 8.032600837),
+               tolerance = 1e-10)
   expect_equal(x[["DGw_NO_PRT_N1"]], 0.295857 * (x[["Gw(F)_NO_PRT_N1"]] - x[["Gw(U)_NO_PRT_N1"]]))
   # Gs(F) = HP * A inherits the area difference (D038): JAR -9565.70.
   expect_equal(x[["Gs(F)_NO_PRT_N1"]], -9565.696518, tolerance = 0.15)
-  expect_equal(x[["DGs_NO_PRT_N1"]] - x[["Gs(F)_NO_PRT_N1"]], 7289.559334, tolerance = 1e-9)
+  # Gs(U) = HP * A^U and DGs = Gs(F) - Gs(U), with the unfolded areas of D066;
+  # with ProtDCal's areas Gs(U) is the JAR's -7289.559334.
+  hp <- pdc_residue_properties$HP[match(p$residues, pdc_aa1)]
+  expect_equal(x[["Gs(U)_NO_PRT_N1"]], sum(hp * pdc_residue_unfolded(p)), tolerance = 1e-12)
+  expect_equal(x[["DGs_NO_PRT_N1"]], x[["Gs(F)_NO_PRT_N1"]] - x[["Gs(U)_NO_PRT_N1"]], tolerance = 1e-12)
+  expect_equal(sum(hp * legacy), -7289.559334, tolerance = 1e-9)
   # The surface rule of the water indices is fixed at 5 % (D043): W(F) does
-  # not follow percent_area (JAR: 1479 at 25 % and 75 %), whereas wSp does.
+  # not follow percent_area, whereas wSp does.
   at <- function(...) unlist(pdc_calculate(path, c("W(F)_NO_PRT_N1", "wSp(None)_NO_PRT_N1"), settings = list(...))[1, -1L])
-  expect_identical(unname(at(percent_area = 25)[1]), 1479)
-  expect_identical(unname(at(percent_area = 75)[1]), 1479)
+  expect_identical(unname(at(percent_area = 25)[1]), 1402)
+  expect_identical(unname(at(percent_area = 75)[1]), 1402)
   expect_lt(at(percent_area = 75)[[2]], at(percent_area = 25)[[2]])
-  # dHSG is the distance (JAR: always 9.4 A, 1479 for any dHSG, D061).
-  expect_gt(at(dHSG = 10.6)[[1]], 1479)
-  expect_lt(at(dHSG = 7.6)[[1]], 1479)
+  # dHSG is the distance (JAR: always 9.4 A, D061).
+  expect_gt(at(dHSG = 10.6)[[1]], 1402)
+  expect_lt(at(dHSG = 7.6)[[1]], 1402)
 })
 
 test_that("ProtDCal 4.5 behaviour behind the legacy notes of D040, D041, D043 and D061", {
@@ -197,6 +224,6 @@ test_that("the non-polar area of every isolated residue type equals ProtDCal 4.0
     c(np = pdc_residue_areas(pdc_read_pdb(path)[[1L]])$nonpolar, DAnp = pdc_calculate(path, "DAnp_NO_PRT_N1")$DAnp_NO_PRT_N1)
   }, numeric(2)))
   k <- match(names(jar), pdc_aa3)
-  expect_equal(unname(got[, "np"] - jar), pdc_area_unfolded_np[k], tolerance = 1e-6)
-  expect_equal(unname(got[, "DAnp"]), unname(got[, "np"]) - pdc_unfolded_nonpolar[k], tolerance = 1e-8)
+  expect_equal(unname(got[, "np"] - jar), unname(pdc_constant("legacy", "area_unfolded_nonpolar")[k]), tolerance = 1e-6)
+  expect_equal(unname(got[, "DAnp"]), unname(got[, "np"] - pdc_unfolded_areas("nonpolar")[k]), tolerance = 1e-8)
 })

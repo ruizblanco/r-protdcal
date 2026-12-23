@@ -140,7 +140,7 @@ for (f in unique(vals$pdb)) {
   at <- pdc_read_pdb(file.path(pdb_dir, f))[[1L]]$structure$atoms
   h <- jar_hydrogens(at)
   xyz <- rbind(as.matrix(at[, c("x", "y", "z")]), h$xyz)
-  rad <- c(pdc_atom_radius(at$res_name, at$name, at$element), rep(1.2, nrow(h$xyz))) + pdc_surface_probe
+  rad <- c(pdc_atom_radius(at$res_name, at$name, at$element), rep(pdc_constant("surface", "radius_element")[["H"]], nrow(h$xyz))) + pdc_constant("surface", "probe")
   rs <- unique(at$residue)
   seqno <- as.character(at$res_seq[match(rs, at$residue)])
   type <- at$res_name[match(rs, at$residue)]

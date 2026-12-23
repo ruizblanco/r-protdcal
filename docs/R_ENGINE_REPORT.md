@@ -33,6 +33,7 @@ removed on 2026-12-22 (your decision): the values of 4.0 come from the JAR.
 | Shared input and grammar | `R/core-input.R`, `R/core-pdb.R`, `R/core-grammar.R`, `R/core-data.R` | FASTA, sequences, PDB (first model, first altLoc, chains, HELIX/SHEET/TURN); descriptor grammar and catalog; residue tables (GLN/GLU in place) |
 | Projects and IDL | `R/core-project.R` | `.proj` reading and writing (4.0 format and an annotated dialect), comprehensive template, expansion, IDL files |
 | R engine | `R/r-*.R` | 15 property indices, 146 TAE indices, `Gw(U)`, `Gs(U)`, `W(U)`, custom properties; modifiers `NO`, `AC`, `GR`, `KH`, `IB`, `ES`; residue, property, custom and structure groups; the 23 invariants; torsions, surface (`A`, `DA`, `DAnp`, `INT`, `SUP`, `wSp`, `W(F)`, `Gw(F)`, `Gs(F)`, `DGs`, `DGw`), energies (`HBd`, `wDHBd`, `DGel`, `DGLJ`, `DGtor`, `lnFD`, `Gc(F)`), contact indices with any weight, project functions; corrections registry |
+| Constants | `inst/constants/r-engine.yml`, `R/r-constants.R` | every fixed constant of the R engine's indices and functions, with unit and source, read and checked when the package loads; `pdc_constants()` lists them; results record the file's version and SHA-256 |
 | JAR engine | `R/jar-*.R` | `dev`'s wrapper (catalog, tags, files, specs, diagnostics, plan, workspace, run, output) and the plugin adapter `R/jar-backend.R` |
 
 ### 1.1 ProtDCal 4.5 replaces 4.0 (checkpoint R13)
@@ -186,7 +187,7 @@ and its IDL give identical values (tested), which the JAR does not guarantee
 | D038 | applied | The neighbour list drops the first atom of every grid box: accessible areas 6-10 % too large (R: every neighbour) |
 | D048 | applied | wDHBd, DGHBd: the bond search stops at the first bond of either kind (R: every bond; buried below 0.01 A^2, as the JAR) |
 | D057 | applied | DGpack, DGfold, DGscr: torsion constant twice, electrostatic term with r_i^2 (R: built from the indices DGtor and DGel) |
-| D066 | applied | DA, DAnp: folded residues exceed the unfolded areas (R: maximum exposure of the isolated model residue) |
+| D066 | applied | DA, DAnp: folded residues exceed the unfolded areas (R: maximum exposure of the isolated model residue, also for INT, SUP, wSp, the surface rule of W(F), Gw(F), DGw, and Gs(U), DGs) |
 
 No correction is open: D039, the last one, is decided (below).
 
@@ -223,6 +224,22 @@ Constants and rules recovered from the JAR where it differs from the help
 0.078953, k_conf RT 2.47815, W(F) gate, local contacts from separation 2) are
 used by the R engine; they are listed for your decision in section 6.
 
+All fixed constants of the R engine (energy constants, radii, hydrogen-bond
+geometry and energies, torsion classes, water counts and threshold, the
+unfolded areas, the weights of the project functions, and ProtDCal's own
+unfolded areas for comparison) are set in one file shipped with the package,
+`inst/constants/r-engine.yml`, each with its unit and source (help, SI,
+ProtDCal source, register entry). `R/r-constants.R` reads it when the
+package loads and stops on a malformed file (missing residue, non-finite
+value, unknown map key); the code reads the values with `pdc_constant()`.
+`pdc_constants()` lists them, and every result of the R engine records the
+file's version and SHA-256 (`attr(result, "engine")$constants`). Refitted
+constants (for example knp and kw for the unfolded areas of D066, or the
+weights of `DGfold`) are used by editing the file, with no code change
+(`test-r-constants.R`). The move changed no value: 66 of 83 descriptor
+columns of four structures are bit-identical before and after, and the other
+17 changed only through the unfolded areas (D066).
+
 ## 3. Agreement with ProtDCal 4.0
 
 `benchmarks/parity-r-engine.R` compares the R engine with the JAR value by
@@ -234,17 +251,19 @@ the chain-B structure 2CI2; every structure index, weights `None`, `HP`, `Mw`,
 the correction that explains a difference, if any; values and a per-index
 summary are written to `.local/parity/`.
 
-**Result: 172,152 values. 69,029 are labelled with an applied correction
-(D018 42,028, with `ECI`, `Pt` and `DGel`; D016/D017 15,568; D001 5,608;
-D032 1,320; D029 1,188; D028 972; D038 540 for `A`, `Gs(F)`, `DGs`; D024 523;
-D066 360 for `DA`, `DAnp`; D050 240; D052 240; D034 210; D048 180 for
-`wDHBd`; D003 52). D028, D029, D003 and D024 are labelled only where the data trigger
+**Result: 172,152 values. 74,635 are labelled with an applied correction
+(D018 42,028, with `ECI`, `Pt` and `DGel`; D016/D017 15,568; D066 6,294 for
+`DA`, `DAnp`, `W(F)`, `Gw(F)`, `DGw`, `wSp`, `Gs(U)`, `DGs` and the `INT`
+groups; D001 5,608; D032 1,320; D029 1,188; D028 972; D024 429; D038 360 for
+`A`, `Gs(F)`; D050 240; D052 240; D048 180 for `wDHBd`; D034 156; D003 52). D028, D029, D003 and D024 are labelled only where the data trigger
 them (`GR` with neighbours summing to exactly 1, `IB` with a zero sum, `G` of
 an all-zero group, `G` with the JAR's magnitude and the other sign); 91.7 % of the D001 values still equal the JAR's (the maximum alone in
-the last bin). Of the 103,123 values no correction touches, 99.82 % are
-exact (relative difference ≤ 1e-9) and 99.90 % within 1 %.** (Rerun on
-2026-12-23 after D038, D048 and D066 were decided, which now label the area
-indices and `wDHBd`; before, 104,113 comparable values, 99.02 % exact. On
+the last bin). Of the 97,517 values no correction touches, 99.99 % are
+exact (relative difference ≤ 1e-9); the 12 others are `HBd` of 1BNI_A (two
+borderline bonds, D056).** (Rerun on 2026-12-23 after the unfolded areas of
+D066 were extended to every index that uses them and the constants moved to
+the constants file; before, 103,123 comparable values, 99.82 % exact. After
+D038, D048 and D066 were first decided: 104,113 comparable values, 99.02 % exact. On
 2026-12-22 after the revised D024, 104,636 comparable values, 99.02 % exact. After the fourth round of decisions the information-content
 values, almost all exact before, are now labelled D001. Before the first
 round, with the JAR's columns, `ECI` and `Pt` were exact everywhere and
@@ -252,11 +271,11 @@ round, with the JAR's columns, `ECI` and `Pt` were exact everywhere and
 
 | Agreement (values without corrections) | Indices |
 |---|---|
-| exact everywhere | `Mw`, `ISA`, `Xi`, `Ap`, `Gs(U)`, `Gw(U)`, `W(U)`; every contact index (`wNc`, `wCO`, `wLCO`, `wCTP`, `wFLC`, `wNLC`, `wR2`; `wCLQ` and `wRWCO` are corrected) with every weight; torsion classes `wPhi*`, `wPsi*`; `Gw(F)`, `DGw` |
+| exact everywhere | `Mw`, `ISA`, `Xi`, `Ap`, `Gw(U)`, `W(U)`; every contact index (`wNc`, `wCO`, `wLCO`, `wCTP`, `wFLC`, `wNLC`, `wR2`; `wCLQ` and `wRWCO` are corrected) with every weight; torsion classes `wPhi*`, `wPsi*`; `DGLJ`, `DGtor`, `lnFD`, `Phi`, `Psi` on every group but `INT` (D066) |
 | exact except named cases (≥ 99.7 %) | `HP`, `DHf`, `L1-9`, TAE indices: `CV` and `DE` of groups whose values are all equal (the JAR's variance is rounding noise there), `IB` next to zero values (D029) |
-| 95-99.5 % | `DGLJ`, `DGtor`, `lnFD`, `Phi`, `Psi` (exact on `PRT` and secondary-structure groups, differ on `INT` groups, whose membership follows the areas, D038) |
-| follow the areas (D038) | `HBd` 89 %, `W(F)` 82 %, `wSp` 87 % (residues near the surface threshold); `A`, `Gs(F)`, `DGs` approximate (typically 7-12 % for `A`) |
-| corrected | `DA`, `DAnp` (D066: unfolded areas of maximum exposure, about twice the JAR's), `wDHBd` (D048) |
+| 99 % | `HBd` (two borderline bonds of 1BNI_A, hydrogen positions, D056) |
+| follow the areas (D038) | `A`, `Gs(F)` approximate (typically 7-12 % for `A`) |
+| corrected | `DA`, `DAnp`, `INT`, `wSp`, `W(F)`, `Gw(F)`, `DGw`, `Gs(U)`, `DGs` (D066: unfolded areas of maximum exposure, 1.6-3.1 times the JAR's), `wDHBd` (D048) |
 
 The project functions are compared in `tests/testthat/test-r-energy.R` (D049):
 `DGconf` exact; `DGwat` with the 4.0 constant but the unfolded areas of
@@ -343,7 +362,14 @@ from residue numbers, as the JAR) is followed by the R engine.
 D045 (kel and the radius), D046 (kLJ), D051
 (local contacts), D049 (the scale of `DGpack` and the weights of `DGfold`:
 the JAR's 0.010238 and -0.080165 or the help's w1, w2, w3; the model of
-`ln(kf)`).
+`ln(kf)`). The SI of the ProtDCal article gives the JAR's weights (α1 =
+−0.08016, α2 = γ = 0.01024, no constant term); the help's w1, w2, w3 belong
+to a different parameter set (its kLJ and kel differ by factors 2.78 and
+45.3) and have the opposite sign on `DGconf` + `DGwat`. The R engine combines
+the JAR's term constants with the help's weights, which neither set was
+fitted with (comparison in `docs/tables/sm05-functions.Rmd`). Switching to
+the JAR's and SI's weights is an edit of the constants file. knp and kw are
+not refitted to the unfolded areas of D066 (no data at hand).
 
 **Package structure**: approve merging with the two-engine layout (M1) and the
 order of the migration steps M2-M8 in `ARCHITECTURE.md`, in particular one
@@ -381,11 +407,12 @@ should be fixed in a 4.5.x release.
 | `test-r-engine-parity.R` | sequence indices, custom properties, groups and settings against the JAR | yes |
 | `test-r-structure.R` | PDB reading, chains (D032, D033), secondary structure (D034), torsions; JAR comparison on nine structures | partly (example data) |
 | `test-r-surface.R` | radii, isolated residues (exact), non-polar areas of all 20 residue types, `DA`/`DAnp`/polar difference never positive (D066), file hydrogens, OXT, old element columns, `INT`/`SUP`/`wSp`, `W(F)`, `Gw(F)`, `DGw` | no |
+| `test-r-constants.R` | the constants file: complete, sources given, residue codes N and Y kept, malformed files refused, an edited file changes the values, provenance in the result | no |
 | `test-r-energy.R` | `HBd`, `DGel`, `DGLJ`, `DGtor`, `lnFD` exact, chain B = chain A, `Gc(F)`, `wDHBd`, functions | no |
 | `test-r-contacts.R` | every contact index and weight, corrections D036/D050/D052, chains and residue numbers (D062, D063) | no |
 | `test-jar-*.R` | `dev`'s tests of the JAR wrapper, unchanged | partly |
 
-Full suite (`bash .local/suite.sh`, JAR engine ProtDCal 4.5 required): 29 files,
-223 blocks, 6,334 expectations passed, none failed or skipped (after D038, D039, D048, D049, D057 and D066, 2026-12-23).
+Full suite (`bash .local/suite.sh`, JAR engine ProtDCal 4.5 required): 30 files,
+227 blocks, 6,375 expectations passed, none failed or skipped (after the constants file and D066 for every use of the unfolded areas, 2026-12-23).
 `R CMD check`: one NOTE about the License field, inherited from `dev` (tests inside
-the check: 6,095 passed, 2 skipped where the JAR or the example data are needed).
+the check: 6,354 passed, 2 skipped where the JAR or the example data are needed).

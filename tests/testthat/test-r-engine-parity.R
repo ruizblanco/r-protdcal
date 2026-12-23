@@ -90,7 +90,8 @@ test_that("values equal ProtDCal 4.0 for sequence descriptors without correction
   sequences <- parity_sequences(c(1, 4, 5, 7, 12, 30, 78, 150), seed = 1)
   invariants <- c("N1", "N2", "N3", "Ar", "P2", "P3", "M", "G", "V", "CV", "Q3", "RA", "MN", "Q1", "MX", "DE",
                   "Q2", "I50")
-  tags <- parity_tags(c("Mw", "HP", "ISA", "Ap", "L1-9", "DHf", "Xi", "Gw(U)", "Gs(U)", "W(U)", "SIK", "EP3", "Energy"),
+  # Gs(U) is left out: the R engine uses the unfolded areas of D066 (next test).
+  tags <- parity_tags(c("Mw", "HP", "ISA", "Ap", "L1-9", "DHf", "Xi", "Gw(U)", "W(U)", "SIK", "EP3", "Energy"),
                       c("NO", "AC1", "AC3", "GR2", "KH3", "IB", "ES"),
                       c("PRT", "AHR", "NPR", "PCR", "NCR", "UFR", "PLR", "BSR", "ARM", "ALA", "LYS"), invariants)
   cmp <- parity_compare(sequences, tags)
@@ -116,6 +117,22 @@ test_that("values equal ProtDCal 4.0 for sequence descriptors without correction
   expect_identical(bad_tags[!known], character())
   # D003, D007, D024 and D028 are identified exactly; D029 stays rare.
   expect_lt(sum(known & !short & !unit_sum & !all_zero & !g_sign), 0.01 * length(tags) * length(sequences))
+})
+
+test_that("Gs(U) is HP times the unfolded area: ProtDCal's own areas in the JAR, those of D066 in R", {
+  skip_if_not(oracle_available(), "ProtDCal JAR not configured")
+  sequences <- parity_sequences(c(1, 12, 78), seed = 3)
+  tags <- c("Gs(U)_NO_PRT_N1", "Gs(U)_NO_PRT_MX")
+  jar <- oracle_idl(list(a = tags), sequences = sequences)$tables$a
+  r <- pdc_calculate(sequences, tags)
+  hp <- stats::setNames(pdc_residue_properties$HP, pdc_aa1)
+  for (id in names(sequences)) {
+    aa <- strsplit(sequences[[id]], "")[[1L]]
+    legacy <- unname(hp[aa] * pdc_constant("legacy", "area_unfolded")[aa])
+    new <- unname(hp[aa] * pdc_unfolded_areas("total")[aa])
+    expect_equal(unname(jar[id, tags]), c(sum(legacy), max(legacy)), tolerance = 1e-9, info = id)
+    expect_equal(unname(unlist(r[r$id == id, tags])), c(sum(new), max(new)), tolerance = 1e-12, info = id)
+  }
 })
 
 test_that("information content differs from ProtDCal 4.0 only by its bins (D001)", {

@@ -19,14 +19,14 @@ Imports:
     parallel,
     processx,
     stats,
-    utils
+    utils,
+    yaml
 Suggests:
     covr,
     devtools,
     pkgload,
     testthat (>= 3.0.0),
     withr,
-    yaml,
     zip
 Config/testthat/edition: 3
 Config/testthat/parallel: true

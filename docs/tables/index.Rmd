@@ -26,6 +26,12 @@ Conventions:
   never change its values.
 - Identifiers such as D017 refer to the register of discrepancies,
   `docs/ENGINE_DISCREPANCIES.md`, which gives the evidence for each.
+- **Constants:** every fixed constant of the R engine's indices and functions
+  (energy constants, radii, hydrogen-bond geometry, unfolded areas, the
+  weights of the project functions) is set in one file of the package,
+  `inst/constants/r-engine.yml`, with its unit and source;
+  `pdc_constants()` lists them. Refitted constants are used by editing that
+  file, and every result records its version and SHA-256.
 - General rules decided by the author: a modifier that cannot be applied to
   a residue returns its unmodified value; residue-level forms of published
   formulas sum to the published value over the protein (see SM-10).
@@ -52,11 +58,11 @@ rendered (`Rscript docs/tables/render.R`, output in `docs/tables/_html`).
 
 | SI table | Subject | Document | Register entries to agree on |
 |---|---|---|---|
-| SM-1 | 3D thermodynamic indices (`HBd`, `W(F)`, `Gw(F)`, `Gs(F)`, `DGw`, `DGs`, `DGel`, `DGLJ`, `DGtor`, `Gc(F)`) | [sm01-thermodynamic](sm01-thermodynamic.html) (water indices, unpaired backbone hydrogen bonds so far) | D043, D064, D065 decided (the legacy engine is intended); D048, D061 decided (corrected); D042, D044-D046, D056 to do |
-| SM-2 | Thermodynamic indices of sequences | to do | none known; `W(U)`, `Gw(U)`, `Gs(U)` agree with the legacy engine |
+| SM-1 | 3D thermodynamic indices (`HBd`, `W(F)`, `Gw(F)`, `Gs(F)`, `DGw`, `DGs`, `DGel`, `DGLJ`, `DGtor`, `Gc(F)`) | [sm01-thermodynamic](sm01-thermodynamic.html) (water indices, unpaired backbone hydrogen bonds so far) | D043, D064, D065 decided (the legacy engine is intended); D048, D061, D066 decided (corrected: unfolded areas of maximum exposure); D042, D044-D046, D056 to do |
+| SM-2 | Thermodynamic indices of sequences | to do | D066 decided (corrected): `Gs(U)` uses the unfolded areas of maximum exposure; `W(U)` and `Gw(U)` agree with the legacy engine |
 | SM-3 | Topographic indices (areas `A`, `Anp`; contact indices; torsion classes; `lnFD`; `wSp`, `wDHBd`) | [sm03-topographic](sm03-topographic.html) (areas, contacts, `wCO`, torsion classes so far) | D039 decided (the legacy engine's sign); D038, D066 decided (corrected); D035 decided (the legacy engine is intended); D036 decided (formula as the legacy engine, project runs corrected); D062 decided (corrected); D063 documented; D047 decided (the engine and the SI); D037, D050-D053, D056, D059 to do |
 | SM-4 | Residue properties | [sm04-residue-properties](sm04-residue-properties.html) | D018, D013 decided |
-| SM-5 | Thermodynamic and kinetic models (project functions) | [sm05-functions](sm05-functions.html) | D049 decided in part (`DGpack` the full packing term; constants to do); D057 decided (corrected) |
+| SM-5 | Thermodynamic and kinetic models (project functions) | [sm05-functions](sm05-functions.html) | D049 decided in part (`DGpack` the full packing term; the weights to do: help or legacy engine and SI, compared on the page); D057 decided (corrected) |
 | SM-6 | Norms `N1`, `N2`, `N3` | [sm06-norms](sm06-norms.html) | D015 decided (the legacy engine is intended) |
 | SM-7 | Means `Ar`, `P2`, `P3`, `G`, `M` | [sm07-means](sm07-means.html) | D003, D024 decided (corrected); D002, D011 decided (the legacy engine is intended, documentation corrected) |
 | SM-8 | Statistical invariants | [sm08-statistical-invariants](sm08-statistical-invariants.html) | D016, D017, D027, D060 decided; D019, D020 documented |

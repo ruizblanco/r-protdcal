@@ -94,7 +94,7 @@ structure_models <- function(path) {
 }
 
 model_areas <- function(m, xyz = m$xyz, tess) {
-  radius <- pdc_atom_radius(rep(m$res_name, length(m$name)), m$name, m$element) + pdc_surface_probe
+  radius <- pdc_atom_radius(rep(m$res_name, length(m$name)), m$name, m$element) + pdc_constant("surface", "probe")
   a <- pdc_atom_areas(xyz, radius, tess)
   polar <- m$element %in% c("N", "O", "H")
   c(nonpolar = sum(a[!polar]), polar = sum(a[polar]))
@@ -194,10 +194,12 @@ result <- data.frame(
   residues = as.vector(table(factor(type, levels = aa))),
   searched = as.vector(table(factor(type[pick], levels = aa))))
 result$total <- result$nonpolar + result$polar
-result$legacy_total <- pdc_area_unfolded
+result$legacy_total <- unname(pdc_constant("legacy", "area_unfolded"))
 utils::write.csv(result, "data-raw/unfolded-areas.csv", row.names = FALSE)
 print(result, digits = 6)
-# Rounded up, so that no residue can exceed the stored values.
-literal <- function(x) paste(formatC(ceiling(x * 1e4) / 1e4, format = "f", digits = 4), collapse = ", ")
-cat("\npdc_unfolded_nonpolar <- c(", literal(result$nonpolar), ")\n", sep = "")
-cat("pdc_unfolded_polar <- c(", literal(result$polar), ")\n", sep = "")
+# Rounded up, so that no residue can exceed the stored values: the `value`
+# lines of unfolded_state/nonpolar and unfolded_state/polar in the constants
+# file (inst/constants/r-engine.yml).
+yaml_map <- function(x) paste0("{", paste0(aa, ": ", format(ceiling(x * 1e4) / 1e4, digits = 10, trim = TRUE), collapse = ", "), "}")
+cat("\nunfolded_state/nonpolar  value:", yaml_map(result$nonpolar), "\n")
+cat("unfolded_state/polar     value:", yaml_map(result$polar), "\n")
