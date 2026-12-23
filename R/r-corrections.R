@@ -13,7 +13,7 @@
 pdc_correction_registry <- data.frame(
   id = c("D018", "D016", "D017", "D027", "D026", "D032", "D033", "D034", "D040", "D044", "D050", "D052",
          "D007", "D028", "D029", "D001", "D003", "D058", "D024", "D030", "D041", "D061", "D036", "D062",
-         "D039"),
+         "D038", "D048", "D057", "D066"),
   subject = c(
     "GLN and GLU values exchanged in IP, Pa, Pb, Z1, Z2, Z3, ECI; Pt of unknown source (Levitt LEVM780103 used)",
     "Skewness S divides by n(n - 2) instead of (n - 1)(n - 2)",
@@ -39,8 +39,11 @@ pdc_correction_registry <- data.frame(
     "dHSG has no effect: W(F), Gw(F) and DGw always use 9.4 A (R: the distance dHSG)",
     "wCO gives no values in project runs (R: the values of IDL runs)",
     "Contacts between chains are ignored (R: allowed, TopDist the shorter of the two chain orders)",
-    "DA and DAnp are A - A(unfolded); the help describes A(unfolded) - A"),
-  status = c(rep("applied", 24), rep("open", 1)),
+    "The neighbour list drops the first atom of every grid box: accessible areas too large (R: every neighbour)",
+    "wDHBd, DGHBd: the bond search stops at the first bond of either kind (R: every bond searched)",
+    "DGpack, DGfold, DGscr: torsion constant applied twice, electrostatic term with r_i^2 (R: the indices DGtor and DGel)",
+    "DA, DAnp: folded residues exceed the unfolded areas (R: maximum exposure of the isolated model residue)"),
+  status = rep("applied", 28),
   stringsAsFactors = FALSE)
 
 pdc_open_corrections <- pdc_correction_registry$id[pdc_correction_registry$status == "open"]
@@ -52,6 +55,7 @@ pdc_decided_as_engine <- c(D002 = "options field 2 is the geometric and field 3 
                            D005 = "each KH segment contributes the square root of its geometric mean",
                            D006 = "IB has the factor (N - 1)/2: each pair is counted for both residues",
                            D011 = "Ar is the arithmetic and M the harmonic mean",
+                           D039 = "DA and DAnp are folded minus unfolded area, never positive; non-polar = C and S atoms, the amide hydrogen is polar",
                            D035 = "irregular torsion class = every angle neither helix nor sheet; weight = product over the two residues of the angle",
                            D015 = "N1 and N3 sum signed values; N3 is the signed cube root",
                            D043 = "water indices: superficial = area (two decimals) above a fixed 5 % of the unfolded area, for residue i and its neighbours",
@@ -71,7 +75,7 @@ pdc_decided_as_engine <- c(D002 = "options field 2 is the geometric and field 3 
 #' available through the JAR engine.
 #'
 #' @param corrections Optional named logical vector that switches open
-#'   corrections on, for example `c(D039 = TRUE)`.
+#'   corrections on, by identifier (none is open at present).
 #' @return A data frame with one row per error and a column `applied`.
 #' @export
 pdc_corrections <- function(corrections = NULL) {
@@ -87,7 +91,7 @@ pdc_resolve_corrections <- function(corrections = NULL) {
   applied <- stats::setNames(rep(FALSE, length(pdc_open_corrections)), pdc_open_corrections)
   if (is.null(corrections)) return(applied)
   if (!is.logical(corrections) || anyNA(corrections) || is.null(names(corrections)) || anyDuplicated(names(corrections))) {
-    pdc_abort("`corrections` must be a named logical vector, for example c(D039 = TRUE).",
+    pdc_abort("`corrections` must be a named logical vector of open corrections, by identifier.",
               class = "protdcal_invalid_argument", argument = "corrections")
   }
   fixed <- intersect(names(corrections), pdc_correction_registry$id[pdc_correction_registry$status == "applied"])
@@ -105,7 +109,7 @@ pdc_resolve_corrections <- function(corrections = NULL) {
   unknown <- setdiff(names(corrections), pdc_open_corrections)
   if (length(unknown)) {
     pdc_abort(sprintf("Unknown corrections: %s. Open corrections: %s.", paste(unknown, collapse = ", "),
-                      paste(pdc_open_corrections, collapse = ", ")),
+                      if (length(pdc_open_corrections)) paste(pdc_open_corrections, collapse = ", ") else "none"),
               class = "protdcal_invalid_argument", argument = "corrections")
   }
   applied[names(corrections)] <- corrections

@@ -288,27 +288,21 @@ test_that("modifiers act on each chain separately (D058)", {
   expect_equal(unname(got), unname(colSums(as.matrix(pdc_calculate(halves, tags)[, -1L]))))
 })
 
-test_that("opt-in corrections change only their own descriptors", {
-  seqs <- c(a = "MKTAYIAKQRQISFVKSHFSRQ", b = "ACDEFGHIKLMNPQRSTVWY")
-  tags <- c("Mw_KH3_PRT_N1", "Mw_IB_PRT_N1", "Z1_NO_PRT_N1", "Z1_NO_PRT_N3", "Mw_NO_PRT_MI7", "Mw_AC12_PRT_N1", "Mw_NO_PRT_Ar",
-            "Mw_NO_tail_N1")
-  groups <- list(tail = c(18, 25))
-  base <- pdc_calculate(seqs, tags, groups = groups)
-  changed <- function(id) {
-    other <- pdc_calculate(seqs, tags, engine = pdc_engine_r(stats::setNames(TRUE, id)), groups = groups)
-    names(base)[-1L][vapply(names(base)[-1L], function(t) !isTRUE(all.equal(base[[t]], other[[t]])), logical(1))]
-  }
-  expect_identical(changed("D039"), character())  # structures only
+test_that("decided corrections have no switch; confirmed ones are always applied", {
+  # No correction is open: every registered one is applied.
+  expect_identical(pdc_open_corrections, character())
   # Decided as ProtDCal's behaviour: no switch.
-  for (id in c("D002", "D004", "D005", "D006", "D011", "D015", "D035", "D043", "D047", "D060", "D064", "D065")) {
+  for (id in c("D002", "D004", "D005", "D006", "D011", "D015", "D035", "D039", "D043", "D047", "D060", "D064", "D065")) {
     expect_error(pdc_engine_r(stats::setNames(TRUE, id)), "decided by the author", class = "protdcal_invalid_argument")
   }
   expect_error(pdc_corrections(c(D999 = TRUE)), "Unknown corrections", class = "protdcal_invalid_argument")
-  for (id in c("D017", "D001", "D003", "D058", "D024", "D030", "D040", "D041", "D061", "D036", "D062")) {
+  for (id in c("D017", "D001", "D003", "D058", "D024", "D030", "D040", "D041", "D061", "D036", "D062",
+               "D038", "D048", "D057", "D066")) {
     expect_error(pdc_engine_r(stats::setNames(FALSE, id)), "always corrected", class = "protdcal_invalid_argument")
   }
-  registry <- pdc_corrections(c(D039 = TRUE))
-  expect_identical(registry$applied, registry$status == "applied" | registry$id == "D039")
+  expect_error(pdc_engine_r(c(D999 = TRUE)), "Open corrections: none", class = "protdcal_invalid_argument")
+  registry <- pdc_corrections()
+  expect_true(all(registry$applied & registry$status == "applied"))
 })
 
 test_that("custom properties and groups are validated and used", {

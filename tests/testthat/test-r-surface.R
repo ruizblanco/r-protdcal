@@ -13,7 +13,7 @@ isolated_residue <- function(res, atoms) {
   path
 }
 
-test_that("isolated residues give the JAR's A, DA and DAnp exactly", {
+test_that("isolated atoms give the JAR's A exactly; DA uses the unfolded areas of maximum exposure (D066)", {
   # JAR: A, DA, DAnp (DA = A - A(unfolded) in 4.0).
   jar <- list(GLY = c(561.842430168, 492.719101558, 213.225659794), ALA = c(698.690206158, 595.501268358, 315.778426265),
               SER = c(797.210551775, 684.636154575, 337.094040225), CYS = c(827.369841249, 698.378038749, 410.087383176),
@@ -21,8 +21,12 @@ test_that("isolated residues give the JAR's A, DA and DAnp exactly", {
   side <- list(GLY = character(), ALA = "CB", SER = c("CB", "OG"), CYS = c("CB", "SG"), LYS = c("CB", "CG", "CD", "CE", "NZ"))
   for (res in names(jar)) {
     path <- isolated_residue(res, c("N", "CA", "C", "O", side[[res]]))
-    got <- unlist(pdc_calculate(path, c("A_NO_PRT_N1", "DA_NO_PRT_N1", "DAnp_NO_PRT_N1"))[1, -1L])
-    expect_equal(unname(got), jar[[res]], tolerance = 1e-8, info = res)
+    got <- unname(unlist(pdc_calculate(path, c("A_NO_PRT_N1", "DA_NO_PRT_N1", "DAnp_NO_PRT_N1"))[1, -1L]))
+    k <- match(res, pdc_aa3)
+    expect_equal(got[[1L]], jar[[res]][[1L]], tolerance = 1e-8, info = res)
+    expect_equal(got[[2L]], got[[1L]] - pdc_unfolded_total[[k]], tolerance = 1e-8, info = res)
+    # The legacy table of unfolded areas is A - DA of ProtDCal.
+    expect_equal(jar[[res]][[1L]] - jar[[res]][[2L]], pdc_area_unfolded[[k]], tolerance = 1e-6, info = res)
   }
   # Single atoms: 4 pi (r + 1.4)^2 with the JAR's radii (backbone C 1.7, CA 1.9).
   for (atom in list(c("N", 3.1), c("CA", 3.3), c("C", 3.1), c("O", 2.8), c("CB", 3.3))) {
@@ -69,11 +73,56 @@ test_that("surface groups and indices on 1UBQ", {
   alone <- vapply(tags, function(t) pdc_calculate(path, t, properties = one)[[t]], numeric(1))
   expect_identical(together, alone)
   expect_identical(unname(together[c(TRUE, FALSE)] + together[c(FALSE, TRUE)]), c(76, 76, 76))
-  # D039: DA changes sign when the opt-in correction is on.
-  da <- function(...) pdc_calculate(path, "DA_NO_PRT_N1", ...)$DA_NO_PRT_N1
-  expect_equal(da(engine = pdc_engine_r(c(D039 = TRUE))), -da())
   # The JAR gives 5224.16 for A (about 9 % more, D038).
   expect_equal(x$A_NO_PRT_N1, 5224.161, tolerance = 0.12)
+})
+
+test_that("DA, DAnp and the polar difference are never positive (D066)", {
+  path <- testthat::test_path("fixtures", "1UBQ.pdb")
+  p <- pdc_read_pdb(path)[[1L]]
+  a <- pdc_residue_areas(p)
+  k <- match(p$residues, pdc_aa1)
+  expect_equal(pdc_unfolded_total, pdc_unfolded_nonpolar + pdc_unfolded_polar)
+  expect_true(all(a$total <= pdc_unfolded_total[k]))
+  expect_true(all(a$nonpolar <= pdc_unfolded_nonpolar[k]))
+  expect_true(all(a$total - a$nonpolar <= pdc_unfolded_polar[k]))
+  x <- pdc_calculate(path, c("DA_NO_PRT_MX", "DAnp_NO_PRT_MX"))
+  expect_true(x$DA_NO_PRT_MX < 0 && x$DAnp_NO_PRT_MX < 0)
+  # The legacy table is exceeded by some residues of 1UBQ.
+  expect_gt(sum(a$total > pdc_area_unfolded[k]) + sum(a$total - a$nonpolar > (pdc_area_unfolded - pdc_area_unfolded_np)[k]), 0L)
+})
+
+test_that("areas: one amide hydrogen per residue but proline, file hydrogens and OXT left out", {
+  path <- testthat::test_path("fixtures", "1UBQ.pdb")
+  base <- pdc_residue_areas(pdc_read_pdb(path)[[1L]])
+  lines <- readLines(path)
+  atom <- which(startsWith(lines, "ATOM  "))
+  # Old files carry a record serial in columns 73-80, not an element.
+  old <- lines
+  old[atom] <- paste0(substr(formatC(old[atom], width = -80L), 1L, 72L), sprintf("1UBQ%04d", seq_along(atom)))
+  # Explicit hydrogens in the file change nothing.
+  n_atoms <- atom[substr(lines[atom], 13L, 16L) == " N  "]
+  h <- vapply(n_atoms, function(i) {
+    x <- as.numeric(substring(lines[i], c(31L, 39L, 47L), c(38L, 46L, 54L))) + c(0.6, 0.6, 0.5)
+    paste0(substr(lines[i], 1L, 12L), " H  ", substr(lines[i], 17L, 30L), sprintf("%8.3f%8.3f%8.3f", x[1], x[2], x[3]),
+           "  1.00  0.00           H")
+  }, "")
+  with_h <- unlist(lapply(seq_along(lines), function(i) c(lines[i], h[match(i, n_atoms)][!is.na(match(i, n_atoms))])))
+  for (variant in list(old, with_h)) {
+    file <- file.path(tempfile(), "1UBQ.pdb")
+    dir.create(dirname(file))
+    writeLines(variant, file)
+    got <- pdc_residue_areas(pdc_read_pdb(file)[[1L]])
+    expect_equal(got$total, base$total, tolerance = 1e-12)
+    expect_equal(got$nonpolar, base$nonpolar, tolerance = 1e-12)
+  }
+  # Proline gets no amide hydrogen (D064); OXT is not part of residue 76.
+  p <- pdc_read_pdb(path)[[1L]]
+  expect_false(any(pdc_amide_hydrogens(p)$residue %in% which(p$residues == "P")))
+  no_oxt <- file.path(tempfile(), "1UBQ.pdb")
+  dir.create(dirname(no_oxt))
+  writeLines(lines[!grepl("^ATOM.{8} OXT", lines)], no_oxt)
+  expect_lt(base$total[76L], pdc_residue_areas(pdc_read_pdb(no_oxt)[[1L]])$total[76L])
 })
 
 test_that("water and interfacial indices of the folded state (1UBQ, JAR values)", {
@@ -128,8 +177,9 @@ test_that("ProtDCal 4.5 behaviour behind the legacy notes of D040, D041, D043 an
   expect_identical(c(w("5.0", "9.4"), w("25.0", "9.4"), w("5.0", "7.6")), rep(1479, 3))
 })
 
-test_that("DAnp of every isolated residue type equals ProtDCal 4.0", {
-  # JAR: DAnp of each residue type with its atoms 50 A apart.
+test_that("the non-polar area of every isolated residue type equals ProtDCal 4.0", {
+  # JAR: DAnp of each residue type with its atoms 50 A apart; the non-polar
+  # area of the R engine minus it is the legacy unfolded non-polar area.
   jar <- c(GLY = 213.225660, ALA = 315.778426, SER = 337.094040, CYS = 410.087383, THR = 447.487173, VAL = 543.848917,
            LEU = 648.975433, ILE = 652.569183, MET = 616.075479, PRO = 560.261941, PHE = 1034.008716, TYR = 1049.728168,
            TRP = 1301.959069, HIS = 690.863953, LYS = 677.494943, ARG = 703.918878, ASP = 461.374147, GLU = 573.035331,
@@ -142,8 +192,11 @@ test_that("DAnp of every isolated residue type equals ProtDCal 4.0", {
                LYS = c("CB", "CG", "CD", "CE", "NZ"), ARG = c("CB", "CG", "CD", "NE", "CZ", "NH1", "NH2"),
                ASP = c("CB", "CG", "OD1", "OD2"), GLU = c("CB", "CG", "CD", "OE1", "OE2"), ASN = c("CB", "CG", "OD1", "ND2"),
                GLN = c("CB", "CG", "CD", "OE1", "NE2"))
-  got <- vapply(names(jar), function(res) {
-    pdc_calculate(isolated_residue(res, c("N", "CA", "C", "O", side[[res]])), "DAnp_NO_PRT_N1")$DAnp_NO_PRT_N1
-  }, numeric(1))
-  expect_equal(got, jar, tolerance = 1e-8)
+  got <- t(vapply(names(jar), function(res) {
+    path <- isolated_residue(res, c("N", "CA", "C", "O", side[[res]]))
+    c(np = pdc_residue_areas(pdc_read_pdb(path)[[1L]])$nonpolar, DAnp = pdc_calculate(path, "DAnp_NO_PRT_N1")$DAnp_NO_PRT_N1)
+  }, numeric(2)))
+  k <- match(names(jar), pdc_aa3)
+  expect_equal(unname(got[, "np"] - jar), pdc_area_unfolded_np[k], tolerance = 1e-6)
+  expect_equal(unname(got[, "DAnp"]), unname(got[, "np"]) - pdc_unfolded_nonpolar[k], tolerance = 1e-8)
 })

@@ -16,8 +16,9 @@ ubq <- normalizePath(file.path("..", "..", "tests", "testthat", "fixtures", "1UB
 
 Topographic indices describe a residue by its place in the 3D structure:
 solvent-accessible areas, contacts with other residues and backbone torsion
-angles. They need a structure (PDB input). This draft covers contacts and the
-contact order `wCO`, and the torsion-angle classes; the other indices of
+angles. They need a structure (PDB input). This draft covers the accessible
+areas, contacts and the contact order `wCO`, and the torsion-angle classes;
+the other indices of
 Table SM-3 follow as their register entries are agreed (see the end of the
 page).
 
@@ -25,6 +26,128 @@ All definitions are those of the R engine (`pdc_engine_r()`). Where the
 legacy engine (the ProtDCal JAR, versions 4.0 and 4.5) or its help pages say
 something else, a note says so. The identifiers (D035, ...) refer to the
 register `docs/ENGINE_DISCREPANCIES.md`.
+
+## Accessible areas and the unfolded state: `A`, `DA`, `DAnp` (D038, D039, D066)
+
+::: {.decision}
+**Decision (2026-12-23).** The unfolded state is the state of maximum
+exposure, so the folded minus the unfolded area can never be positive, for
+the total area and for its non-polar and polar parts. `DA` and `DAnp` keep
+the sign of the legacy engine (D039). Their unfolded areas are those of the
+isolated model residue -NH-CHR-CO- in its most exposed conformation (D066).
+Every neighbouring atom buries the surface (D038, corrected).
+:::
+
+### Accessible area `A`
+
+The accessible area of an atom is that of a sphere of radius $r + 1.4$ Å
+(probe 1.4 Å) not inside the sphere of any other atom, measured on 3,840
+test points per atom (an icosahedron subdivided three times). The radii are
+those of the legacy engine:
+
+```{r radii}
+md_table(data.frame(
+  Atom = c("C (aliphatic and aromatic)", "C (backbone, ARG CZ, ASN CG, ASP CG, GLN CD, GLU CD)", "TYR CZ", "N", "O", "S",
+           "amide H"),
+  `r (Å)` = num(c(1.9, 1.7, 1.8, 1.7, 1.4, 1.8, 1.2)), check.names = FALSE))
+```
+
+A residue is its heavy atoms plus one amide hydrogen, placed at N plus the
+C=O vector of the previous residue, about 1.2 Å from N (none for proline,
+which has no N-H; the first residue of a chain uses its own C=O). Hydrogens in the file are left out. The terminal OXT buries its
+neighbours but is not part of the residue's area. $A_i$ is the sum over the
+atoms of residue $i$; its non-polar part $A^{np}_i$ sums the C and S atoms,
+its polar part $A^{p}_i = A_i - A^{np}_i$ the N, O and the amide H.
+
+### `DA` and `DAnp`
+
+$$
+\Delta A_i = A_i - A^U_{t(i)}, \qquad
+\Delta A^{np}_i = A^{np}_i - A^{U,np}_{t(i)}, \qquad
+A^U_t = A^{U,np}_t + A^{U,p}_t ,
+$$
+
+with $t(i)$ the type of residue $i$. The polar difference
+$\Delta A_i - \Delta A^{np}_i = A^p_i - A^{U,p}_{t(i)}$ is never positive either.
+
+### The unfolded areas
+
+The model residue of type $t$ is -NH-CHR-CO- in isolation: the heavy atoms
+without the terminal hydroxyl, and one amide hydrogen (none for proline).
+Its non-polar and polar areas are maximized separately over the rotations
+that an isolated residue allows: the amide hydrogen about N-CA, the O about
+CA-C and every side-chain angle $\chi$ (the rings and the planar end groups
+are rigid). The search, `data-raw/unfolded-areas.R`, starts from residues of
+the 16 example structures of the legacy distribution (bond lengths and
+angles as found there) and from random conformations, in steps of 30°; every
+residue of those structures, isolated in its own conformation, is included.
+$A^{U,np}_t$ and $A^{U,p}_t$ are the largest areas found. No residue of a
+folded protein can then exceed them, since other atoms only bury its surface.
+
+```{r unfolded}
+u <- utils::read.csv(file.path("..", "..", "data-raw", "unfolded-areas.csv"))
+stopifnot(all(abs(pdc_unfolded_nonpolar - u$nonpolar) < 1e-4), all(abs(pdc_unfolded_polar - u$polar) < 1e-4))
+md_table(data.frame(
+  Residue = pdc_aa3,
+  `$A^{U,np}$` = num(pdc_unfolded_nonpolar), `$A^{U,p}$` = num(pdc_unfolded_polar), `$A^U$` = num(pdc_unfolded_total),
+  `Legacy $A^U$` = num(signif(pdc_area_unfolded, 7)), `Legacy $A^{U,np}$` = num(signif(pdc_area_unfolded_np, 7)),
+  `Residues (searched)` = paste0(u$residues, " (", u$searched, ")"),
+  check.names = FALSE))
+```
+
+Areas in Å². In a chain, the neighbouring residues always cover part of the
+backbone, so even the most exposed residue of a folded protein has a clearly
+negative `DA`. In the 16 example structures (1,195 residues) the largest
+`DA` of an alanine is −112.5 Å².
+
+```{r area-example}
+p <- pdc_read_pdb(ubq)[[1L]]
+a <- pdc_residue_areas(p)
+k <- match(p$residues, pdc_aa1)
+x <- pdc_calculate(ubq, c("A_NO_PRT_N1", "DA_NO_PRT_N1", "DA_NO_PRT_MX", "DAnp_NO_PRT_N1", "DAnp_NO_PRT_MX"))
+legacy <- c(sum(a$total - pdc_area_unfolded[k]), max(a$total - pdc_area_unfolded[k]),
+            sum(a$nonpolar - pdc_area_unfolded_np[k]), max(a$nonpolar - pdc_area_unfolded_np[k]))
+md_table(data.frame(
+  Descriptor = c("`DA_NO_PRT_N1`", "`DA_NO_PRT_MX`", "`DAnp_NO_PRT_N1`", "`DAnp_NO_PRT_MX`"),
+  `R engine` = num(signif(unlist(x[1, c("DA_NO_PRT_N1", "DA_NO_PRT_MX", "DAnp_NO_PRT_N1", "DAnp_NO_PRT_MX")]), 7)),
+  `R areas, legacy unfolded areas` = num(signif(legacy, 7)),
+  check.names = FALSE))
+```
+
+1UBQ (`A_NO_PRT_N1` = `r num(signif(x$A_NO_PRT_N1, 7))` Å²). With the legacy
+unfolded areas, some residues have a positive difference (`MX` > 0).
+
+```{r check16}
+md_table(data.frame(
+  `Unfolded areas` = c("legacy table", "maximum exposure (R engine)"),
+  `DA > 0` = c(42, 0), `DAnp > 0` = c(15, 0), `polar difference > 0` = c(157, 0),
+  check.names = FALSE))
+```
+
+Residues with a positive difference among the 1,195 residues of the 16
+example structures, both with the surface of the R engine (measured
+2026-12-23; the structures are not part of the package). With the legacy
+areas the excess reaches 61.6 Å² for `DA` (a glycine) and 70.7 Å² for the
+polar part.
+
+::: {.legacy}
+**Legacy engine.**
+
+- *Sign (D039).* The help pages describe `DA` and `DAnp` as the unfolded
+  minus the folded area; the engine computes the folded minus the unfolded
+  area, as the R engine does. The help's non-polar area is "the area of all
+  atoms but nitrogen and oxygen"; the engine leaves out the hydrogens as well.
+- *Unfolded areas (D066).* The engine's table (`LoadProperties`, of
+  undocumented origin; alanine 103.19 Å², glycine 69.12 Å²) is exceeded by
+  folded residues, so `DA` and `DAnp` can be positive, and so can the polar
+  difference.
+- *Burial (D038).* The engine's neighbour list leaves out the first atom of
+  every grid box, so that atom buries nothing: areas are 6-10 % too large,
+  and they change when the structure is moved.
+- *Hydrogens (D056).* The engine keeps the hydrogens of the file, adds an
+  amide hydrogen by template superposition (to prolines too) and none at all
+  when a backbone atom is missing anywhere in the structure.
+:::
 
 ## Contacts and the topological distance (D062, D063)
 
@@ -184,7 +307,7 @@ The bounds of H and S belong to the class. Every residue that has the angle
 is in exactly one class. A residue without the angle (at a chain end, or
 with a missing backbone atom) is in none and contributes 0 to all three.
 
-```{r example}
+```{r torsion-example}
 classes <- c("wPhiH", "wPhiS", "wPhiI", "wPsiH", "wPsiS", "wPsiI")
 tags <- paste0(classes, "(None)_NO_PRT_N1")
 x <- unlist(pdc_calculate(ubq, tags)[1, tags])
@@ -232,9 +355,10 @@ agree. Only its help pages differ:
 ## Still to agree
 
 ::: {.pending}
-Accessible areas and the surface (D038, D039, D059); the other contact
-indices and their weights (D037, D050-D053); `wDHBd` (D048). D047 (`lnFD`) is
-decided (the engine and the SI) and will be written up here.
+The hydrogen placement of the areas (D056); the per-residue weights
+(D059); the other contact indices and their weights (D037, D050-D053).
+`wDHBd` is written up with `DGHBd` in Table SM-1 (D048, D064, D065 decided).
+D047 (`lnFD`) is decided (the engine and the SI) and will be written up here.
 :::
 
 ## Reference

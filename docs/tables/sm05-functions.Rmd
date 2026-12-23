@@ -1,0 +1,124 @@
+---
+title: "Table SM-5 (R engine). Thermodynamic and kinetic models"
+subtitle: "Counterpart of Table SM-5 of the supporting information of Ruiz-Blanco et al. (2015)"
+date: "Draft, 2026-12-23"
+output:
+  html_document:
+    css: tables.css
+    toc: true
+    mathjax: default
+---
+
+```{r setup, include = FALSE}
+source("_setup.R")
+ubq <- normalizePath(file.path("..", "..", "tests", "testthat", "fixtures", "1UBQ.pdb"))
+```
+
+The project functions combine 3D indices into one free energy or rate per
+protein, following the folding model of Ruiz-Blanco et al. (2013). They are
+requested in the `functions:` section of a project and need a structure;
+for sequences they are undefined.
+
+All definitions are those of the R engine (`pdc_engine_r()`). Where the
+legacy engine (the ProtDCal JAR, versions 4.0 and 4.5) or its help pages say
+something else, a note says so. The identifiers (D049, ...) refer to the
+register `docs/ENGINE_DISCREPANCIES.md`.
+
+## Packing, scoring and folding: `DGpack`, `DGscr`, `DGfold` (D049, D057)
+
+::: {.decision}
+**Decision (2026-12-23).** `DGpack` is the full packing term of the legacy
+engine: contacts, torsions and unpaired backbone hydrogen bonds. `DGscr` and
+`DGfold` contain it, and with it `DGHBd` and the torsions.
+:::
+
+$$
+\Delta G_{pack} = \sum_i \Delta G_{LJ,i} + \sum_i \Delta G_{el,i} + \sum_i \Delta G_{tor,i} + \Delta G_{Hbd},
+$$
+
+$$
+\Delta G_{scr} = \Delta G_{wat} + \Delta G_{pack},
+\qquad
+\Delta G_{fold} = w_1\,\Delta G_{pack} + w_2 \left(\Delta G_{conf} + \Delta G_{wat}\right) + w_3,
+$$
+
+with the indices `DGLJ`, `DGel` and `DGtor` of Table SM-1 (each with its
+own constant) and `DGHBd` of Table SM-1, section "Unpaired backbone hydrogen
+bonds". The remaining terms:
+
+$$
+\Delta G_{wat} = k_{np} \sum_i \delta^{np+arm}_i\, \Delta A^{np}_i + \sum_i \Delta G_{w,i},
+\qquad
+\Delta G_{conf} = k_{conf}\, \Delta N,
+$$
+
+where $\delta^{np+arm}_i = 1$ for the residues G, A, C, V, L, I, M, P, F, Y,
+W and H, $\Delta A^{np}_i$ is `DAnp` (Table SM-3) and $\Delta N$ the change
+of configurational degrees of freedom of the help page *DGconf*.
+
+```{r constants}
+md_table(data.frame(
+  Constant = c("$k_{np}$", "$k_{conf}$", "$w_1$", "$w_2$", "$w_3$"),
+  `R engine` = num(c(pdc_knp, pdc_kconf, pdc_fold_weights)),
+  `Legacy engine` = c("0.078953", "5.15456", "0.010238 (scale of `DGpack`)", "-0.080165", "none"),
+  `Help` = c("0.074095", "", "0.089938", "0.283830", "10.21"),
+  check.names = FALSE))
+```
+
+`ln(kf)` keeps the help's model,
+$\ln k_f = 6.76 \ln(\Delta G_{conf} + \Delta G_{cp} + \sum_i \Delta G_{tor,i}) - 13.31 \ln N - 416.92 \ln \sum_i FD_i + 29.67$,
+with $\Delta G_{cp} = \sum_i \Delta G_{LJ,i} + \sum_i \Delta G_{el,i}$, the
+contact energy alone; it is undefined when the logarithm's argument is not
+positive.
+
+### Example: 1UBQ
+
+```{r example}
+project <- pdc_project(c("DGLJ", "DGel", "DGtor", "DGw"), functions = pdc_project_functions, input = "pdb")
+x <- pdc_calculate(ubq, project = project)
+parts <- c(DGLJ = x$DGLJ_NO_PRT_N1, DGel = x$DGel_NO_PRT_N1, DGtor = x$DGtor_NO_PRT_N1, DGHBd = x$DGHBd)
+stopifnot(isTRUE(all.equal(sum(parts), x$DGpack)), isTRUE(all.equal(x$DGscr, x$DGwat + x$DGpack)))
+md_table(data.frame(
+  Term = c("ΣDGLJ", "ΣDGel", "ΣDGtor", "DGHBd", "**DGpack**", "DGwat", "DGconf", "**DGscr**", "**DGfold**", "ln(kf)"),
+  `kJ/mol` = num(signif(c(parts, x$DGpack, x$DGwat, x$DGconf, x$DGscr, x$DGfold, x[["ln(kf)"]]), 7)),
+  check.names = FALSE))
+```
+
+::: {.legacy}
+**Legacy engine.**
+
+- *Where `DGHBd` and the torsions enter (D049).* The help defines `DGcp`
+  (`DGpack`) as the contact energy ΣDGLJ + ΣDGel and adds ΣDGtor and DGHbd
+  as separate terms of `DGscr` and `DGfold`. The engine puts them inside
+  `DGpack`: `DGpack` = 0.010238 [ΣLJ + ΣEL + ΣDGtor + DGHBd], `DGscr` =
+  `DGwat` + `DGpack` and `DGfold` = `DGpack` − 0.080165 (`DGconf` +
+  `DGwat`). Both place the same four terms in `DGscr` and `DGfold`; they
+  differ in the scale of `DGpack` and the weights of `DGfold`.
+- *Defects of its `DGpack` (D057).* The torsion sum carries its constant
+  twice (1.219202²), and the electrostatic term uses $r_i^2$ instead of
+  $r_i r_j$. The R engine builds `DGpack` from the indices, which have
+  neither defect.
+- *`ln(kf)` (D049).* The engine uses a reduced contact model of its own, with
+  the mean of `lnFD` in place of $\ln \sum FD$ and no torsion term.
+- *`DGHBd` (D048, D064, D065).* Same energies and proline rule as the R
+  engine; its bond search stops at the first bond of either kind.
+:::
+
+## Still to agree
+
+::: {.pending}
+The constants of `DGpack` and `DGfold` (the legacy engine's scale 0.010238 and
+weight −0.080165, or the help's $w_1$, $w_2$, $w_3$), $k_{np}$ and the model
+of `ln(kf)` (D049).
+:::
+
+## References
+
+Ruiz-Blanco, Y.B., Marrero-Ponce, Y., Paz, W., García, Y. and Salgado, J.
+(2013) Global stability of protein folding from an empirical free energy
+function. *Journal of Theoretical Biology*, doi:10.1016/j.jtbi.2012.12.023
+(cited by the help page *DGfold*).
+
+Ruiz-Blanco, Y.B., Paz, W., Green, J. and Marrero-Ponce, Y. (2015) ProtDCal:
+a program to compute general-purpose-numerical descriptors for sequences and
+3D-structures of proteins. *BMC Bioinformatics*, 16, 162.

@@ -107,9 +107,13 @@ pdc_energy_index <- function(protein, index, weight, ctx) {
 # et al. (2013), following the help pages. Recovered constants of ProtDCal
 # 4.0: knp = 0.078953 (help 0.074095) and DGconf = 5.15456 dN (2.08 k RT with
 # k RT = 2.47815). DGpack, ln(kf), DGscr and DGfold follow the help's
-# formulas; their ProtDCal 4.0 values could not be reproduced (D049). DGHBd
-# uses the energies of ProtDCal (D065).
+# formulas, with DGpack the full packing term of ProtDCal (D049, decided):
+# the sum of DGLJ, DGel, DGtor and DGHBd, which DGscr and DGfold contain.
+# ProtDCal scales its DGpack by 0.010238 and weights DGconf + DGwat by
+# -0.080165 in DGfold; the help's w1, w2, w3 are used here. DGHBd uses the
+# energies of ProtDCal (D065).
 pdc_knp <- 0.078953
+pdc_buried_area <- 0.01
 pdc_hbd_energy <- c(N = 2.929, O = 11.715)
 pdc_kconf <- 5.15456
 pdc_fold_weights <- c(w1 = 0.089938, w2 = 0.283830, w3 = 10.21)
@@ -137,7 +141,9 @@ pdc_conf_dn <- function(protein) {
 
 # Buried backbone N and O without a hydrogen bond (1 each), per residue.
 # Buried backbone atoms without a hydrogen bond: the N-H of every residue but
-# proline (D064, as ProtDCal) and the O of every residue.
+# proline (D064, as ProtDCal) and the O of every residue. An atom is buried
+# below 0.01 A^2 of accessible area, as in ProtDCal; every bond of the residue
+# is searched (D048: ProtDCal stops at the first bond of either kind).
 pdc_unbalanced_backbone <- function(protein) {
   s <- protein$structure
   n <- nrow(s$backbone$CA)
@@ -146,7 +152,7 @@ pdc_unbalanced_backbone <- function(protein) {
   buried <- function(name) {
     k <- which(s$atoms$name == name)
     out <- rep(FALSE, n)
-    out[s$atoms$residue[k]] <- area[k] == 0
+    out[s$atoms$residue[k]] <- area[k] < pdc_buried_area
     out
   }
   donor <- protein$residues[seq_len(n)] != "P"
@@ -168,7 +174,7 @@ pdc_protein_functions <- function(protein, functions, ctx) {
           np <- protein$residues %in% pdc_nonpolar_aromatic
           pdc_knp * sum(danp[np]) + total("DGw")
         },
-        DGpack = total("DGLJ") + total("DGel"),
+        DGpack = total("DGLJ") + total("DGel") + get("DGtor") + get("DGHBd"),
         DGHBd = {
           u <- pdc_unbalanced_backbone(protein)
           # D065: 0.7 and 2.8 kcal/mol (Ruiz-Blanco et al. 2014, from Dixon et
@@ -176,11 +182,12 @@ pdc_protein_functions <- function(protein, functions, ctx) {
           pdc_hbd_energy[["N"]] * sum(u$N) + pdc_hbd_energy[["O"]] * sum(u$O)
         },
         DGtor = total("DGtor"),
-        DGscr = get("DGwat") + get("DGpack") + get("DGtor") + get("DGHBd"),
-        DGfold = pdc_fold_weights[["w1"]] * (get("DGpack") + get("DGtor") + get("DGHBd")) +
+        DGscr = get("DGwat") + get("DGpack"),
+        DGfold = pdc_fold_weights[["w1"]] * get("DGpack") +
           pdc_fold_weights[["w2"]] * (get("DGconf") + get("DGwat")) + pdc_fold_weights[["w3"]],
         "ln(kf)" = {
-          energy <- get("DGconf") + get("DGpack") + get("DGtor")
+          # Help: ln(DGc + DGcp + sum DGtor), DGcp the contact energy alone.
+          energy <- get("DGconf") + total("DGLJ") + total("DGel") + get("DGtor")
           fd <- sum(exp(pdc_structure_index(protein, "lnFD", NA_character_, ctx)))
           if (energy > 0 && fd > 0) 6.76 * log(energy) - 13.31 * log(length(protein$residues)) - 416.92 * log(fd) + 29.67 else NA_real_
         })

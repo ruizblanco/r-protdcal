@@ -38,8 +38,9 @@ pdc_pdb_atoms <- function(lines, path) {
   if (anyNA(df$res_seq) || anyNA(df$x) || anyNA(df$y) || anyNA(df$z)) {
     pdc_pdb_error("ATOM records with unreadable residue numbers or coordinates.", path)
   }
-  # Element from the atom name when columns 77-78 are empty.
-  missing <- !nzchar(df$element)
+  # Element from the atom name when columns 77-78 do not hold one: they are
+  # empty, or hold the record serial of old files (1FNF1885).
+  missing <- !grepl("^[A-Z]{1,2}$", df$element)
   df$element[missing] <- substr(gsub("[^A-Z]", "", toupper(df$name[missing])), 1L, 1L)
   df
 }

@@ -108,16 +108,19 @@ residues across the higher thresholds.
 $c_N$ = 2.929 kJ/mol for an N-H and $c_O$ = 11.715 kJ/mol for an O
 (0.7 and 2.8 kcal/mol), the energies of the legacy engine (D065). The
 nitrogen of proline carries no hydrogen and is never counted (D064), as in
+the legacy engine. Every hydrogen bond of a residue is searched (D048,
+corrected), and an atom is buried below 0.01 Å$^2$ of accessible area, as in
 the legacy engine.
 :::
 
 A buried backbone group that forms no hydrogen bond inside the protein has
 lost its bond to water without a replacement. For residue $i$:
 
-- $\delta^N_i = 1$ if residue $i$ is not a proline, its backbone N has no
-  accessible area, and its N-H donates no hydrogen bond; 0 otherwise;
-- $\delta^O_i = 1$ if its backbone O has no accessible area and accepts no
-  hydrogen bond; 0 otherwise.
+- $\delta^N_i = 1$ if residue $i$ is not a proline, its backbone N is buried
+  (accessible area below 0.01 Å$^2$), and its N-H donates no hydrogen bond;
+  0 otherwise;
+- $\delta^O_i = 1$ if its backbone O is buried and accepts no hydrogen bond;
+  0 otherwise.
 
 A hydrogen bond is the one of `HBd`: the amide hydrogen lies 1 Å from N
 along the C=O direction of the previous residue, H$\cdots$O is below
@@ -172,7 +175,7 @@ area <- pdc_residue_areas(p)$atoms
 buried <- function(name) {
   k <- which(atoms$name == name)
   out <- rep(FALSE, n)
-  out[atoms$residue[k]] <- area[k] == 0
+  out[atoms$residue[k]] <- area[k] < 0.01
   out
 }
 pro_n <- sum(buried("N") & rowSums(bond) == 0 & aa == "P")
@@ -191,7 +194,8 @@ md_table(data.frame(
 
 The legacy values are larger because its bond search stops at the first bond
 of either kind (D048) and its surface and hydrogens differ (D038, D056); the
-energies and the treatment of proline are the same in both engines.
+energies, the burial threshold and the treatment of proline are the same in
+both engines.
 
 ::: {.legacy}
 **Legacy engine.**
@@ -201,22 +205,23 @@ energies and the treatment of proline are the same in both engines.
   above. The engine uses 2.929 and 11.715 (`FunctionsTools.DGMissedHbond_aa`).
 - *Proline (D064).* The help counts every buried backbone nitrogen. The
   engine tests a proline only at its O, in `wDHBd` and in `DGHBd`.
-- *Bond search and burial (D048, D038, D056).* The engine stops the search
-  of a residue at its first bond of either kind, so a residue whose N-H bond
-  is found first is never tested at its O (and the reverse). It counts an
-  atom as buried below 0.01 Å$^2$ of area, on its own surface. These are
-  still to agree.
+- *Bond search (D048).* The engine stops the search of a residue at its
+  first bond of either kind, so a residue whose N-H bond is found first is
+  never tested at its O (and the reverse); the untested atom counts as
+  unpaired when it is buried. Its burial uses its own surface, which leaves
+  out the first atom of every grid box (D038).
 - *Use in the functions (D049).* In the engine, `DGHBd` is part of
-  `DGpack`; the help adds it as a separate term of `DGscr` and `DGfold`.
+  `DGpack`, and through it of `DGscr` and `DGfold`, as in the R engine
+  (Table SM-5); the help adds it as a separate term of `DGscr` and
+  `DGfold`.
 :::
 
 ## Still to agree
 
 ::: {.pending}
 $k_w$ of `DGw` (D042: 0.295857 in the engine, 0.459179 in the help);
-accessible areas (D038, D056) and the sign of `DA`, `DAnp` (D039);
-`Gc(F)` (D044, calculated by the R engine, to be documented); the constants of `DGel` and `DGLJ` (D045, D046);
-the bond search of `wDHBd` and `DGHBd` (D048).
+the hydrogen placement of the areas (D056);
+`Gc(F)` (D044, calculated by the R engine, to be documented); the constants of `DGel` and `DGLJ` (D045, D046).
 :::
 
 ## References

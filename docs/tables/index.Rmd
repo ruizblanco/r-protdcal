@@ -41,8 +41,8 @@ The behaviour of the legacy engine, where it differs.
 
 ::: {.pending}
 An open question. The R engine follows the legacy engine until it is
-decided; most open entries can already be switched on, for example
-`pdc_engine_r(c(D039 = TRUE))`.
+decided. No correction is open at present; the remaining questions concern
+constants and documentation.
 :::
 
 Values shown in the tables are read from the package when the documents are
@@ -52,11 +52,11 @@ rendered (`Rscript docs/tables/render.R`, output in `docs/tables/_html`).
 
 | SI table | Subject | Document | Register entries to agree on |
 |---|---|---|---|
-| SM-1 | 3D thermodynamic indices (`HBd`, `W(F)`, `Gw(F)`, `Gs(F)`, `DGw`, `DGs`, `DGel`, `DGLJ`, `DGtor`, `Gc(F)`) | [sm01-thermodynamic](sm01-thermodynamic.html) (water indices, unpaired backbone hydrogen bonds so far) | D043, D064, D065 decided (the legacy engine is intended); D061 decided (corrected); D038, D039, D042, D044-D046, D056 to do |
+| SM-1 | 3D thermodynamic indices (`HBd`, `W(F)`, `Gw(F)`, `Gs(F)`, `DGw`, `DGs`, `DGel`, `DGLJ`, `DGtor`, `Gc(F)`) | [sm01-thermodynamic](sm01-thermodynamic.html) (water indices, unpaired backbone hydrogen bonds so far) | D043, D064, D065 decided (the legacy engine is intended); D048, D061 decided (corrected); D042, D044-D046, D056 to do |
 | SM-2 | Thermodynamic indices of sequences | to do | none known; `W(U)`, `Gw(U)`, `Gs(U)` agree with the legacy engine |
-| SM-3 | Topographic indices (areas `A`, `Anp`; contact indices; torsion classes; `lnFD`; `wSp`, `wDHBd`) | [sm03-topographic](sm03-topographic.html) (contacts, `wCO`, torsion classes so far) | D035 decided (the legacy engine is intended); D036 decided (formula as the legacy engine, project runs corrected); D062 decided (corrected); D063 documented; D047 decided (the engine and the SI); D037-D039, D048, D050-D053, D059 to do |
+| SM-3 | Topographic indices (areas `A`, `Anp`; contact indices; torsion classes; `lnFD`; `wSp`, `wDHBd`) | [sm03-topographic](sm03-topographic.html) (areas, contacts, `wCO`, torsion classes so far) | D039 decided (the legacy engine's sign); D038, D066 decided (corrected); D035 decided (the legacy engine is intended); D036 decided (formula as the legacy engine, project runs corrected); D062 decided (corrected); D063 documented; D047 decided (the engine and the SI); D037, D050-D053, D056, D059 to do |
 | SM-4 | Residue properties | [sm04-residue-properties](sm04-residue-properties.html) | D018, D013 decided |
-| SM-5 | Thermodynamic and kinetic models (project functions) | to do | D049, D057 |
+| SM-5 | Thermodynamic and kinetic models (project functions) | [sm05-functions](sm05-functions.html) | D049 decided in part (`DGpack` the full packing term; constants to do); D057 decided (corrected) |
 | SM-6 | Norms `N1`, `N2`, `N3` | [sm06-norms](sm06-norms.html) | D015 decided (the legacy engine is intended) |
 | SM-7 | Means `Ar`, `P2`, `P3`, `G`, `M` | [sm07-means](sm07-means.html) | D003, D024 decided (corrected); D002, D011 decided (the legacy engine is intended, documentation corrected) |
 | SM-8 | Statistical invariants | [sm08-statistical-invariants](sm08-statistical-invariants.html) | D016, D017, D027, D060 decided; D019, D020 documented |

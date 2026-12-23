@@ -87,14 +87,32 @@ pdc_atom_areas <- function(xyz, radius, tess = pdc_tessellation()) {
   area
 }
 
-# Non-polar accessible area of each residue type in the unfolded state
-# (ARNDCQEGHILKMFPSTWYV), derived from ProtDCal 4.0: DAnp of a residue whose
+# Legacy non-polar accessible area of each residue type in the unfolded state
+# (ARNDCQEGHILKMFPSTWYV), no longer used by DAnp (D066), derived from
+# ProtDCal 4.0: DAnp of a residue whose
 # atoms are 50 A apart, subtracted from its non-polar area (atoms other than N,
 # O and the added amide hydrogen). The total unfolded areas are
 # `pdc_area_unfolded` (A - DA of the same residues).
 pdc_area_unfolded_np <- c(78.67995, 84.99787, 46.50951, 53.84705, 113.05063, 70.58375, 79.03364, 44.38494, 114.13775,
                           152.43252, 156.02627, 127.50676, 180.75808, 181.53631, 107.89198, 57.36433, 83.81898, 187.28151,
                           157.64872, 124.30501)
+
+# Accessible areas of the residue types in the unfolded state, the state of
+# maximum exposure (D066): the isolated model residue -NH-CHR-CO- (heavy
+# atoms, one amide hydrogen, none for proline, no terminal OH) in the
+# conformation that exposes it most, non-polar (C, S) and polar (N, O, H)
+# parts separately; the total is their sum (ARNDCQEGHILKMFPSTWYV). Estimated
+# by data-raw/unfolded-areas.R from the 16 example structures of ProtDCal
+# 4.5 (data-raw/unfolded-areas.csv), rounded up. DA and DAnp use them;
+# pdc_area_unfolded, the legacy table, still defines the surface groups and
+# Gs(U).
+pdc_unfolded_nonpolar <- c(129.5316, 176.7009, 103.5630, 106.4608, 162.6499, 148.3762, 144.9009, 94.8067, 195.0982,
+                           217.0970, 215.6902, 221.5077, 229.3474, 254.9919, 190.7043, 108.5558, 143.7405, 274.5655,
+                           223.4835, 187.4151)
+pdc_unfolded_polar <- c(109.6167, 244.7808, 207.9496, 192.5769, 108.3970, 211.1688, 195.4700, 118.3170, 165.5198,
+                        108.5824, 109.2855, 172.5647, 108.3262, 108.6072, 70.9298, 149.1921, 147.4189, 135.3871,
+                        150.0480, 107.6489)
+pdc_unfolded_total <- pdc_unfolded_nonpolar + pdc_unfolded_polar
 
 # Amide hydrogens: one per residue near N, opposite the carbonyl of the
 # previous residue (the residue's own carbonyl for the first one). This is the
@@ -109,26 +127,39 @@ pdc_amide_hydrogens <- function(protein) {
   # The C=O vector is not normalized (about 1.23 A in proteins): with atoms
   # 50 A apart the JAR's hydrogen is fully exposed and does not touch N.
   h <- bb$N + (prev_c - prev_o)
-  ok <- stats::complete.cases(h)
+  # Proline has no amide hydrogen (D064). ProtDCal adds one, inside the
+  # sphere of CD, where it changes no area (D056).
+  ok <- stats::complete.cases(h) & protein$residues[seq_len(n)] != "P"
   list(xyz = h[ok, , drop = FALSE], residue = which(ok))
 }
 
-# Accessible area per residue: total and non-polar (C, S and other atoms).
+# Accessible area per residue: total and non-polar (C, S and other atoms
+# that are neither N, O nor hydrogen). The residue is the one of the model of
+# the unfolded state (D066): its heavy atoms and one amide hydrogen, placed by
+# pdc_amide_hydrogens(). Hydrogens of the file are left out (ProtDCal keeps
+# them, D056); the terminal OXT buries its neighbours but its own area is not
+# part of the residue.
 pdc_residue_areas <- function(protein) {
   pdc_structure_cache(protein, "areas", function() {
     at <- protein$structure$atoms
+    heavy <- !at$element %in% c("H", "D")
     h <- pdc_amide_hydrogens(protein)
-    xyz <- rbind(as.matrix(at[, c("x", "y", "z")]), h$xyz)
-    radius <- c(pdc_atom_radius(at$res_name, at$name, at$element), rep(1.2, nrow(h$xyz))) + pdc_surface_probe
+    xyz <- rbind(as.matrix(at[heavy, c("x", "y", "z")]), h$xyz)
+    radius <- c(pdc_atom_radius(at$res_name[heavy], at$name[heavy], at$element[heavy]), rep(1.2, nrow(h$xyz))) +
+      pdc_surface_probe
     area <- pdc_atom_areas(xyz, radius)
-    residue <- c(at$residue, h$residue)
-    polar <- c(at$element %in% c("N", "O"), rep(TRUE, nrow(h$xyz)))
+    atoms <- numeric(nrow(at))
+    atoms[heavy] <- area[seq_len(sum(heavy))]
+    residue <- c(at$residue[heavy], h$residue)
+    counted <- c(at$name[heavy] != "OXT", rep(TRUE, nrow(h$xyz)))
+    polar <- c(at$element[heavy] %in% c("N", "O"), rep(TRUE, nrow(h$xyz)))
     n <- nrow(protein$structure$backbone$CA)
-    total <- as.vector(tapply(area, factor(residue, levels = seq_len(n)), sum))
-    nonpolar <- as.vector(tapply(area[!polar], factor(residue[!polar], levels = seq_len(n)), sum))
-    total[is.na(total)] <- 0
-    nonpolar[is.na(nonpolar)] <- 0
-    list(total = total, nonpolar = nonpolar, atoms = area[seq_len(nrow(at))])
+    sum_by <- function(keep) {
+      out <- as.vector(tapply(area[keep], factor(residue[keep], levels = seq_len(n)), sum))
+      out[is.na(out)] <- 0
+      out
+    }
+    list(total = sum_by(counted), nonpolar = sum_by(counted & !polar), atoms = atoms)
   })
 }
 

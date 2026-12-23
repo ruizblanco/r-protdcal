@@ -105,9 +105,10 @@ test_that("DGHBd: 2.929 and 11.715 kJ/mol per unpaired buried N-H and O, proline
   buried <- function(name) {
     k <- which(atoms$name == name)
     out <- rep(FALSE, n)
-    out[atoms$residue[k]] <- area[k] == 0
+    out[atoms$residue[k]] <- area[k] < 0.01  # D048: as ProtDCal
     out
   }
+  # Every bond of the residue is searched (D048 corrected).
   n_free <- buried("N") & rowSums(bond) == 0
   o_free <- buried("O") & colSums(bond) == 0
   # Three prolines of 1UBQ have a buried N, which can never be bonded; they
@@ -121,7 +122,7 @@ test_that("DGHBd: 2.929 and 11.715 kJ/mol per unpaired buried N-H and O, proline
   expect_equal(w[["wDHBd(None)_NO_PRT_N1"]], 0.5 * (15 + 2))
 })
 
-test_that("project functions: DGconf exact, DGwat by the 4.0 constants, the rest per D049", {
+test_that("project functions: DGconf exact, DGwat by the 4.0 constants, DGpack the full packing term (D049)", {
   path <- energy_ubq()
   project <- pdc_project(c("DGLJ", "DGel", "DGtor", "DGw", "DAnp"), functions = pdc_project_functions, input = "pdb")
   corrected <- pdc_calculate(path, project = project)
@@ -129,13 +130,19 @@ test_that("project functions: DGconf exact, DGwat by the 4.0 constants, the rest
   expect_identical(names(corrected), c("id", pdc_project_descriptors(project)))
   expect_equal(corrected$DGconf, 356.0314555, tolerance = 1e-9)
   # DGwat = 0.078953 sum over non-polar and aromatic residues of DAnp + sum DGw
-  # (JAR: -353.82; the areas differ, D038).
-  expect_equal(corrected$DGwat, -353.8236179, tolerance = 0.06)
-  # DGpack, DGscr and DGfold follow the help; 4.0 values not reproduced (D049).
-  expect_equal(corrected$DGpack, corrected$DGLJ_NO_PRT_N1 + corrected$DGel_NO_PRT_N1)
-  expect_equal(corrected$DGscr, corrected$DGwat + corrected$DGpack + corrected$DGtor_NO_PRT_N1 + corrected$DGHBd)
-  expect_equal(corrected$DGfold, 0.089938 * (corrected$DGpack + corrected$DGtor_NO_PRT_N1 + corrected$DGHBd) +
-                 0.283830 * (corrected$DGconf + corrected$DGwat) + 10.21)
+  # (JAR: -353.82, with its own unfolded areas, D066, and surface, D038).
+  p <- pdc_read_pdb(path)[[1L]]
+  np <- p$residues %in% pdc_nonpolar_aromatic
+  danp <- pdc_residue_areas(p)$nonpolar - pdc_unfolded_nonpolar[match(p$residues, pdc_aa1)]
+  expect_equal(corrected$DGwat, 0.078953 * sum(danp[np]) + corrected$DGw_NO_PRT_N1, tolerance = 1e-12)
+  # DGpack is the full packing term, as in ProtDCal: contacts, torsions and
+  # unpaired hydrogen bonds; DGscr and DGfold contain it (D049). The help's
+  # weights are used (ProtDCal: DGpack scaled by 0.010238, DGfold = DGpack -
+  # 0.080165 (DGconf + DGwat)).
+  expect_equal(corrected$DGpack, corrected$DGLJ_NO_PRT_N1 + corrected$DGel_NO_PRT_N1 + corrected$DGtor_NO_PRT_N1 +
+                 corrected$DGHBd)
+  expect_equal(corrected$DGscr, corrected$DGwat + corrected$DGpack)
+  expect_equal(corrected$DGfold, 0.089938 * corrected$DGpack + 0.283830 * (corrected$DGconf + corrected$DGwat) + 10.21)
   # Sequences have no structure: functions are undefined.
   seq <- pdc_calculate(c(s1 = "ACDEFGHIK"), project = pdc_project("Mw", functions = "DGconf"))
   expect_true(is.na(seq$DGconf))

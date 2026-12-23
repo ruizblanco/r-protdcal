@@ -11,6 +11,7 @@ print.pdc_engine_r <- function(x, ...) {
   cat("<ProtDCal R engine>\n")
   cat("Confirmed errors of ProtDCal 4.0 and 4.5 corrected; open corrections switched on:",
       if (length(on)) paste(on, collapse = ", ") else "none", "\n")
+  if (!length(x$corrections)) cat("No correction is open: every decided correction is applied.\n")
   invisible(x)
 }
 

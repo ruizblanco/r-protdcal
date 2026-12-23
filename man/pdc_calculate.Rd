@@ -41,9 +41,11 @@ pdc_read_pdb(paths)
   are used; explicit arguments take precedence. Its functions (\code{DGfold},
   \code{DGwat}, \code{DGconf}, \code{DGpack}, \code{ln(kf)}, \code{DGscr},
   \code{DGHBd}) are calculated for structures and appended as columns after
-  the descriptors; they are undefined for sequences. They follow the
-  formulas of the help pages, with the hydrogen-bond energies of ProtDCal
-  in \code{DGHBd} (2.929 and 11.715 kJ/mol, D065); the ProtDCal 4.0 values of \code{DGpack},
+  the descriptors; they are undefined for sequences. \code{DGpack} is the
+  full packing term of ProtDCal (\code{DGLJ}, \code{DGel}, \code{DGtor} and
+  \code{DGHBd}), which \code{DGscr} and \code{DGfold} contain (D049);
+  otherwise they follow the help pages, with the hydrogen-bond energies of
+  ProtDCal in \code{DGHBd} (2.929 and 11.715 kJ/mol, D065); the ProtDCal 4.0 values of \code{DGpack},
   \code{ln(kf)}, \code{DGscr} and \code{DGfold} could not be reproduced
   (D049 in \file{ENGINE_DISCREPANCIES.md}).}
 \item{engine}{The calculation engine: \code{pdc_engine_r()} (the default,
@@ -95,12 +97,18 @@ the unfolded area), each tag with its own threshold, and the water indices
 \code{wCO} is calculated in projects too (\code{wCO(TopDist)} is the relative
 contact order), and contacts between chains count, at the shorter
 topological distance of the two chain orders.
+Accessible areas use every neighbouring atom (D038). \code{DA} and
+\code{DAnp} are the folded minus the unfolded area, never positive: the
+unfolded areas are those of the isolated residue in its most exposed
+conformation (D066). Unpaired backbone hydrogen bonds (\code{wDHBd},
+\code{DGHBd}) are found with a full bond search (D048).
 Modifiers act on each chain of
 a structure separately. A modifier that cannot be applied
 to a residue (no neighbour at the distance, a chain shorter than the
-operator, a zero denominator) returns the residue's unmodified value. Corrections still awaiting a
-decision of the ProtDCal author (status \code{open}) keep the 4.0 behavior
-unless switched on with \code{pdc_engine_r(corrections = )}. The identifiers refer to the
+operator, a zero denominator) returns the residue's unmodified value. No
+correction awaits a decision of the ProtDCal author at present (status
+\code{open}); such corrections would keep the 4.0 behavior unless switched
+on with \code{pdc_engine_r(corrections = )}. The identifiers refer to the
 discrepancy register \code{ENGINE_DISCREPANCIES.md} of the package sources.
 
 \strong{Agreement of the engines.} Where no correction applies, values of the R engine
