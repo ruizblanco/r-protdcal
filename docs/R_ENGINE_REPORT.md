@@ -381,7 +381,8 @@ factors and 0 for intercepts until they are refitted to the R engine's
 terms, when the data are at hand. The two published sets (the JAR's, also in
 the SI, and the help's, with the opposite sign on `DGconf` + `DGwat`) are
 compared in `docs/tables/sm05-functions.Rmd`. Not treated as fitted: the
-relative weight 0.256 of the ψ term of `DGtor` (its origin is not stated).
+relative weight 0.256 of the ψ term of `DGtor`, taken from Thukral et al.
+(2007) to account for the larger variability of ψ (author, 2026-12-23).
 
 **Package structure**: approve merging with the two-engine layout (M1) and the
 order of the migration steps M2-M8 in `ARCHITECTURE.md`, in particular one

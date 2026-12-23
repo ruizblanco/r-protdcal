@@ -90,6 +90,9 @@ $k_{conf}$ is not fitted: it is $2.08\,RT$, the entropy of the
 configurational degrees of freedom (help, SI). The constants of the terms
 ($k_{LJ}$, $k_{el}$, $k_{tor}$, $k_w$) were fitted too and are 1 as well; the
 energies of `DGHBd` were measured (0.7 and 2.8 kcal/mol, D065) and are kept.
+So is the relative weight 0.256 of the $\psi$ term of `DGtor`, which is not
+fitted: it comes from Thukral et al. (2007) and accounts for the larger
+variability of $\psi$.
 
 With $k_{np} = 1$ kJ/(mol Å²) the area term of `DGwat`, a sum of buried
 areas in Å², is far larger than the energies (1UBQ below: about −4400
@@ -231,6 +234,10 @@ constants file then takes the new values (D067).
 :::
 
 ## References
+
+Thukral, L., et al. (2007) ProRegIn: a regularity index for the selection of
+native-like tertiary structures of proteins. *Journal of Biosciences*, 32,
+71-81 (the weight 0.256 of the $\psi$ term of `DGtor`).
 
 Ruiz-Blanco, Y.B., Marrero-Ponce, Y., Paz, W., García, Y. and Salgado, J.
 (2013) Global stability of protein folding from an empirical free energy

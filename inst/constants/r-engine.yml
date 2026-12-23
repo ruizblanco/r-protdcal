@@ -184,7 +184,7 @@ constants:
     psi_weight:
       value: 0.256
       unit: ""
-      source: "Relative weight of the psi term of DGtor (help, SI, ProtDCal)."
+      source: "Relative weight of the psi term of DGtor (help, SI, ProtDCal), taken from Thukral et al. 2007 (J. Biosci. 32, 71-81) for the larger variability of psi; not fitted (author, D067)."
     helix_phi:
       value: [-87, -27]
       unit: degree
