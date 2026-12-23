@@ -86,12 +86,39 @@ test_that("Gc(F) follows the help (D044: absent from ProtDCal 4.0) and so does w
   pk <- (3 / (2 * pi * k * 3.8^2))^1.5 * exp(-3 * r2 / (2 * k * 3.8^2))
   g <- c(0, (pdc_rt * (n - 1) * pk * log(pk))[-1])
   expect_equal(pdc_calculate(path, "Gc(F)_NO_PRT_N1")$`Gc(F)_NO_PRT_N1`, sum(g), tolerance = 1e-12)
-  # wDHBd: 0.5 per buried backbone N or O without a hydrogen bond, times the
+  # wDHBd: 0.5 per buried backbone N-H or O without a hydrogen bond, times the
   # weight; it follows the areas of the R engine (JAR: 19.5, D048).
   dh <- pdc_calculate(path, c("wDHBd(None)_NO_PRT_N1", "wDHBd(None)_NO_PRT_MX", "wDHBd(Mw)_NO_PRT_MX"))
   expect_identical(dh[["wDHBd(None)_NO_PRT_MX"]], 1)
   expect_true(dh[["wDHBd(None)_NO_PRT_N1"]] %% 0.5 == 0)
   expect_gt(dh[["wDHBd(Mw)_NO_PRT_MX"]], 100)
+})
+
+test_that("DGHBd: 2.929 and 11.715 kJ/mol per unpaired buried N-H and O, proline N excluded (D064, D065)", {
+  path <- energy_ubq()
+  p <- pdc_read_pdb(path)[[1]]
+  n <- nrow(p$structure$backbone$CA)
+  aa <- p$residues[seq_len(n)]
+  bond <- pdc_hbonds(p)
+  atoms <- p$structure$atoms
+  area <- pdc_residue_areas(p)$atoms
+  buried <- function(name) {
+    k <- which(atoms$name == name)
+    out <- rep(FALSE, n)
+    out[atoms$residue[k]] <- area[k] == 0
+    out
+  }
+  n_free <- buried("N") & rowSums(bond) == 0
+  o_free <- buried("O") & colSums(bond) == 0
+  # Three prolines of 1UBQ have a buried N, which can never be bonded; they
+  # have no N-H and are not counted (ProtDCal skips them too).
+  expect_identical(sum(n_free & aa == "P"), 3L)
+  n_free <- n_free & aa != "P"
+  expect_identical(c(sum(n_free), sum(o_free)), c(15L, 2L))
+  fn <- pdc_calculate(path, project = pdc_project("Mw", functions = "DGHBd", input = "pdb"))
+  expect_equal(fn$DGHBd, 2.929 * 15 + 11.715 * 2)
+  w <- pdc_calculate(path, "wDHBd(None)_NO_PRT_N1")
+  expect_equal(w[["wDHBd(None)_NO_PRT_N1"]], 0.5 * (15 + 2))
 })
 
 test_that("project functions: DGconf exact, DGwat by the 4.0 constants, the rest per D049", {

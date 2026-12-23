@@ -56,7 +56,9 @@ pdc_decided_as_engine <- c(D002 = "options field 2 is the geometric and field 3 
                            D015 = "N1 and N3 sum signed values; N3 is the signed cube root",
                            D043 = "water indices: superficial = area (two decimals) above a fixed 5 % of the unfolded area, for residue i and its neighbours",
                            D047 = "lnFD divides by N - 1 - x, as in SI Table SM-3 (x = 2 or 3 there)",
-                           D060 = "I50 of a one-residue group is the residue's value")
+                           D060 = "I50 of a one-residue group is the residue's value",
+                           D064 = "wDHBd and DGHBd: the nitrogen of proline (no amide hydrogen) is never an unpaired donor",
+                           D065 = "DGHBd = 2.929 (N) and 11.715 (O) kJ/mol per unpaired buried atom (0.7 and 2.8 kcal/mol, Ruiz-Blanco et al. 2014)")
 
 #' Known errors of ProtDCal 4.0 and the corrections of the R engine
 #'

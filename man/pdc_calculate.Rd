@@ -42,7 +42,8 @@ pdc_read_pdb(paths)
   \code{DGwat}, \code{DGconf}, \code{DGpack}, \code{ln(kf)}, \code{DGscr},
   \code{DGHBd}) are calculated for structures and appended as columns after
   the descriptors; they are undefined for sequences. They follow the
-  formulas of the help pages; the ProtDCal 4.0 values of \code{DGpack},
+  formulas of the help pages, with the hydrogen-bond energies of ProtDCal
+  in \code{DGHBd} (2.929 and 11.715 kJ/mol, D065); the ProtDCal 4.0 values of \code{DGpack},
   \code{ln(kf)}, \code{DGscr} and \code{DGfold} could not be reproduced
   (D049 in \file{ENGINE_DISCREPANCIES.md}).}
 \item{engine}{The calculation engine: \code{pdc_engine_r()} (the default,

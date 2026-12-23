@@ -16,7 +16,8 @@ ubq <- normalizePath(file.path("..", "..", "tests", "testthat", "fixtures", "1UB
 
 The 3D thermodynamic indices estimate free-energy contributions of each
 residue in the folded structure. They need a structure (PDB input). This
-draft covers the water indices `W(F)`, `Gw(F)` and `DGw`; the other indices
+draft covers the water indices `W(F)`, `Gw(F)` and `DGw`, and the unpaired
+backbone hydrogen bonds of `wDHBd` and `DGHBd`; the other indices
 of Table SM-1 follow as their register entries are agreed (see the end of the
 page).
 
@@ -100,15 +101,136 @@ residues across the higher thresholds.
   the same for any `dHSG`. The two engines agree at the default 9.4 Å.
 :::
 
+## Unpaired backbone hydrogen bonds: `wDHBd` and `DGHBd` (D064, D065)
+
+::: {.decision}
+**Decision (2026-12-23).** An unpaired buried backbone group costs
+$c_N$ = 2.929 kJ/mol for an N-H and $c_O$ = 11.715 kJ/mol for an O
+(0.7 and 2.8 kcal/mol), the energies of the legacy engine (D065). The
+nitrogen of proline carries no hydrogen and is never counted (D064), as in
+the legacy engine.
+:::
+
+A buried backbone group that forms no hydrogen bond inside the protein has
+lost its bond to water without a replacement. For residue $i$:
+
+- $\delta^N_i = 1$ if residue $i$ is not a proline, its backbone N has no
+  accessible area, and its N-H donates no hydrogen bond; 0 otherwise;
+- $\delta^O_i = 1$ if its backbone O has no accessible area and accepts no
+  hydrogen bond; 0 otherwise.
+
+A hydrogen bond is the one of `HBd`: the amide hydrogen lies 1 Å from N
+along the C=O direction of the previous residue, H$\cdots$O is below
+2.5 Å, and the angle N-H$\cdots$O is at least 120°. The accessible areas
+are those of Table SM-4.
+
+$$
+\mathrm{wDHBd}_i = \tfrac{1}{2}\,\omega_i \left(\delta^N_i + \delta^O_i\right),
+\qquad
+\Delta G_{Hbd} = \sum_{i=1}^{N} \left(c_N\,\delta^N_i + c_O\,\delta^O_i\right),
+$$
+
+with $\omega_i$ the weight of residue $i$. `wDHBd` is the topographic index of
+Table SM-3; `DGHBd` is a project function (one value per protein).
+
+### Where the energies come from
+
+The author's documentation gives two models. The first takes Harano et al.'s
+(2007) free energy of one amide-amide hydrogen bond and splits it equally
+over the two groups that it leaves unpaired. The second, used in Ruiz-Blanco
+et al. (2014) and in ProtDCal, takes the enthalpy difference between a
+water-water bond and an amide-water bond of *trans*-N-methylacetamide
+(t-NMA), from Dixon et al. (1994): a buried unpaired group has lost its bond
+to water, and the water forms a water-water bond instead.
+
+```{r hb-models}
+md_table(data.frame(
+  Model = c("Harano et al. (2007)", "Ruiz-Blanco et al. (2014), the slide",
+            "ProtDCal and the R engine", "ProtDCal help (not used)"),
+  Derivation = c("$\\Delta G_{Hbd}$ (amide-amide) / 2 = 35.16 / 2",
+                 "$\\Delta H_{H_2O\\cdots H_2O} - \\Delta H_{t\\text{-}NMA\\cdots H_2O}$, 0.7 and 2.8 kcal/mol at 4.187 kJ/kcal",
+                 "0.7 and 2.8 kcal/mol at 4.184 kJ/kcal", "unknown"),
+  `$c_N$` = c("17.58", "2.931", num(pdc_hbd_energy[["N"]]), "9.21"),
+  `$c_O$` = c("17.58", "11.724", num(pdc_hbd_energy[["O"]]), "19.05"),
+  check.names = FALSE))
+```
+
+Energies in kJ/mol. In Harano's model the factor 1/2 shares one broken bond
+between its two groups. Here each unpaired atom carries its own cost, so the
+pair rule of the residue-level formulas (one half per residue) does not
+apply.
+
+### Example: 1UBQ
+
+```{r hb-example}
+p <- pdc_read_pdb(ubq)[[1]]
+n <- nrow(p$structure$backbone$CA)
+aa <- p$residues[seq_len(n)]
+bond <- pdc_hbonds(p)
+atoms <- p$structure$atoms
+area <- pdc_residue_areas(p)$atoms
+buried <- function(name) {
+  k <- which(atoms$name == name)
+  out <- rep(FALSE, n)
+  out[atoms$residue[k]] <- area[k] == 0
+  out
+}
+pro_n <- sum(buried("N") & rowSums(bond) == 0 & aa == "P")
+u <- pdc_unbalanced_backbone(p)
+dg <- pdc_calculate(ubq, project = pdc_project("Mw", functions = "DGHBd", input = "pdb"))$DGHBd
+w <- pdc_calculate(ubq, "wDHBd(None)_NO_PRT_N1")[["wDHBd(None)_NO_PRT_N1"]]
+stopifnot(isTRUE(all.equal(dg, sum(pdc_hbd_energy * c(sum(u$N), sum(u$O))))))
+md_table(data.frame(
+  Quantity = c("unpaired buried N-H", "unpaired buried O", "buried proline N (not counted)",
+               "`wDHBd(None)` `N1`", "`DGHBd` (kJ/mol)"),
+  `R engine` = c(sum(u$N), sum(u$O), pro_n, num(w), num(dg)),
+  `With the help's energies` = c("", "", "", "", num(9.21 * sum(u$N) + 19.05 * sum(u$O))),
+  `Legacy engine` = c("", "", "", "19.5", "298.737"),
+  check.names = FALSE))
+```
+
+The legacy values are larger because its bond search stops at the first bond
+of either kind (D048) and its surface and hydrogens differ (D038, D056); the
+energies and the treatment of proline are the same in both engines.
+
+::: {.legacy}
+**Legacy engine.**
+
+- *Energies (D065).* The help page *DGHBd* gives 9.21 and 19.05 kJ/mol
+  (2.20 and 4.55 kcal/mol), which match neither the engine nor the models
+  above. The engine uses 2.929 and 11.715 (`FunctionsTools.DGMissedHbond_aa`).
+- *Proline (D064).* The help counts every buried backbone nitrogen. The
+  engine tests a proline only at its O, in `wDHBd` and in `DGHBd`.
+- *Bond search and burial (D048, D038, D056).* The engine stops the search
+  of a residue at its first bond of either kind, so a residue whose N-H bond
+  is found first is never tested at its O (and the reverse). It counts an
+  atom as buried below 0.01 Å$^2$ of area, on its own surface. These are
+  still to agree.
+- *Use in the functions (D049).* In the engine, `DGHBd` is part of
+  `DGpack`; the help adds it as a separate term of `DGscr` and `DGfold`.
+:::
+
 ## Still to agree
 
 ::: {.pending}
 $k_w$ of `DGw` (D042: 0.295857 in the engine, 0.459179 in the help);
 accessible areas (D038, D056) and the sign of `DA`, `DAnp` (D039);
-`Gc(F)` (D044, calculated by the R engine, to be documented); the constants of `DGel` and `DGLJ` (D045, D046).
+`Gc(F)` (D044, calculated by the R engine, to be documented); the constants of `DGel` and `DGLJ` (D045, D046);
+the bond search of `wDHBd` and `DGHBd` (D048).
 :::
 
-## Reference
+## References
+
+Dixon, D.A., Dobbs, K.D. and Valentini, J.J. (1994) Amide-water and
+amide-amide hydrogen bond strengths. *The Journal of Physical Chemistry*, 98,
+13435-13439.
+
+Harano, Y. et al. (2007) Physical basis for characterizing native structures
+of proteins. *Chemical Physics Letters*, 437, 112-116.
+
+Ruiz-Blanco, Y.B. et al. (2014) A physics-based scoring function for protein
+structural decoys: dynamic testing on targets of CASP-ROLL. *Chemical Physics
+Letters*, 610-611, 135-140.
 
 Ruiz-Blanco, Y.B., Paz, W., Green, J. and Marrero-Ponce, Y. (2015) ProtDCal:
 a program to compute general-purpose-numerical descriptors for sequences and

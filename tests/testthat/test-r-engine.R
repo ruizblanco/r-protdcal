@@ -300,7 +300,7 @@ test_that("opt-in corrections change only their own descriptors", {
   }
   expect_identical(changed("D039"), character())  # structures only
   # Decided as ProtDCal's behaviour: no switch.
-  for (id in c("D002", "D004", "D005", "D006", "D011", "D015", "D035", "D043", "D047", "D060")) {
+  for (id in c("D002", "D004", "D005", "D006", "D011", "D015", "D035", "D043", "D047", "D060", "D064", "D065")) {
     expect_error(pdc_engine_r(stats::setNames(TRUE, id)), "decided by the author", class = "protdcal_invalid_argument")
   }
   expect_error(pdc_corrections(c(D999 = TRUE)), "Unknown corrections", class = "protdcal_invalid_argument")

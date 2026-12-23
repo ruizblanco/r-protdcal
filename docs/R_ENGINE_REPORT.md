@@ -192,7 +192,9 @@ form of SM-10), D011 (`Ar` arithmetic, `M` harmonic), D015 (signed `N1`,
 `N3`), D035 (torsion classes: irregular is the complement of helix and sheet,
 weights over the two residues of the angle), D043 (water indices: fixed 5 %
 surface threshold, gate on residue i), D047 (lnFD divides by N - 1 - x, as in
-SI Table SM-3) and D060 (I50 of one residue is its value) were decided as
+SI Table SM-3), D060 (I50 of one residue is its value), D064 (the N of proline
+is never an unpaired donor) and D065 (`DGHBd` energies 2.929 and 11.715
+kJ/mol, Ruiz-Blanco et al. 2014) were decided as
 intended: the R engine keeps ProtDCal's behaviour without a switch, and
 asking for one is an error that says so. Two general rules decided by the author apply to all
 modifiers and residue-level formulas (register, "Rules decided by the
@@ -250,7 +252,8 @@ round, with the JAR's columns, `ECI` and `Pt` were exact everywhere and
 | not reproduced | `wDHBd` (D048) |
 
 The project functions are compared in `tests/testthat/test-r-energy.R` (D049):
-`DGconf` exact, `DGwat` approximate, `DGHBd` per the help; `DGpack`,
+`DGconf` exact, `DGwat` approximate, `DGHBd` with the 4.0 energies (D065) but
+the full bond search (D048); `DGpack`,
 `ln(kf)`, `DGscr` and `DGfold` follow the help's formulas, which do not give
 the 4.0 values.
 
@@ -316,7 +319,7 @@ Summary of `ARCHITECTURE.md`:
 **Decided so far (2026-12-23)**: D001, D002, D003, D004, D005, D006, D007,
 D011, D013, D015, D016, D017, D018 (with `ECI` and `Pt`), D022, D024 (sign
 of the majority), D027, D028, D029, D030, D032, D033, D034, D035, D036, D040, D041, D043,
-D047, D058, D060, D061, D062,
+D047, D058, D060, D061, D062, D064, D065,
 and the two general rules (register header);
 documented in `docs/tables/`.
 
@@ -330,7 +333,7 @@ distance from residue numbers, as the JAR) is followed by the R engine.
 
 **Constants and formulas** where the help and the JAR disagree: D042 (kw),
 D045 (kel and the radius), D046 (kLJ), D051
-(local contacts), D049 (the intended formulas of `DGpack`, `DGHBd`, `ln(kf)`,
+(local contacts), D049 (the intended formulas of `DGpack`, `ln(kf)`,
 and therefore `DGscr` and `DGfold`).
 
 **Package structure**: approve merging with the two-engine layout (M1) and the
@@ -349,7 +352,7 @@ and the Java option `-XX:+UseSerialGC` for the JAR engine (M7), which changes
   `wDHBd` and `DGHBd` with the full search and the JAR's burial rule.
 - D049, D057: the intended project functions: the 4.0 formulas (with D057
   corrected) or the help's, and which constants (the WF values or the help's
-  table, D042, D045, D046; `DGHBd` 2.929/11.715 or 9.21/19.05).
+  table, D042, D045, D046; the `DGHBd` energies are decided, D065).
 - D059: confirm as a bug and decide the intended meaning of the
   per-residue weights `NumAtoms`, `DHf`, `Ap`, `TopDist`, `Psi`, `Phi` and of
   the pair weight `Ap`.
@@ -378,6 +381,6 @@ should be fixed in a 4.5.x release.
 | `test-jar-*.R` | `dev`'s tests of the JAR wrapper, unchanged | partly |
 
 Full suite (`bash .local/suite.sh`, JAR engine ProtDCal 4.5 required): 29 files,
-220 blocks, 6,299 expectations passed, none failed or skipped (after D036 revised, D062 and D063, 2026-12-23).
+221 blocks, 6,306 expectations passed, none failed or skipped (after D064 and D065, 2026-12-23).
 `R CMD check`: one NOTE about the License field, inherited from `dev` (tests inside
 the check: 6,095 passed, 2 skipped where the JAR or the example data are needed).
