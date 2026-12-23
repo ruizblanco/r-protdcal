@@ -46,12 +46,13 @@ pdc_contact_index <- function(protein, index, weight, ctx) {
   total <- sum(contact)
   switch(index,
     wNc = 0.5 * rowSums(weighted),
-    # Relative contact order (Plaxco 1998) with weights: sum over the
-    # contacts of i of w_ij d_ij, divided by N times the number of ordered
-    # contact pairs (2 Nc, the factor 1/2 of a pair counted for both
-    # residues). The sum over residues is sum_{i<j} w_ij d_ij / (N Nc), which
-    # for None is Plaxco's contact order. ProtDCal 4.0 omits d_ij (D036).
-    wCO = rowSums(weighted * sep) / (n * total),
+    # Weighted contact order, as in ProtDCal (IDL runs): sum over the
+    # contacts of i of w_ij, divided by N times the number of ordered contact
+    # pairs (2 Nc, the factor 1/2 of a pair counted for both residues). The
+    # topological distance enters only as the weight: wCO(TopDist) is
+    # Plaxco's relative contact order. ProtDCal gives no values in project
+    # runs (D036).
+    wCO = rowSums(weighted) / (n * total),
     wLCO = ifelse(rowSums(contact) > 0, rowSums(weighted) / (n * rowSums(contact)), 0),
     # ProtDCal 4.0 gives no wRWCO values (D052).
     wRWCO = rowSums(weighted) / n,

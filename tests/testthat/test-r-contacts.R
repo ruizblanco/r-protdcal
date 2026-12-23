@@ -15,7 +15,8 @@ contacts_ubq <- function(chain = "A") {
 
 contact_jar <- list(
   "wNc(None)" = c(151, 20.174241, 4.5, 0), "wNc(HP)" = c(59.22, 94.493727, 35.53, -21.85),
-  "wNc(Mw)" = c(2022482, 273724.09, 63063, 0), "wLCO(HP)" = c(0.37944909, 0.82044686, 0.22203947, -0.23092105),
+  "wNc(Mw)" = c(2022482, 273724.09, 63063, 0), "wCO(None)" = c(0.013157895, 0.0017579506, 0.00039212269, 0),
+  "wCO(Mw)" = c(176.2358, 23.851872, 5.4952074, 0), "wCO(TopDist)" = c(0.32737888, 0.052818436, 0.015684908, 0), "wLCO(HP)" = c(0.37944909, 0.82044686, 0.22203947, -0.23092105),
   "wCTP(HP)" = c(1.9192646, 0.30781831, 0.087045356, 0), "wCLQ(None)" = c(16, 4, 1, 0),
   "wCLQ(HP)" = c(-33.447329, 77.363678, 30.75, -52), "wCLQ(Mw)" = c(190992.83, 48970.543, 17628, 0),
   "wFLC(None)" = c(0.49800797, 0.061977487, 0.011952191, 0.0019920319), "wFLC(HP)" = c(0.062350502, 0.75143983, 0.21922341, -0.21707064),
@@ -25,7 +26,7 @@ contact_jar <- list(
 
 contact_tags <- function(index) sprintf("%s_NO_PRT_%s", index, c("N1", "N2", "MX", "MN"))
 
-test_that("contact indices reproduce ProtDCal 4.0 (1UBQ), except wCLQ (D050) and wCO (D036)", {
+test_that("contact indices reproduce ProtDCal 4.0 (1UBQ), except wCLQ (D050)", {
   same <- contact_jar[!startsWith(names(contact_jar), "wCLQ")]
   tags <- unlist(lapply(names(same), contact_tags))
   x <- unlist(pdc_calculate(contacts_ubq(), tags)[1, tags], use.names = FALSE)
@@ -54,28 +55,30 @@ test_that("corrections of the contact indices", {
   expect_equal(rwco, 2 * 151 / 76)
 })
 
-test_that("wCO is the weighted relative contact order (D036)", {
+test_that("wCO: the separation enters as the weight TopDist (D036 decided as ProtDCal)", {
   path <- contacts_ubq()
   tags <- c("wCO(None)_NO_PRT_N1", "wCO(Mw)_NO_PRT_N1", "wCO(TopDist)_NO_PRT_N1", "wNc(TopDist)_NO_PRT_N1")
   x <- unlist(pdc_calculate(path, tags)[1, tags])
-  # Plaxco's contact order: sum of d_ij over the 151 contacts / (76 * 151).
-  # ProtDCal 4.5 (IDL) gives this value as wCO(TopDist), 0.3273789, and
-  # 1/76 for wCO(None); project runs give no values.
-  expect_equal(x[[1]], x[[4]] / (76 * 151), tolerance = 1e-12)
-  expect_equal(x[[1]], 0.3273789, tolerance = 1e-7)
+  # wCO(TopDist) is Plaxco's contact order: the sum of d_ij over the 151
+  # contacts / (76 * 151) (ProtDCal 4.5, IDL: 0.3273789); wCO(None) is 1/N.
+  # ProtDCal gives no values in project runs; the R engine gives these.
+  expect_equal(x[[3]], x[[4]] / (76 * 151), tolerance = 1e-12)
+  expect_equal(x[[1]], 1 / 76, tolerance = 1e-12)
   ca <- pdc_read_pdb(path)[[1L]]$structure$backbone$CA
   d <- as.matrix(stats::dist(ca))
   sep <- abs(row(d) - col(d))
   contact <- upper.tri(d) & sep >= 4 & d <= 8
   residues <- pdc_read_pdb(path)[[1L]]$residues
   mw <- unname(pdc_property_table("Mw", pdc_context(NULL, list(), list(), list()))[residues])
-  # Property weights multiply the separation; TopDist weights the pair by it.
-  expect_equal(x[[2]], sum((outer(mw, mw) * sep)[contact]) / (76 * 151), tolerance = 1e-12)
-  expect_equal(x[[3]], sum((sep^2)[contact]) / (76 * 151), tolerance = 1e-12)
+  # A property weight is the product over the pair; TopDist is d_ij itself.
+  expect_equal(x[[2]], sum(outer(mw, mw)[contact]) / (76 * 151), tolerance = 1e-12)
+  expect_equal(x[[3]], sum(sep[contact]) / (76 * 151), tolerance = 1e-12)
+  project <- pdc_project("wCO", weights = list(wCO = c("None", "TopDist")), groups = "PRT", invariants = "N1")
+  expect_equal(unlist(pdc_calculate(path, project = project)[1, -1L], use.names = FALSE), x[c(1, 3)], ignore_attr = TRUE)
   # The residue values sum to the protein's value: each contact counts half
   # for each of its residues.
-  per_residue <- pdc_calculate(path, "wCO(None)_NO_PRT_MX")[[2]]
-  expect_lt(per_residue, x[[1]])
+  per_residue <- pdc_calculate(path, "wCO(TopDist)_NO_PRT_MX")[[2]]
+  expect_lt(per_residue, x[[3]])
 })
 
 test_that("topological distance: residue numbers within chains (D063), shorter chain order between chains (D062)", {

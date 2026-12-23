@@ -181,7 +181,7 @@ and its IDL give identical values (tested), which the JAR does not guarantee
 | D030 | applied | A custom range that ends after the last residue is ignored instead of truncated |
 | D041 | applied | IDL runs: all INT tags share one group and all SUP tags another, whatever their thresholds (R: each tag its own threshold) |
 | D061 | applied | dHSG has no effect: W(F), Gw(F) and DGw always use 9.4 A (R: the distance dHSG) |
-| D036 | applied | wCO omits the sequence separation (only wCO(TopDist) is the contact order); project runs give no values (R: weighted relative contact order, factor 1/2 per residue) |
+| D036 | applied | wCO gives no values in project runs (R: the IDL values; the formula is kept, the separation enters as the weight TopDist) |
 | D062 | applied | Contacts between chains are ignored (R: allowed; TopDist the shorter of the two chain orders) |
 | D039 | open | DA and DAnp are A - A(unfolded); the help describes A(unfolded) - A |
 
@@ -380,6 +380,6 @@ should be fixed in a 4.5.x release.
 | `test-jar-*.R` | `dev`'s tests of the JAR wrapper, unchanged | partly |
 
 Full suite (`bash .local/suite.sh`, JAR engine ProtDCal 4.5 required): 29 files,
-220 blocks, 6,298 expectations passed, none failed or skipped (after D036, D062 and D063, 2026-12-23).
+220 blocks, 6,299 expectations passed, none failed or skipped (after D036 revised, D062 and D063, 2026-12-23).
 `R CMD check`: one NOTE about the License field, inherited from `dev` (tests inside
 the check: 6,095 passed, 2 skipped where the JAR or the example data are needed).

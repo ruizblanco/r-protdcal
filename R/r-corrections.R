@@ -37,7 +37,7 @@ pdc_correction_registry <- data.frame(
     "A custom range that ends after the last residue is ignored instead of truncated",
     "IDL runs: all INT tags share one group and all SUP tags another, whatever their thresholds",
     "dHSG has no effect: W(F), Gw(F) and DGw always use 9.4 A (R: the distance dHSG)",
-    "wCO omits the sequence separation (only wCO(TopDist) is the contact order); project runs give no values",
+    "wCO gives no values in project runs (R: the values of IDL runs)",
     "Contacts between chains are ignored (R: allowed, TopDist the shorter of the two chain orders)",
     "DA and DAnp are A - A(unfolded); the help describes A(unfolded) - A"),
   status = c(rep("applied", 24), rep("open", 1)),

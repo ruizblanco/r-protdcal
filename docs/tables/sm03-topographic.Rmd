@@ -67,13 +67,13 @@ substr(split[b], 22, 22) <- "B"
 substr(split[b], 23, 26) <- sprintf("%4d", resno[b] - 38L)
 split <- write_pdb(split, "1UBQ_AB.pdb")
 gap <- write_pdb(ubq_lines[!(atom & resno %in% 30:34)], "1UBQ_gap.pdb")
-tags <- c("wNc(None)_NO_PRT_N1", "wNc(TopDist)_NO_PRT_N1", "wCO(None)_NO_PRT_N1")
+tags <- c("wNc(None)_NO_PRT_N1", "wNc(TopDist)_NO_PRT_N1", "wCO(TopDist)_NO_PRT_N1")
 v <- function(f) unlist(pdc_calculate(f, tags)[1, tags])
 x <- rbind(v(ubq), v(split), v(gap))
 md_table(data.frame(
   Structure = c("1UBQ (chain A, residues 1-76)", "1UBQ, residues 39-76 as chain B numbered 1-38",
                 "1UBQ without residues 30-34"),
-  `wNc(None)` = x[, 1], `wNc(TopDist)` = x[, 2], `wCO(None)` = num(signif(x[, 3], 7)),
+  `wNc(None)` = x[, 1], `wNc(TopDist)` = x[, 2], `wCO(TopDist)` = num(signif(x[, 3], 7)),
   `Legacy wNc(TopDist)` = c("3757", "no contacts between A and B", "3677"), check.names = FALSE))
 ```
 
@@ -98,28 +98,35 @@ the order $B$ then $A$, so `wNc(TopDist)` and `wCO` decrease.
 ## Contact order `wCO` (D036)
 
 ::: {.decision}
-**Decision (2026-12-23).** `wCO` is Plaxco's relative contact order, with
-each contact also weighted by $w_{ij}$; the residue value carries the factor
-1/2 of the per-residue rule.
+**Decision (2026-12-23).** `wCO` keeps the legacy engine's formula: the
+topological distance enters only when it is chosen as the weight, so
+`wCO(TopDist)` is Plaxco's relative contact order. The R engine also
+calculates `wCO` in projects, where the legacy engine gives no values.
 :::
 
 $$
-\mathrm{wCO}_i = \frac{1}{2 N N_c} \sum_j \delta_{ij} \, w_{ij} \, d_{ij},
+\mathrm{wCO}_i = \frac{1}{2 N N_c} \sum_j \delta_{ij} \, w_{ij},
 \qquad
-\sum_i \mathrm{wCO}_i = \frac{1}{N N_c} \sum_{i<j} \delta_{ij} \, w_{ij} \, d_{ij},
+\sum_i \mathrm{wCO}_i = \frac{1}{N N_c} \sum_{i<j} \delta_{ij} \, w_{ij},
 $$
 
 where $N$ is the number of residues and $N_c$ the number of contacts of the
-protein. For `None` the protein value (`N1`) is the relative contact order
-of Plaxco et al. (1998); `wCO(TopDist)` weights each contact by $d_{ij}^2$.
+protein; the factor 1/2 is the per-residue rule (each contact counts for both
+of its residues). With $w_{ij} = d_{ij}$ (`TopDist`) the protein value
+(`N1`) is the relative contact order of Plaxco et al. (1998). With `None` it
+is $1/N$ for every protein, and with a property weight the mean weight of a
+contact divided by $N$.
 
 ```{r wco}
 tags <- c("wCO(None)_NO_PRT_N1", "wCO(HP)_NO_PRT_N1", "wCO(Mw)_NO_PRT_N1", "wCO(TopDist)_NO_PRT_N1")
 y <- unlist(pdc_calculate(ubq, tags)[1, tags])
+project <- pdc_project("wCO", weights = list(wCO = c("None", "HP", "Mw", "TopDist")), groups = "PRT", invariants = "N1")
+z <- unlist(pdc_calculate(ubq, project = project)[1, -1L])
+stopifnot(isTRUE(all.equal(unname(y), unname(z))))
 md_table(data.frame(
   Weight = c("None", "HP", "Mw", "TopDist"),
-  `R engine` = num(signif(y, 7)),
-  `Legacy engine, IDL` = c("0.01315789 (= 1/76)", "0.005160335", "176.2358", "0.3273789 (= R's None)"),
+  `R engine (tags and projects)` = num(signif(y, 7)),
+  `Legacy engine, IDL` = c("0.01315789", "0.005160335", "176.2358", "0.3273789"),
   `Legacy engine, project` = rep("no values (N1 0)", 4), check.names = FALSE))
 ```
 
@@ -128,14 +135,10 @@ md_table(data.frame(
 ::: {.legacy}
 **Legacy engine.**
 
-- *No sequence separation (D036).* In IDL runs the JAR computes
-  $\sum_j \delta_{ij} w_{ij} / (2 N N_c)$, the formula image of the help
-  without $d_{ij}$. Unweighted, the protein value is $1/N$ for every protein,
-  whatever its contacts; with a property weight it is the mean pair weight
-  divided by $N$. Only `wCO(TopDist)`, which supplies $d_{ij}$ as the weight,
-  is Plaxco's contact order (0.3273789 for 1UBQ, the R engine's `wCO(None)`).
-  The help's text and Plaxco's definition include the separation.
-- *Project runs.* The project configuration creates `wCO` without its
+- *Formula.* IDL runs compute the formula above, which is the formula image
+  of the help. The help's text, citing Plaxco, includes the sequence
+  separation; in ProtDCal it is supplied by the weight `TopDist`.
+- *Project runs (D036).* The project configuration creates `wCO` without its
   parameters (`new wCO()`, unlike every other contact index), so the contact
   test fails and every residue value is undefined: the residue table shows
   -9999, `N1` and `Ar` print 0 and the other invariants -9999, for every
