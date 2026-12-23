@@ -53,7 +53,9 @@ constants, radii, hydrogen-bond geometry, the unfolded areas of the residue
 types, the weights of the project functions, ...) are set in one file of the
 package, \file{constants/r-engine.yml} (\file{inst/constants/r-engine.yml}
 in the sources), read when the package is loaded. Each constant carries its
-unit and source. Refitted constants are used by editing that file: the
+unit and source; the constants that ProtDCal fitted to experimental data
+are marked \code{fitted} and set to 1 (factors) or 0 (intercepts) until
+refitted (D067). Refitted constants are used by editing that file: the
 package checks it when it loads. \code{pdc_constants()} lists the constants
 in use, and every result of the R engine records the file's version and
 SHA-256 (\code{attr(result, "engine")$constants}). The residue property
@@ -70,7 +72,7 @@ provenance), described in \file{R/core-engine.R} and
 data frame of corrections (identifier, subject, status \code{applied} or
 \code{open}) and whether each is applied. \code{pdc_constants()}: a data
 frame with one row per constant (\code{constant} as \code{section/name},
-\code{value} a list column, \code{unit}, \code{source}), with the file's path,
+\code{value} a list column, \code{unit}, \code{fitted}: \code{"factor"} or \code{"intercept"} for fitted constants, empty otherwise, \code{source}), with the file's path,
 version and SHA-256 as attributes \code{file}, \code{version} and
 \code{sha256}.
 }

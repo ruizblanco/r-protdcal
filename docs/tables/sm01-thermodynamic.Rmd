@@ -22,7 +22,7 @@ of Table SM-1 follow as their register entries are agreed (see the end of the
 page).
 
 All definitions are those of the R engine (`pdc_engine_r()`). Where the
-legacy engine (the ProtDCal JAR, versions 4.0 and 4.5) or its help pages say
+legacy engine (the ProtDCal JAR, versions 4.0+) or its help pages say
 something else, a note says so. The identifiers (D043, ...) refer to the
 register `docs/ENGINE_DISCREPANCIES.md`.
 
@@ -61,9 +61,10 @@ with $\delta^{ng}_{ij} = 1$ if the C$\alpha$ atoms of $i$ and $j$ are at most
 truncated to two decimals, is above 5 % of its unfolded area (the areas of
 maximum exposure of Table SM-3, D066). An internal residue has $W(F)_i = 0$
 and $G_w(F)_i = 0$. $RT$ = `r num(pdc_constant("thermodynamics", "RT"))`
-kJ/mol and $k_w$ = `r num(pdc_constant("water", "kw"))` (D042, the legacy
-engine's value, fitted with its own unfolded areas and not refitted). These
-constants, $N^w$ and the 5 % are in the constants file (section `water`).
+kJ/mol and $k_w$ = `r num(pdc_constant("water", "kw"))`: $k_w$ is a fitted
+constant (legacy engine 0.295857, help 0.459179, D042), set to 1 until
+refitted to the terms of the R engine (D067). These constants, $N^w$ and the
+5 % are in the constants file (section `water`).
 $G_w(U)$ is the unfolded-state index of Table SM-2.
 
 The threshold of 5 % is not the parameter `area` (`percent_area`), which
@@ -86,12 +87,13 @@ md_table(data.frame(
 `N1` of 1UBQ. The water indices do not follow `area` (`wSp` does); they
 follow `dHSG`. The legacy engine gives 1479, −1152.881 and −88.65619 for
 `W(F)`, `Gw(F)` and `DGw` in every row, and 61, 52 and 15 for `wSp` at
-`area` 5, 25 and 75. The difference comes from the unfolded areas (D066):
-with the legacy engine's own areas, the rules above give its 1479, −1152.881
-and −88.65619 exactly. The R engine's areas are 1.6 to 3.1 times larger, so
-fewer residues are superficial (60 at 5 % against 61) and fewer waters are
-counted; its residue areas, smaller than the legacy engine's (D038), add to
-the difference of `wSp` at the higher thresholds.
+`area` 5, 25 and 75. With the R engine's unfolded areas (D066), 1UBQ has the
+same 61 superficial residues at 5 % as with the legacy engine's, so `W(F)`
+and `Gw(F)` are the legacy values; `DGw` is the legacy value divided by its
+fitted $k_w$ = 0.295857 (D067). For other structures the two tables can
+select different residues at 5 %, since the R engine's areas are 1.2 to 1.8
+times larger. `wSp` differs at the higher thresholds through the tables and
+the residue areas, smaller than the legacy engine's (D038).
 
 ::: {.legacy}
 **Legacy engine.**
@@ -109,9 +111,11 @@ the difference of `wSp` at the higher thresholds.
   the same for any `dHSG`. The two engines agree at the default 9.4 Å.
 - *Unfolded areas (D066).* The engine compares the residue areas with its own
   unfolded areas (Table SM-3, legacy columns), which folded residues can
-  exceed. They are 32-63 % of the R engine's, so the engine counts more
-  superficial residues and more waters: `W(F)` 1479 against 1402, `DGw`
-  −88.66 against −77.64 kJ/mol for 1UBQ.
+  exceed. They are 55-84 % of the R engine's, so the engine can count more
+  superficial residues and more waters; for 1UBQ both count 61 at 5 % and the
+  same 1479 waters.
+- *$k_w$ (D042, D067).* The engine multiplies by its fitted 0.295857: `DGw`
+  of 1UBQ −88.66 kJ/mol against −299.66 in the R engine.
 :::
 
 ## Unpaired backbone hydrogen bonds: `wDHBd` and `DGHBd` (D064, D065)
@@ -232,9 +236,11 @@ both engines.
 ## Still to agree
 
 ::: {.pending}
-$k_w$ of `DGw` (D042: 0.295857 in the engine, 0.459179 in the help);
+The refit of the fitted constants $k_w$, $k_{el}$, $k_{LJ}$ and $k_{tor}$
+(1 in the R engine until then, D067; legacy engine 0.295857, 7.607573,
+63.9809, 1.219202, D042, D045, D046);
 the hydrogen placement of the areas (D056);
-`Gc(F)` (D044, calculated by the R engine, to be documented); the constants of `DGel` and `DGLJ` (D045, D046).
+`Gc(F)` (D044, calculated by the R engine, to be documented).
 :::
 
 ## References

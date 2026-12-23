@@ -54,13 +54,20 @@ pdc_read_constants <- function(path) {
       } else if (!is.character(v) || !length(v)) {
         bad(sprintf("`%s` must be numbers or names", key))
       }
+      # Constants from a fit: `factor` or `intercept`, one per value.
+      fitted <- if (is.null(entry$fitted)) character() else unlist(entry$fitted, use.names = FALSE)
+      if (length(fitted) && (!is.numeric(v) || !is.null(names(v)) || length(fitted) != length(v) ||
+                             !all(fitted %in% c("factor", "intercept")))) {
+        bad(sprintf("`%s`: `fitted` must give `factor` or `intercept` for each value", key))
+      }
       values[[key]] <- v
-      rows[[key]] <- data.frame(constant = key, unit = text(entry$unit), source = text(entry$source), stringsAsFactors = FALSE)
+      rows[[key]] <- data.frame(constant = key, unit = text(entry$unit), fitted = paste(fitted, collapse = ", "),
+                                source = text(entry$source), stringsAsFactors = FALSE)
     }
   }
   table <- do.call(rbind, unname(rows))
   table$value <- unname(values)
-  list(values = values, table = table[, c("constant", "value", "unit", "source")], path = path,
+  list(values = values, table = table[, c("constant", "value", "unit", "fitted", "source")], path = path,
        version = as.character(raw$version), date = text(raw$date),
        sha256 = digest::digest(path, algo = "sha256", file = TRUE))
 }
@@ -81,11 +88,16 @@ pdc_constant <- function(...) {
   value
 }
 
-# Unfolded areas of the residue types (D066): total, nonpolar or polar.
-pdc_unfolded_areas <- function(part = c("total", "nonpolar", "polar")) {
+# Unfolded areas of the residue types (D066): total, nonpolar or polar, of a
+# residue with bonded neighbours on both sides (`internal`), without the
+# preceding one (`chain_start`), without the following one (`chain_end`) or
+# without either (`isolated`).
+pdc_unfolded_areas <- function(part = c("total", "nonpolar", "polar"),
+                               end = c("internal", "chain_start", "chain_end", "isolated")) {
   part <- match.arg(part)
-  if (part == "total") pdc_constant("unfolded_state", "nonpolar") + pdc_constant("unfolded_state", "polar")
-  else pdc_constant("unfolded_state", part)
+  end <- match.arg(end)
+  one <- function(component) pdc_constant("unfolded_state", if (end == "internal") component else paste0(component, "_", end))
+  if (part == "total") one("nonpolar") + one("polar") else one(part)
 }
 
 # Provenance of the constants in use, recorded with every R engine result.

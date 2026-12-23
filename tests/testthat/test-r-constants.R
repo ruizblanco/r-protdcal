@@ -2,6 +2,14 @@
 
 constants_text <- function() readLines(pdc_constants_file(), encoding = "UTF-8")
 
+# Replace the value line of one constant (`name` as indented in the file).
+set_constant <- function(lines, name, value) {
+  at <- which(lines == paste0("    ", name, ":"))
+  stopifnot(length(at) == 1L, grepl("^      value: ", lines[at + 1L]))
+  lines[at + 1L] <- paste0("      value: ", value)
+  lines
+}
+
 write_constants <- function(lines) {
   path <- tempfile(fileext = ".yml")
   writeLines(lines, path, useBytes = TRUE)
@@ -11,7 +19,7 @@ write_constants <- function(lines) {
 test_that("the constants file is read when the package loads and every constant has a unit and a source", {
   table <- pdc_constants()
   expect_true(file.exists(attr(table, "file")))
-  expect_identical(attr(table, "version"), "1")
+  expect_identical(attr(table, "version"), "2")
   expect_identical(attr(table, "sha256"), digest::digest(attr(table, "file"), algo = "sha256", file = TRUE))
   expect_true(all(nzchar(table$source)))
   expect_false(anyDuplicated(table$constant) > 0)
@@ -20,13 +28,19 @@ test_that("the constants file is read when the package loads and every constant 
                     "lennard_jones", "contacts", "chain_entropy", "conformation", "functions", "legacy"))
   expect_identical(pdc_constants("water")$constant, paste0("water/", c("count", "unfolded_window", "surface_fraction", "kw")))
   expect_error(pdc_constants("nope"), "Unknown section", class = "protdcal_invalid_argument")
-  # The values in use (the 4.5 constants where decided, the help's DGfold weights).
-  expect_identical(pdc_constant("water", "kw"), 0.295857)
-  expect_identical(pdc_constant("water/kw"), 0.295857)
-  expect_identical(pdc_constant("functions", "knp"), 0.078953)
+  # Fitted constants: factors 1, intercepts 0 until refitted (D067).
+  fitted <- table[nzchar(table$fitted), ]
+  expect_setequal(fitted$constant, c("water/kw", "torsion/ktor", "electrostatics/kel", "lennard_jones/klj", "functions/knp",
+                                     "functions/dgscr_pack", "functions/dgfold_w1", "functions/dgfold_w2",
+                                     "functions/dgfold_w3", "functions/lnkf"))
+  role <- strsplit(fitted$fitted, ", ", fixed = TRUE)
+  expect_identical(unlist(fitted$value), ifelse(unlist(role) == "factor", 1, 0))
+  expect_identical(pdc_constant("functions", "lnkf"), c(1, 1, 1, 0))
+  expect_identical(pdc_constant("water/kw"), 1)
+  # Measured or physical constants keep their values.
   expect_identical(pdc_constant("hydrogen_bond", "energy_n"), 2.929)
-  expect_identical(c(pdc_constant("functions", "dgfold_w1"), pdc_constant("functions", "dgfold_w2"),
-                     pdc_constant("functions", "dgfold_w3"), pdc_constant("functions", "dgscr_pack")), c(0.089938, 0.28383, 10.21, 1))
+  expect_identical(pdc_constant("conformation", "kconf"), 5.15456)
+  expect_identical(pdc_constant("torsion", "psi_weight"), 0.256)
   # Residue tables come back in the order of pdc_aa1; N and Y stay residue
   # codes (YAML 1.1 would read them as booleans).
   expect_identical(names(pdc_constant("unfolded_state", "polar")), pdc_aa1)
@@ -46,10 +60,13 @@ test_that("a malformed constants file is refused", {
     expect_error(pdc_read_constants(write_constants(edit(lines))), pattern, class = "protdcal_constants_error")
   }
   refused(function(x) sub("^format: 1$", "format: 2", x), "`format` must be 1")
-  refused(function(x) sub("{A: 129.5316, ", "{", x, fixed = TRUE), "unfolded_state/nonpolar.*20 residue types")
-  refused(function(x) sub("value: 0.295857", "value: .inf", x, fixed = TRUE), "water/kw.*finite")
+  refused(function(x) sub("\\{A: [0-9.]+, R:", "{R:", x), "unfolded_state/nonpolar.*20 residue types")
+  refused(function(x) set_constant(x, "kw", ".inf"), "water/kw.*finite")
   refused(function(x) x[!grepl("by: element", x, fixed = TRUE)], "radius_element.*`by`")
-  refused(function(x) sub("value: 0.295857", "value: {a: 1, b: [1, 2]}", x, fixed = TRUE), "water/kw.*one number")
+  refused(function(x) set_constant(x, "kw", "{a: 1, b: [1, 2]}"), "water/kw.*one number")
+  refused(function(x) sub("fitted: [factor, factor, factor, intercept]", "fitted: [factor, intercept]", x, fixed = TRUE),
+          "functions/lnkf.*`fitted`")
+  refused(function(x) sub("fitted: intercept", "fitted: offset", x, fixed = TRUE), "dgfold_w3.*`fitted`")
   expect_error(pdc_read_constants(file.path(tempdir(), "missing.yml")), "missing", class = "protdcal_constants_error")
 })
 
@@ -58,9 +75,9 @@ test_that("editing the constants file changes the values: refitted constants nee
   tags <- c("DGw_NO_PRT_N1", "DGtor_NO_PRT_N1", "A_NO_PRT_N1")
   before <- unlist(pdc_calculate(path, tags)[1, tags])
   lines <- constants_text()
-  lines <- sub("value: 0.295857", "value: 0.591714", lines, fixed = TRUE)
-  lines <- sub("value: 1.219202", "value: 2.438404", lines, fixed = TRUE)
-  lines <- sub("^version: 1$", "version: 2", lines)
+  lines <- set_constant(lines, "kw", 2)
+  lines <- set_constant(lines, "ktor", 2)
+  lines <- sub("^version: 2$", "version: 3", lines)
   refit <- write_constants(lines)
   on.exit(pdc_load_constants(), add = TRUE)
   pdc_load_constants(refit)
@@ -71,7 +88,7 @@ test_that("editing the constants file changes the values: refitted constants nee
   expect_identical(after[["A_NO_PRT_N1"]], before[["A_NO_PRT_N1"]])
   # The result records which constants it was calculated with.
   expect_identical(attr(result, "engine")$constants,
-                   list(version = "2", sha256 = digest::digest(refit, algo = "sha256", file = TRUE)))
+                   list(version = "3", sha256 = digest::digest(refit, algo = "sha256", file = TRUE)))
   pdc_load_constants()
-  expect_identical(attr(pdc_calculate(path, "A_NO_PRT_N1"), "engine")$constants$version, "1")
+  expect_identical(attr(pdc_calculate(path, "A_NO_PRT_N1"), "engine")$constants$version, "2")
 })

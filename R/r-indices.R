@@ -42,8 +42,9 @@ pdc_water_free_energy <- function(w, n) {
   -pdc_constant("thermodynamics", "RT") * log_ratio
 }
 
-# Gs(U) = HP A^U with the unfolded areas of the R engine (D066); ProtDCal uses
-# its own areas (constants file, legacy/area_unfolded).
+# Gs(U) = HP A^U with the unfolded areas of the R engine (D066), by residue
+# type and position in the chain; ProtDCal uses its own areas (constants
+# file, legacy/area_unfolded).
 pdc_sequence_thermo <- function(protein, index) {
   aa <- protein$residues
   water <- unname(pdc_constant("water", "count")[aa])
@@ -51,7 +52,7 @@ pdc_sequence_thermo <- function(protein, index) {
   switch(index,
     "W(U)" = pdc_window_sum(water, protein$chain, width),
     "Gw(U)" = pdc_water_free_energy(pdc_window_sum(water, protein$chain, width), water),
-    "Gs(U)" = unname((stats::setNames(pdc_residue_properties$HP, pdc_aa1) * pdc_unfolded_areas("total"))[aa]))
+    "Gs(U)" = unname(stats::setNames(pdc_residue_properties$HP, pdc_aa1)[aa]) * pdc_residue_unfolded(protein))
 }
 
 # Values of one (index, weight) column for one protein.

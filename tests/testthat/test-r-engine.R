@@ -53,9 +53,15 @@ test_that("the catalog lists every family and the residue tables are complete", 
   expect_identical(nrow(pdc_catalog_r("group")), 20L + 11L + 1L + 6L)
   expect_identical(unname(pdc_constant("water", "count")), c(0, 5, 4, 4, 0, 4, 4, 0, 2, 0, 0, 3, 0, 0, 0, 3, 3, 1, 2, 0))
   expect_equal(pdc_constant("thermodynamics", "RT"), 8.314 * 298.15 / 1000, tolerance = 1e-4)
-  # Gs(U) = HP * A^U, with the unfolded areas of D066.
+  # Gs(U) = HP * A^U, with the unfolded areas of D066: those of the chain
+  # ends for the first and last residue, the internal ones for the others.
   one_each <- list(residues = pdc_aa1, chain = rep("A", 20L))
-  expect_equal(pdc_sequence_thermo(one_each, "Gs(U)"), unname(pdc_residue_properties$HP * pdc_unfolded_areas("total")),
+  au <- c(pdc_unfolded_areas("total", "chain_start")[[1L]], pdc_unfolded_areas("total")[2:19],
+          pdc_unfolded_areas("total", "chain_end")[[20L]])
+  expect_equal(pdc_sequence_thermo(one_each, "Gs(U)"), unname(pdc_residue_properties$HP * au), tolerance = 1e-12)
+  # Every residue a chain of its own: the isolated values.
+  apart <- list(residues = pdc_aa1, chain = LETTERS[1:20])
+  expect_equal(pdc_sequence_thermo(apart, "Gs(U)"), unname(pdc_residue_properties$HP * pdc_unfolded_areas("total", "isolated")),
                tolerance = 1e-12)
 })
 

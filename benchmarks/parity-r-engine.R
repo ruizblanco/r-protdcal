@@ -9,7 +9,9 @@
 # content, D018 for the GLN/GLU properties and DGel (through ECI), D032-D034 for
 # chains and secondary-structure records, D040 SUP, D050 wCLQ, D052 wRWCO,
 # D038 the surface, D048 wDHBd, D066 the unfolded areas (DA, DAnp, INT, wSp,
-# the water indices W(F), Gw(F), DGw, and Gs(U), DGs), and
+# the water indices W(F), Gw(F), DGw, and Gs(U), DGs), D067 the fitted
+# factors set to 1 (DGLJ, DGtor, DGel and DGw, each with the correction it
+# already had), and
 # where the data trigger them D028 GR, D029 IB, D003 G of an all-zero group
 # and D024 G with the JAR's magnitude and the other sign),
 # or "none" when the R engine is meant to give the JAR's value. Undefined values agree (NA in R, -9999 in the JAR: D026).
@@ -94,7 +96,10 @@ correction_of <- function(tags, protein) {
   out[parsed$index %in% c("DA", "DAnp", "DGs", "Gs(U)", "W(F)", "Gw(F)", "DGw", "wSp")] <- "D066"
   out[startsWith(parsed$index, "wDHBd")] <- "D048"
   out[parsed$invariant %in% c("MI", "SI", "TI")] <- "D001"
-  out[parsed$index %in% c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "ECI", "Pt", "DGel")] <- "D018"
+  out[parsed$index %in% c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "ECI", "Pt")] <- "D018"
+  out[parsed$index %in% c("DGLJ", "DGtor")] <- "D067"
+  out[parsed$index == "DGel"] <- "D018/D067"
+  out[parsed$index == "DGw"] <- "D066/D067"
   out[parsed$invariant %in% c("S", "K")] <- "D016/D017"
   if (!is.null(protein$structure) && !protein$chain[[1L]] %in% c("A", " ")) out[] <- "D032"
   out

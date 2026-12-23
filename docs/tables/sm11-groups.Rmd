@@ -270,12 +270,13 @@ md_table(data.frame(
 Members of the groups of 1UBQ (76 residues), counted as the `N1` of a
 property equal to 1 for every residue. The R engine gives the same counts
 when each tag is calculated on its own. The legacy engine compares with its
-own unfolded areas, a third to two thirds of the R engine's (D066), and its
-residue areas are 6-10 % larger (D038). So even where its rule is right, as
-in project runs, its groups differ: `r r[["one_NO_SUP25_N1"]]` superficial
-residues at 25 % in the R engine against 52. The unfolded area is that of
-the isolated residue, and no residue of 1UBQ reaches 95 % of it: `SUP95` is
-empty (Table SM-3).
+own unfolded areas, 55-84 % of the R engine's (D066), and its residue
+areas are 6-10 % larger (D038). So even where its rule is right, as in
+project runs, its groups differ above small thresholds: both give 61
+superficial residues at 5 %, but `r r[["one_NO_SUP25_N1"]]` at 25 % in the R
+engine against 52. The unfolded area is that of the residue in a fully
+extended chain; the most exposed residue of 1UBQ, the C-terminal glycine,
+reaches 68 % of it, so `SUP95` is empty (Table SM-3).
 
 ::: {.legacy}
 **Legacy engine.**
@@ -303,7 +304,9 @@ empty (Table SM-3).
   of unfolded areas, which folded residues can exceed (up to 164 % of it in
   1UBQ). The rule of the R engine with that table gives the engine's project
   counts (15 internal and 61 superficial residues at 5 %); with the areas of
-  maximum exposure it gives 16 and 60.
+  maximum exposure it gives the same at 5 % and fewer superficial residues
+  at higher thresholds (44 against 51 at 25 %, with the R engine's residue
+  areas).
 :::
 
 ## Reference

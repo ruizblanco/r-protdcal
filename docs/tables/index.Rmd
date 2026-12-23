@@ -15,9 +15,8 @@ source("_setup.R")
 These documents define what the R engine of the package computes, table by
 table, in the order of the supporting information (SI) of the ProtDCal
 article. They replace the SI tables for the R engine. Where the legacy engine
-(the ProtDCal JAR, versions 4.0 and 4.5, which give identical values) computes
-something else, a note describes its behaviour, so that published descriptors
-remain interpretable.
+(the ProtDCal JAR, versions 4.0+) computes something else, a note describes 
+its behaviour, so that published descriptorsnremain interpretable.
 
 Conventions:
 
@@ -30,7 +29,10 @@ Conventions:
   (energy constants, radii, hydrogen-bond geometry, unfolded areas, the
   weights of the project functions) is set in one file of the package,
   `inst/constants/r-engine.yml`, with its unit and source;
-  `pdc_constants()` lists them. Refitted constants are used by editing that
+  `pdc_constants()` lists them. Constants that ProtDCal fitted to
+  experimental data are 1 where they multiply a term and 0 where they are
+  added, until refitted (D067): the fitted values lost their meaning when the
+  terms were re-implemented. Refitted constants are used by editing that
   file, and every result records its version and SHA-256.
 - General rules decided by the author: a modifier that cannot be applied to
   a residue returns its unmodified value; residue-level forms of published
@@ -58,11 +60,11 @@ rendered (`Rscript docs/tables/render.R`, output in `docs/tables/_html`).
 
 | SI table | Subject | Document | Register entries to agree on |
 |---|---|---|---|
-| SM-1 | 3D thermodynamic indices (`HBd`, `W(F)`, `Gw(F)`, `Gs(F)`, `DGw`, `DGs`, `DGel`, `DGLJ`, `DGtor`, `Gc(F)`) | [sm01-thermodynamic](sm01-thermodynamic.html) (water indices, unpaired backbone hydrogen bonds so far) | D043, D064, D065 decided (the legacy engine is intended); D048, D061, D066 decided (corrected: unfolded areas of maximum exposure); D042, D044-D046, D056 to do |
+| SM-1 | 3D thermodynamic indices (`HBd`, `W(F)`, `Gw(F)`, `Gs(F)`, `DGw`, `DGs`, `DGel`, `DGLJ`, `DGtor`, `Gc(F)`) | [sm01-thermodynamic](sm01-thermodynamic.html) (water indices, unpaired backbone hydrogen bonds so far) | D043, D064, D065 decided (the legacy engine is intended); D048, D061, D066 decided (corrected: unfolded areas of maximum exposure); D042, D045, D046 decided (fitted constants 1, D067); D044, D056 to do |
 | SM-2 | Thermodynamic indices of sequences | to do | D066 decided (corrected): `Gs(U)` uses the unfolded areas of maximum exposure; `W(U)` and `Gw(U)` agree with the legacy engine |
 | SM-3 | Topographic indices (areas `A`, `Anp`; contact indices; torsion classes; `lnFD`; `wSp`, `wDHBd`) | [sm03-topographic](sm03-topographic.html) (areas, contacts, `wCO`, torsion classes so far) | D039 decided (the legacy engine's sign); D038, D066 decided (corrected); D035 decided (the legacy engine is intended); D036 decided (formula as the legacy engine, project runs corrected); D062 decided (corrected); D063 documented; D047 decided (the engine and the SI); D037, D050-D053, D056, D059 to do |
 | SM-4 | Residue properties | [sm04-residue-properties](sm04-residue-properties.html) | D018, D013 decided |
-| SM-5 | Thermodynamic and kinetic models (project functions) | [sm05-functions](sm05-functions.html) | D049 decided in part (`DGpack` the full packing term; the weights to do: help or legacy engine and SI, compared on the page); D057 decided (corrected) |
+| SM-5 | Thermodynamic and kinetic models (project functions) | [sm05-functions](sm05-functions.html) | D049 decided in part (`DGpack` the full packing term; the model of `ln(kf)` to do); D067 decided (fitted weights 1, intercepts 0; the published sets compared on the page); D057 decided (corrected) |
 | SM-6 | Norms `N1`, `N2`, `N3` | [sm06-norms](sm06-norms.html) | D015 decided (the legacy engine is intended) |
 | SM-7 | Means `Ar`, `P2`, `P3`, `G`, `M` | [sm07-means](sm07-means.html) | D003, D024 decided (corrected); D002, D011 decided (the legacy engine is intended, documentation corrected) |
 | SM-8 | Statistical invariants | [sm08-statistical-invariants](sm08-statistical-invariants.html) | D016, D017, D027, D060 decided; D019, D020 documented |

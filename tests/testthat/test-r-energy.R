@@ -18,28 +18,34 @@ energy_tags <- c("HBd_NO_PRT_N1", "HBd_NO_PRT_N2", "HBd_NO_PRT_MX", "HBd_NO_PRT_
 energy_jar <- c(44, 6.164414002968976, 1.5, 0.16701754385964915, -522.9790260470983, -24.0483473164433,
                 -1478.3639700327271, -41.143117647967856, -57.564124528181715, -1.5160630659677714,
                 -1.2136620257944324, 8.663836373894218e-05)
+# ProtDCal's fitted factors (WF5, WF4, WF6): the R engine uses 1 (D067), so
+# its DGel, DGLJ and DGtor are the JAR's divided by them.
+energy_legacy_factor <- ifelse(startsWith(energy_tags, "DGel"), 7.607573,
+                        ifelse(startsWith(energy_tags, "DGLJ"), 63.9809,
+                        ifelse(startsWith(energy_tags, "DGtor"), 1.219202, 1)))
 
 # DGel of each residue with charge index q (D045 rules).
-energy_dgel <- function(p, q) {
+energy_dgel <- function(p, q, kel = pdc_constant("electrostatics", "kel")) {
   ca <- p$structure$backbone$CA
   d <- as.matrix(stats::dist(ca))
   q <- q[match(p$residues, pdc_aa1)]
   r <- sqrt(colSums((t(ca) - colMeans(ca))^2))
-  -7.607573 / (2 * mean(r^2)) * rowSums(ifelse(d >= 4, outer(q * r, q * r) / d, 0))
+  -kel / (2 * mean(r^2)) * rowSums(ifelse(d >= 4, outer(q * r, q * r) / d, 0))
 }
 energy_dgel_tags <- c("DGel_NO_PRT_N1", "DGel_NO_PRT_MN")
 
-test_that("HBd, DGel, DGLJ, DGtor and lnFD reproduce ProtDCal 4.0 (1UBQ), DGel with ECI corrected (D018)", {
+test_that("HBd, DGel, DGLJ, DGtor and lnFD reproduce ProtDCal 4.0 (1UBQ) up to its fitted factors (D067), DGel with ECI corrected (D018)", {
+  expect_identical(c(pdc_constant("electrostatics", "kel"), pdc_constant("lennard_jones", "klj"), pdc_constant("torsion", "ktor")), c(1, 1, 1))
   x <- unlist(pdc_calculate(energy_ubq(), energy_tags)[1, energy_tags], use.names = FALSE)
   el <- energy_tags %in% energy_dgel_tags
-  expect_equal(x[!el], energy_jar[!el], tolerance = 1e-12)
+  expect_equal(x[!el] * energy_legacy_factor[!el], energy_jar[!el], tolerance = 1e-12)
   # The JAR's ECI has GLN and GLU exchanged; with its column the same rules give its DGel.
   p <- pdc_read_pdb(energy_ubq())[[1]]
-  jar <- energy_dgel(p, pdc_residue_properties$ECI[c(1:5, 7L, 6L, 8:20)])
+  jar <- energy_dgel(p, pdc_residue_properties$ECI[c(1:5, 7L, 6L, 8:20)], kel = 7.607573)
   expect_equal(c(sum(jar), min(jar)), energy_jar[el], tolerance = 1e-12)
   fixed <- energy_dgel(p, pdc_residue_properties$ECI)
   expect_equal(x[el], c(sum(fixed), min(fixed)), tolerance = 1e-12)
-  expect_gt(abs(x[el][1] - energy_jar[el][1]), 0.1)  # -522.59 against -522.98
+  expect_gt(abs(x[el][1] * 7.607573 - energy_jar[el][1]), 0.1)  # -522.59 against -522.98 with kel = 7.607573
 })
 
 test_that("formulas: help constants versus ProtDCal 4.0 constants", {
@@ -67,13 +73,13 @@ test_that("formulas: help constants versus ProtDCal 4.0 constants", {
 
 test_that("the chain identifier does not change the values (D032)", {
   # ProtDCal 4.0 doubles every residue of a chain not named A (2CI2, chain I):
-  # HBd, DGel and DGLJ would be 4 times larger and W(F) too (chain A: 1402).
+  # HBd, DGel and DGLJ would be 4 times larger and W(F) too (chain A: 1479).
   b <- energy_ubq("B")
   x <- unlist(pdc_calculate(b, energy_tags)[1, energy_tags], use.names = FALSE)
   expect_equal(x, unlist(pdc_calculate(energy_ubq(), energy_tags)[1, energy_tags], use.names = FALSE), tolerance = 1e-12)
   el <- energy_tags %in% energy_dgel_tags
-  expect_equal(x[!el], energy_jar[!el], tolerance = 1e-12)
-  expect_identical(pdc_calculate(b, "W(F)_NO_PRT_N1")$`W(F)_NO_PRT_N1`, 1402)
+  expect_equal(x[!el] * energy_legacy_factor[!el], energy_jar[!el], tolerance = 1e-12)
+  expect_identical(pdc_calculate(b, "W(F)_NO_PRT_N1")$`W(F)_NO_PRT_N1`, 1479)
 })
 
 test_that("Gc(F) follows the help (D044: absent from ProtDCal 4.0) and so does wDHBd", {
@@ -122,27 +128,34 @@ test_that("DGHBd: 2.929 and 11.715 kJ/mol per unpaired buried N-H and O, proline
   expect_equal(w[["wDHBd(None)_NO_PRT_N1"]], 0.5 * (15 + 2))
 })
 
-test_that("project functions: DGconf exact, DGwat by the 4.0 constants, DGpack the full packing term (D049)", {
+test_that("project functions: DGconf exact, DGpack the full packing term (D049), fitted weights 1 and 0 (D067)", {
   path <- energy_ubq()
   project <- pdc_project(c("DGLJ", "DGel", "DGtor", "DGw", "DAnp"), functions = pdc_project_functions, input = "pdb")
   corrected <- pdc_calculate(path, project = project)
   # Columns: descriptors, then functions in project order (as in 4.0).
   expect_identical(names(corrected), c("id", pdc_project_descriptors(project)))
   expect_equal(corrected$DGconf, 356.0314555, tolerance = 1e-9)
-  # DGwat = 0.078953 sum over non-polar and aromatic residues of DAnp + sum DGw
-  # (JAR: -353.82, with its own unfolded areas, D066, and surface, D038).
+  # DGwat = knp sum over non-polar and aromatic residues of DAnp + sum DGw,
+  # knp = 1 (JAR: 0.078953 and its own unfolded areas, D066, and surface, D038).
   p <- pdc_read_pdb(path)[[1L]]
   np <- p$residues %in% c("G", "A", "C", "V", "L", "I", "M", "P", "F", "Y", "W", "H")
-  danp <- pdc_residue_areas(p)$nonpolar - pdc_residue_unfolded(p, pdc_unfolded_areas("nonpolar"))
-  expect_equal(corrected$DGwat, 0.078953 * sum(danp[np]) + corrected$DGw_NO_PRT_N1, tolerance = 1e-12)
+  danp <- pdc_residue_areas(p)$nonpolar - pdc_residue_unfolded(p, part = "nonpolar")
+  expect_equal(corrected$DGwat, sum(danp[np]) + corrected$DGw_NO_PRT_N1, tolerance = 1e-12)
   # DGpack is the full packing term, as in ProtDCal: contacts, torsions and
-  # unpaired hydrogen bonds; DGscr and DGfold contain it (D049). The help's
-  # weights are used (ProtDCal: DGpack scaled by 0.010238, DGfold = DGpack -
-  # 0.080165 (DGconf + DGwat)).
+  # unpaired hydrogen bonds; DGscr and DGfold contain it (D049). The fitted
+  # weights are 1 and the constant term 0 (D067; ProtDCal: DGpack scaled by
+  # 0.010238, DGfold = 0.010238 DGpack - 0.080165 (DGconf + DGwat); help:
+  # 0.089938, 0.283830 and 10.21).
   expect_equal(corrected$DGpack, corrected$DGLJ_NO_PRT_N1 + corrected$DGel_NO_PRT_N1 + corrected$DGtor_NO_PRT_N1 +
                  corrected$DGHBd)
   expect_equal(corrected$DGscr, corrected$DGwat + corrected$DGpack)
-  expect_equal(corrected$DGfold, 0.089938 * corrected$DGpack + 0.283830 * (corrected$DGconf + corrected$DGwat) + 10.21)
+  expect_equal(corrected$DGfold, corrected$DGpack + corrected$DGconf + corrected$DGwat)
+  # ln(kf) = ln(DGconf + DGcp + sum DGtor) + ln N + ln sum FD (help: 6.76,
+  # -13.31, -416.92 and 29.67).
+  kf <- pdc_calculate(path, project = pdc_project(c("lnFD", "DGLJ", "DGel", "DGtor"), functions = "ln(kf)", input = "pdb"))
+  energy <- corrected$DGconf + corrected$DGLJ_NO_PRT_N1 + corrected$DGel_NO_PRT_N1 + corrected$DGtor_NO_PRT_N1
+  fd <- sum(exp(pdc_structure_index(p, "lnFD", NA_character_, list())))
+  expect_equal(kf[["ln(kf)"]], log(energy) + log(length(p$residues)) + log(fd), tolerance = 1e-12)
   # Sequences have no structure: functions are undefined.
   seq <- pdc_calculate(c(s1 = "ACDEFGHIK"), project = pdc_project("Mw", functions = "DGconf"))
   expect_true(is.na(seq$DGconf))

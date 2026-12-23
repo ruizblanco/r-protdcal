@@ -87,21 +87,48 @@ pdc_atom_areas <- function(xyz, radius, tess = pdc_tessellation()) {
 }
 
 # Accessible areas of the residue types in the unfolded state, the state of
-# maximum exposure (D066): the isolated model residue -NH-CHR-CO- (heavy
-# atoms, one amide hydrogen, none for proline, no terminal OH) in the
-# conformation that exposes it most, non-polar (C, S) and polar (N, O, H)
-# parts separately; the total is their sum. Estimated by
-# data-raw/unfolded-areas.R from the 16 example structures of ProtDCal 4.5
-# and kept in the constants file (section `unfolded_state`); read them with
-# pdc_unfolded_areas(). Every index of the R engine that compares an area
+# maximum exposure (D066): the model residue -NH-CHR-CO- (heavy atoms, one
+# amide hydrogen, none for proline, no terminal OH) between the flanking
+# peptide units every residue of a chain has (CA, C, O of i - 1; N, CA of
+# i + 1), in the conformation that exposes it most, non-polar (C, S) and
+# polar (N, O, H) parts separately; the total is their sum. A residue without
+# a bonded neighbour on one side (chain ends, gaps) has its own values.
+# Estimated by data-raw/unfolded-areas.R from the 16 example structures of
+# ProtDCal 4.5 and kept in the constants file (section `unfolded_state`);
+# read them with pdc_unfolded_areas() and pdc_residue_unfolded(). Every index of the R engine that compares an area
 # with the unfolded state uses them: DA, DAnp, INT, SUP, wSp, the surface
 # rule of the water indices, Gs(U) and DGs. ProtDCal's own unfolded areas
 # (section `legacy`) are kept for comparison only.
 
-# The unfolded area of each residue of a protein (`table`: by residue type).
-pdc_residue_unfolded <- function(protein, table = pdc_unfolded_areas("total")) {
-  n <- nrow(protein$structure$backbone$CA)
-  unname(table[protein$residues[seq_len(n)]])
+# Bonded neighbours of each residue: `previous` when residue i - 1 of the
+# same chain is bonded to it (C(i-1)-N(i) at most unfolded_state/peptide_bond;
+# a gap in the structure breaks the chain), `following` likewise for i + 1.
+# Without a structure, consecutive residues of a chain are bonded.
+pdc_residue_ends <- function(protein) {
+  n <- if (is.null(protein$structure)) length(protein$residues) else nrow(protein$structure$backbone$CA)
+  chain <- protein$chain[seq_len(n)]
+  bonded <- if (n > 1L) chain[-1L] == chain[-n] else logical()
+  if (!is.null(protein$structure) && n > 1L) {
+    bb <- protein$structure$backbone
+    d <- sqrt(rowSums((bb$C[-n, , drop = FALSE] - bb$N[-1L, , drop = FALSE])^2))
+    bonded <- bonded & !is.na(d) & d <= pdc_constant("unfolded_state", "peptide_bond")
+  }
+  list(previous = c(FALSE, bonded), following = c(bonded, FALSE))
+}
+
+# The unfolded area (`part`: total, nonpolar or polar) of each residue of a
+# protein: that of its type and of its position in the chain (D066). With a
+# `table` by residue type (ProtDCal's areas), that table for every position.
+pdc_residue_unfolded <- function(protein, table = NULL, part = "total") {
+  n <- if (is.null(protein$structure)) length(protein$residues) else nrow(protein$structure$backbone$CA)
+  aa <- protein$residues[seq_len(n)]
+  if (!is.null(table)) return(unname(table[aa]))
+  ends <- pdc_residue_ends(protein)
+  end <- ifelse(ends$previous, ifelse(ends$following, "internal", "chain_end"),
+                ifelse(ends$following, "chain_start", "isolated"))
+  out <- numeric(n)
+  for (e in unique(end)) out[end == e] <- unname(pdc_unfolded_areas(part, e)[aa[end == e]])
+  out
 }
 
 # Amide hydrogens: one per residue near N, opposite the carbonyl of the

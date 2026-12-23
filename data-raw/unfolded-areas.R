@@ -1,36 +1,48 @@
 # Accessible areas of the residue types in the unfolded state (D066).
 #
 # The unfolded state is the state of maximum exposure. Its model residue is
-# -NH-CHR-CO- in isolation: the heavy atoms of the residue without the
-# terminal hydroxyl (OXT) and one amide hydrogen (none for proline), with the
-# radii and the numerical surface of the R engine (R/r-surface.R).
+# -NH-CHR-CO- (heavy atoms without the terminal hydroxyl OXT, one amide
+# hydrogen, none for proline) within a chain: the atoms of the two flanking
+# peptide units that every residue of a chain has, CA, C and O of residue
+# i - 1 and N and CA of residue i + 1, bury part of it in every conformation
+# and are kept as neighbours. Only the residue's own atoms are counted, with
+# the radii and the numerical surface of the R engine (R/r-surface.R). The
+# flanking units are those of glycine neighbours without the hydrogen of
+# residue i + 1 (proline has none), the least a neighbour can bury.
+#
+# A residue without a bonded neighbour on one side (first or last residue of
+# a chain, or next to a gap) can be more exposed: four variants are
+# estimated, internal (both flanking units), chain start (no residue i - 1),
+# chain end (no residue i + 1) and isolated (neither).
 #
 # For each residue type, model residues are taken from structures (bond
 # lengths and angles as found there, the amide hydrogen placed by the R
 # engine from the previous carbonyl). Their exposure is maximized over the
-# free rotations of an isolated residue: the amide hydrogen about N-CA, the
-# carbonyl O about CA-C and every side-chain angle chi (proline: the O only;
-# the rings of PHE, TYR, TRP, HIS and PRO and the planar end groups are
-# rigid). The search is a coordinate ascent on 30-degree steps from the
-# conformation of the structure and from random conformations, once for the
-# non-polar area (C, S) and once for the polar area (N, O, H). Every residue of
-# the structures, isolated in its own conformation, is included as well.
+# free rotations: phi (the amide hydrogen with the preceding peptide unit
+# about N-CA; not for proline), psi (the carbonyl O with the following unit
+# about CA-C) and every side-chain angle chi (the rings of PHE, TYR, TRP, HIS
+# and PRO and the planar end groups are rigid). The search is a coordinate
+# ascent on 30-degree steps from the conformation of the structure and from
+# random conformations, once for the non-polar area (C, S) and once for the
+# polar area (N, O, H). Every residue of the structures in its own
+# conformation is included as well.
 #
 # The unfolded non-polar and polar areas of a type are the largest found; the
 # total is their sum. A residue of a folded protein can then not exceed them:
 # other atoms only bury its surface.
 #
-# Run from the package root (takes about 15 minutes with 6 workers):
+# Run from the package root (takes about an hour with 7 workers):
 #   Rscript data-raw/unfolded-areas.R [pdb directory] [workers] [residues searched per type]
-# Prints the vectors for R/r-surface.R and writes data-raw/unfolded-areas.csv.
+# Prints the maps for the constants file and writes data-raw/unfolded-areas.csv.
 
 args <- commandArgs(trailingOnly = TRUE)
 pdb_dir <- if (length(args) >= 1L) args[[1L]] else "ProtDCal_v4.5/Datasets/Pdb_Protein_Format"
-workers <- if (length(args) >= 2L) as.integer(args[[2L]]) else 6L
+workers <- if (length(args) >= 2L) as.integer(args[[2L]]) else 7L
 instances_per_type <- if (length(args) >= 3L) as.integer(args[[3L]]) else 5L
 random_starts <- 3L
 step <- pi / 6
 set.seed(20261223)
+variants <- c("internal", "chain_start", "chain_end", "isolated")
 
 pkgload::load_all(".", quiet = TRUE)
 
@@ -44,6 +56,8 @@ model_atoms <- list(
   W = c("CB", "CG", "CD1", "CD2", "NE1", "CE2", "CE3", "CZ2", "CZ3", "CH2"),
   Y = c("CB", "CG", "CD1", "CD2", "CE1", "CE2", "CZ", "OH"), V = c("CB", "CG1", "CG2"))
 model_atoms <- lapply(model_atoms, function(side) c("N", "CA", "C", "O", side))
+flank_previous <- c("CA", "C", "O")
+flank_next <- c("N", "CA")
 
 # Rotation axes (two atoms) of the side-chain angles chi1-chi4; a rotation
 # moves the atoms further from CA than the second atom (remoteness B, G, D,
@@ -63,13 +77,16 @@ remoteness <- function(name) {
   level
 }
 
-# Model residues of one structure: atoms (name, element, xyz) of each residue
-# with the complete heavy-atom set, plus its amide hydrogen.
+# Model residues of one structure: atoms (name, element, xyz, own) of each
+# residue with the complete heavy-atom set and its amide hydrogen, followed
+# by the atoms of the flanking peptide units where the neighbour is bonded
+# (role "previous" or "next").
 structure_models <- function(path) {
   p <- pdc_read_pdb(path)[[1L]]
   at <- p$structure$atoms
   n <- nrow(p$structure$backbone$CA)
   h <- pdc_amide_hydrogens(p)
+  ends <- pdc_residue_ends(p)
   out <- list()
   for (i in seq_len(n)) {
     aa <- p$residues[[i]]
@@ -80,24 +97,53 @@ structure_models <- function(path) {
     xyz <- as.matrix(at[rows, c("x", "y", "z")])
     name <- at$name[rows]
     element <- at$element[rows]
+    res_name <- at$res_name[rows]
+    role <- rep("own", length(rows))
     if (aa != "P") {
       xyz <- rbind(xyz, h$xyz[match(i, h$residue), ])
       name <- c(name, "H")
       element <- c(element, "H")
+      res_name <- c(res_name, res_name[[1L]])
+      role <- c(role, "own")
     }
-    first <- i == 1L || p$chain[[i]] != p$chain[[i - 1L]]
-    out[[length(out) + 1L]] <- list(aa = aa, file = basename(path), residue = i, first = first,
-                                    name = name, element = element, res_name = at$res_name[rows[[1L]]],
-                                    xyz = unname(xyz))
+    add_flank <- function(j, atoms, what) {
+      r <- which(at$residue == j & at$name %in% atoms)
+      if (length(r) != length(atoms)) return(FALSE)
+      r <- r[match(atoms, at$name[r])]
+      xyz <<- rbind(xyz, as.matrix(at[r, c("x", "y", "z")]))
+      name <<- c(name, at$name[r])
+      element <<- c(element, at$element[r])
+      res_name <<- c(res_name, rep("GLY", length(r)))
+      role <<- c(role, rep(what, length(r)))
+      TRUE
+    }
+    previous <- ends$previous[[i]] && add_flank(i - 1L, flank_previous, "previous")
+    following <- ends$following[[i]] && add_flank(i + 1L, flank_next, "next")
+    out[[length(out) + 1L]] <- list(aa = aa, file = basename(path), residue = i, previous = previous,
+                                    following = following, name = name, element = element,
+                                    res_name = res_name, role = role, xyz = unname(xyz))
   }
   out
 }
 
+# The model of one variant: the residue with the flanking units it keeps.
+model_variant <- function(m, variant) {
+  keep <- m$role == "own" |
+    (m$role == "previous" & variant %in% c("internal", "chain_end")) |
+    (m$role == "next" & variant %in% c("internal", "chain_start"))
+  if (variant %in% c("internal", "chain_end") && !m$previous) return(NULL)
+  if (variant %in% c("internal", "chain_start") && !m$following) return(NULL)
+  m[c("name", "element", "res_name", "role")] <- lapply(m[c("name", "element", "res_name", "role")], `[`, keep)
+  m$xyz <- m$xyz[keep, , drop = FALSE]
+  m
+}
+
 model_areas <- function(m, xyz = m$xyz, tess) {
-  radius <- pdc_atom_radius(rep(m$res_name, length(m$name)), m$name, m$element) + pdc_constant("surface", "probe")
+  radius <- pdc_atom_radius(m$res_name, m$name, m$element) + pdc_constant("surface", "probe")
   a <- pdc_atom_areas(xyz, radius, tess)
+  own <- m$role == "own"
   polar <- m$element %in% c("N", "O", "H")
-  c(nonpolar = sum(a[!polar]), polar = sum(a[polar]))
+  c(nonpolar = sum(a[own & !polar]), polar = sum(a[own & polar]))
 }
 
 rotate <- function(xyz, rows, from, to, angle) {
@@ -113,14 +159,15 @@ rotate <- function(xyz, rows, from, to, angle) {
 
 # Free rotations of a model residue: axis atoms and moved atoms.
 model_moves <- function(m) {
-  at <- function(x) match(x, m$name)
+  own <- m$role == "own"
+  at <- function(x) which(own & m$name %in% x)[match(x, m$name[own & m$name %in% x])]
   moves <- list()
-  if ("H" %in% m$name) moves$H <- list(axis = at(c("N", "CA")), rows = at("H"))
-  moves$O <- list(axis = at(c("CA", "C")), rows = at("O"))
+  if (m$aa != "P") moves$phi <- list(axis = at(c("N", "CA")), rows = c(at("H"), which(m$role == "previous")))
+  moves$psi <- list(axis = at(c("CA", "C")), rows = c(at("O"), which(m$role == "next")))
   level <- remoteness(m$name)
   for (k in seq_along(chi_axes[[m$aa]])) {
     axis <- chi_axes[[m$aa]][[k]]
-    moves[[paste0("chi", k)]] <- list(axis = at(axis), rows = which(level > remoteness(axis[[2L]])))
+    moves[[paste0("chi", k)]] <- list(axis = at(axis), rows = which(own & level > remoteness(axis[[2L]])))
   }
   moves
 }
@@ -162,44 +209,54 @@ search_model <- function(m) {
 
 files <- list.files(pdb_dir, pattern = "\\.pdb$", full.names = TRUE)
 models <- unlist(lapply(files, structure_models), recursive = FALSE)
+type <- vapply(models, `[[`, "", "aa")
 cat(length(models), "model residues from", length(files), "structures\n")
 
-# Every residue in its own conformation.
+# Every residue in its own conformation, in every variant its neighbours allow.
 tess <- pdc_tessellation()
-own <- t(vapply(models, function(m) model_areas(m, tess = tess), numeric(2)))
-type <- vapply(models, `[[`, "", "aa")
+own <- lapply(stats::setNames(variants, variants), function(v) {
+  t(vapply(models, function(m) {
+    mv <- model_variant(m, v)
+    if (is.null(mv)) c(nonpolar = NA_real_, polar = NA_real_) else model_areas(mv, tess = tess)
+  }, numeric(2)))
+})
 
-# Searched residues: up to `instances_per_type` per type, not the first of a
-# chain (its hydrogen has no previous carbonyl).
+# Searched residues: up to `instances_per_type` per type among those with
+# both neighbours bonded, each in the four variants.
 pick <- unlist(lapply(split(seq_along(models), type), function(k) {
-  k <- k[!vapply(models[k], `[[`, TRUE, "first")]
+  k <- k[vapply(models[k], function(m) m$previous && m$following, TRUE)]
   if (length(k) > instances_per_type) sort(sample(k, instances_per_type)) else k
 }))
+jobs <- expand.grid(model = pick, variant = variants, stringsAsFactors = FALSE)
 cl <- parallel::makePSOCKcluster(workers)
 parallel::clusterCall(cl, function() suppressMessages(pkgload::load_all(".", quiet = TRUE)))
 parallel::clusterExport(cl, c("model_areas", "rotate", "model_moves", "apply_move", "ascend", "chi_axes",
-                              "remoteness", "random_starts", "step"))
+                              "remoteness", "random_starts", "step", "model_variant", "search_model"))
 parallel::clusterSetRNGStream(cl, 20261223)
-searched <- do.call(rbind, parallel::parLapplyLB(cl, models[pick], search_model))
+searched <- do.call(rbind, parallel::parLapplyLB(cl, lapply(seq_len(nrow(jobs)), function(j) model_variant(models[[jobs$model[[j]]]], jobs$variant[[j]])), search_model))
 parallel::stopCluster(cl)
 
 aa <- pdc_aa1
-best <- function(component) {
-  vapply(aa, function(a) max(own[type == a, component], searched[type[pick] == a, component], -Inf), numeric(1))
+best <- function(variant, component) {
+  s <- searched[jobs$variant == variant, component]
+  ts <- type[jobs$model[jobs$variant == variant]]
+  vapply(aa, function(a) max(own[[variant]][type == a, component], s[ts == a], -Inf, na.rm = TRUE), numeric(1))
 }
-result <- data.frame(
-  aa = aa, nonpolar = best("nonpolar"), polar = best("polar"),
-  own_nonpolar = vapply(aa, function(a) max(own[type == a, "nonpolar"]), numeric(1)),
-  own_polar = vapply(aa, function(a) max(own[type == a, "polar"]), numeric(1)),
-  residues = as.vector(table(factor(type, levels = aa))),
-  searched = as.vector(table(factor(type[pick], levels = aa))))
+result <- do.call(rbind, lapply(variants, function(v) data.frame(
+  variant = v, aa = aa, nonpolar = best(v, "nonpolar"), polar = best(v, "polar"),
+  own_nonpolar = vapply(aa, function(a) max(own[[v]][type == a, "nonpolar"], -Inf, na.rm = TRUE), numeric(1)),
+  own_polar = vapply(aa, function(a) max(own[[v]][type == a, "polar"], -Inf, na.rm = TRUE), numeric(1)),
+  residues = vapply(aa, function(a) sum(type == a & !is.na(own[[v]][, "nonpolar"])), numeric(1)),
+  searched = as.vector(table(factor(type[pick], levels = aa))))))
 result$total <- result$nonpolar + result$polar
-result$legacy_total <- unname(pdc_constant("legacy", "area_unfolded"))
+result$legacy_total <- unname(pdc_constant("legacy", "area_unfolded"))[match(result$aa, aa)]
 utils::write.csv(result, "data-raw/unfolded-areas.csv", row.names = FALSE)
-print(result, digits = 6)
+print(result, digits = 6, row.names = FALSE)
 # Rounded up, so that no residue can exceed the stored values: the `value`
-# lines of unfolded_state/nonpolar and unfolded_state/polar in the constants
-# file (inst/constants/r-engine.yml).
+# lines of the section unfolded_state of the constants file
+# (inst/constants/r-engine.yml).
 yaml_map <- function(x) paste0("{", paste0(aa, ": ", format(ceiling(x * 1e4) / 1e4, digits = 10, trim = TRUE), collapse = ", "), "}")
-cat("\nunfolded_state/nonpolar  value:", yaml_map(result$nonpolar), "\n")
-cat("unfolded_state/polar     value:", yaml_map(result$polar), "\n")
+for (v in variants) for (component in c("nonpolar", "polar")) {
+  key <- if (v == "internal") component else paste0(component, "_", v)
+  cat(sprintf("\nunfolded_state/%-22s value: %s\n", key, yaml_map(result[result$variant == v, component])))
+}

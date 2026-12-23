@@ -129,7 +129,7 @@ test_that("Gs(U) is HP times the unfolded area: ProtDCal's own areas in the JAR,
   for (id in names(sequences)) {
     aa <- strsplit(sequences[[id]], "")[[1L]]
     legacy <- unname(hp[aa] * pdc_constant("legacy", "area_unfolded")[aa])
-    new <- unname(hp[aa] * pdc_unfolded_areas("total")[aa])
+    new <- unname(hp[aa]) * pdc_residue_unfolded(pdc_as_proteins(sequences[id])[[1L]])
     expect_equal(unname(jar[id, tags]), c(sum(legacy), max(legacy)), tolerance = 1e-9, info = id)
     expect_equal(unname(unlist(r[r$id == id, tags])), c(sum(new), max(new)), tolerance = 1e-12, info = id)
   }

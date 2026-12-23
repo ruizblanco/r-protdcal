@@ -67,46 +67,78 @@ its polar part $A^{p}_i = A_i - A^{np}_i$ the N, O and the amide H.
 ### `DA` and `DAnp`
 
 $$
-\Delta A_i = A_i - A^U_{t(i)}, \qquad
-\Delta A^{np}_i = A^{np}_i - A^{U,np}_{t(i)}, \qquad
-A^U_t = A^{U,np}_t + A^{U,p}_t ,
+\Delta A_i = A_i - A^U_{t(i),e(i)}, \qquad
+\Delta A^{np}_i = A^{np}_i - A^{U,np}_{t(i),e(i)}, \qquad
+A^U_{t,e} = A^{U,np}_{t,e} + A^{U,p}_{t,e} ,
 $$
 
-with $t(i)$ the type of residue $i$. The polar difference
+with $t(i)$ the type of residue $i$ and $e(i)$ its position in the chain:
+internal, first (no bonded preceding residue), last (no bonded following
+residue) or alone. Two consecutive residues are bonded when C of the first
+and N of the second are at most 2 Å apart, so a gap in the structure ends
+the chain on both sides; a sequence has no gaps. The polar difference
 $\Delta A_i - \Delta A^{np}_i = A^p_i - A^{U,p}_{t(i)}$ is never positive either.
 
 ### The unfolded areas
 
-The model residue of type $t$ is -NH-CHR-CO- in isolation: the heavy atoms
-without the terminal hydroxyl, and one amide hydrogen (none for proline).
-Its non-polar and polar areas are maximized separately over the rotations
-that an isolated residue allows: the amide hydrogen about N-CA, the O about
-CA-C and every side-chain angle $\chi$ (the rings and the planar end groups
-are rigid). The search, `data-raw/unfolded-areas.R`, starts from residues of
-the 16 example structures of the legacy distribution (bond lengths and
-angles as found there) and from random conformations, in steps of 30°; every
-residue of those structures, isolated in its own conformation, is included.
-$A^{U,np}_t$ and $A^{U,p}_t$ are the largest areas found. No residue of a
-folded protein can then exceed them, since other atoms only bury its surface.
+The model residue of type $t$ is -NH-CHR-CO-: the heavy atoms without the
+terminal hydroxyl, and one amide hydrogen (none for proline). In a chain it
+is always flanked by two peptide units, whose atoms next to it (CA, C and O
+of the preceding residue, N and CA of the following one) bury part of it in
+every conformation; they are kept as neighbours, and only the residue's own
+atoms are counted. The flanking units are those of glycine neighbours without
+the amide hydrogen of the following residue, the least that a neighbour can
+bury. A residue at a chain end lacks one unit and an isolated residue both,
+so there are four sets of areas.
+
+The non-polar and polar areas are maximized separately over the rotations
+of the chain: $\phi$ (the amide hydrogen and the preceding unit about N-CA;
+not for proline), $\psi$ (the O and the following unit about CA-C) and every
+side-chain angle $\chi$ (the rings and the planar end groups are rigid). The
+search, `data-raw/unfolded-areas.R`, starts from residues of the 16 example
+structures of the legacy distribution (bond lengths and angles as found
+there) and from random conformations, in steps of 30°; every residue of
+those structures in its own conformation is included. $A^{U,np}_{t,e}$ and
+$A^{U,p}_{t,e}$ are the largest areas found. No residue of a folded protein
+can then exceed them, since other atoms only bury its surface.
+
+::: {.decision}
+**Revision (2026-12-23).** The first estimate used the residue in
+isolation for every position. In isolation, the space next to N and C where
+the bonded atoms of the neighbouring residues always lie (1.33 Å away) is
+counted as exposed: about 95 Å² for every residue type, mostly polar
+backbone area. Those areas could not be reached by any residue of a chain
+(the free C-terminal glycine of 1UBQ reached 53 % of its own), and every
+area threshold lost its meaning. The flanked model removes that part and
+keeps the isolated values for residues without neighbours.
+:::
 
 ```{r unfolded}
 u <- utils::read.csv(file.path("..", "..", "data-raw", "unfolded-areas.csv"))
+ui <- u[u$variant == "internal", ]
 unp <- unname(pdc_unfolded_areas("nonpolar")); up <- unname(pdc_unfolded_areas("polar"))
 legacy_u <- unname(pdc_constant("legacy", "area_unfolded")); legacy_np <- unname(pdc_constant("legacy", "area_unfolded_nonpolar"))
-stopifnot(all(abs(unp - u$nonpolar) < 1e-4), all(abs(up - u$polar) < 1e-4))
+for (e in c("internal", "chain_start", "chain_end", "isolated")) {
+  ue <- u[u$variant == e, ]
+  stopifnot(all(abs(unname(pdc_unfolded_areas("nonpolar", e)) - ue$nonpolar) < 1e-4),
+            all(abs(unname(pdc_unfolded_areas("polar", e)) - ue$polar) < 1e-4))
+}
 md_table(data.frame(
   Residue = pdc_aa3,
   `$A^{U,np}$` = num(unp), `$A^{U,p}$` = num(up), `$A^U$` = num(unp + up),
+  `$A^U$ first` = num(unname(pdc_unfolded_areas("total", "chain_start"))),
+  `$A^U$ last` = num(unname(pdc_unfolded_areas("total", "chain_end"))),
+  `$A^U$ alone` = num(unname(pdc_unfolded_areas("total", "isolated"))),
   `Legacy $A^U$` = num(signif(legacy_u, 7)), `Legacy $A^{U,np}$` = num(signif(legacy_np, 7)),
-  `Residues (searched)` = paste0(u$residues, " (", u$searched, ")"),
+  `Residues (searched)` = paste0(ui$residues, " (", ui$searched, ")"),
   check.names = FALSE))
 ```
 
-Areas in Å², kept in the constants file (section `unfolded_state`; the
-legacy engine's areas in section `legacy`). In a chain, the neighbouring
-residues always cover part of the backbone, so even the most exposed residue
-of a folded protein has a clearly negative `DA`. In the 16 example structures
-(1,195 residues) the largest `DA` of an alanine is −112.5 Å².
+Areas in Å², kept in the constants file (section `unfolded_state`: the
+internal non-polar and polar areas as `nonpolar` and `polar`, the others with
+the suffixes `_chain_start`, `_chain_end` and `_isolated`; the legacy
+engine's areas in section `legacy`). The columns *first*, *last* and *alone*
+are the totals of the chain ends and of a residue without neighbours.
 
 ### Where the unfolded areas are used
 
@@ -123,14 +155,14 @@ frac_legacy <- pdc_residue_areas(pu)$total / pdc_residue_unfolded(pu, pdc_consta
 ratio <- range(pdc_unfolded_areas() / pdc_constant("legacy", "area_unfolded"))
 ```
 
-Since $A^U$ is the area of the isolated residue, a threshold $p$ refers to the
-residue alone, not to a residue in an extended chain: the most exposed residue
-of 1UBQ has `r num(round(100 * max(frac), 1))` % of its unfolded area, so
-`SUP<p>` is empty above that. With the legacy engine's areas, which are
-`r num(round(100 / ratio[2]))`-`r num(round(100 / ratio[1]))` % of these, the
-same residue had `r num(round(100 * max(frac_legacy)))` %. Thresholds chosen
-for the legacy engine select other residues in the R engine (Table SM-11).
-No constant has been refitted to the new areas ($k_{np}$, $k_w$; Table SM-5).
+A threshold $p$ refers to the residue in a fully extended chain: the most
+exposed residue of 1UBQ has `r num(round(100 * max(frac), 1))` % of its
+unfolded area, the median residue `r num(round(100 * stats::median(frac), 1))` %.
+The legacy engine's areas are `r num(round(100 / ratio[2]))`-`r num(round(100 / ratio[1]))` %
+of the internal areas, so with them the same residues reach up to
+`r num(round(100 * max(frac_legacy)))` % and a threshold selects more
+residues (Table SM-11). The constants fitted with the legacy areas are not
+used (D067, Table SM-5).
 
 ```{r area-example}
 p <- pdc_read_pdb(ubq)[[1L]]
@@ -177,8 +209,9 @@ polar part.
   the water indices and `Gs(U)`: with it, the rules of the R engine give the
   engine's values exactly, so these indices differ between the engines only
   through the table (and, for the areas themselves, D038). For 1UBQ:
-  `W(F)` 1479 against 1402, `Gs(U)` −7289.56 against −16040.20, and the sum of
-  `DGs` −2276.14 against +6748.04 kJ/mol.
+  `W(F)` 1479 in both (61 superficial residues at 5 % with either table),
+  `Gs(U)` −7289.56 against −12481.59, and the sum of `DGs` −2276.14 against
+  +3189.43 kJ/mol.
 - *Burial (D038).* The engine's neighbour list leaves out the first atom of
   every grid box, so that atom buries nothing: areas are 6-10 % too large,
   and they change when the structure is moved.

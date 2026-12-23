@@ -24,12 +24,17 @@ legacy engine (the ProtDCal JAR, versions 4.0 and 4.5) or its help pages say
 something else, a note says so. The identifiers (D049, ...) refer to the
 register `docs/ENGINE_DISCREPANCIES.md`.
 
-## Packing, scoring and folding: `DGpack`, `DGscr`, `DGfold` (D049, D057)
+## Packing, scoring and folding: `DGpack`, `DGscr`, `DGfold` (D049, D057, D067)
 
 ::: {.decision}
 **Decision (2026-12-23).** `DGpack` is the full packing term of the legacy
 engine: contacts, torsions and unpaired backbone hydrogen bonds. `DGscr` and
 `DGfold` contain it, and with it `DGHBd` and the torsions.
+
+**Decision (2026-12-23, D067).** Every constant that ProtDCal fitted to
+experimental data is 1 where it multiplies a term and 0 where it is added,
+until refitted: the fitted values belong to ProtDCal's terms, which the R
+engine computes differently, so they lost their meaning.
 :::
 
 $$
@@ -42,9 +47,8 @@ $$
 \Delta G_{fold} = w_1\,\Delta G_{pack} + w_2 \left(\Delta G_{conf} + \Delta G_{wat}\right) + w_3,
 $$
 
-with $\gamma = 1$ (the help's formula), the indices `DGLJ`, `DGel` and `DGtor` of Table SM-1 (each with its
-own constant) and `DGHBd` of Table SM-1, section "Unpaired backbone hydrogen
-bonds". The remaining terms:
+with the indices `DGLJ`, `DGel` and `DGtor` of Table SM-1 and `DGHBd` of
+Table SM-1, section "Unpaired backbone hydrogen bonds". The remaining terms:
 
 $$
 \Delta G_{wat} = k_{np} \sum_i \delta^{np+arm}_i\, \Delta A^{np}_i + \sum_i \Delta G_{w,i},
@@ -70,13 +74,31 @@ md_table(data.frame(
 
 The constants are read from the constants file of the package
 (`inst/constants/r-engine.yml`, section `functions`; `pdc_constants("functions")`
-lists them with their sources). The R engine uses the help's $w_1$, $w_2$,
-$w_3$ and its unweighted formula of `DGscr`; the next section explains why
-these values are provisional. $k_{np}$ was fitted with the legacy engine's
-unfolded areas and has not been refitted to those of maximum exposure
-(D066), as the data to fit it are not at hand.
+lists them with their sources). $k_{np}$, $\gamma$, $w_1$, $w_2$ and $w_3$
+are fitted constants (marked `fitted` in the file): $k_{np} = \gamma = w_1 =
+w_2 = 1$ and $w_3 = 0$ (D067), so in the R engine
 
-### The weights: two parameter sets (D049)
+$$
+\Delta G_{scr} = \Delta G_{wat} + \Delta G_{pack},
+\qquad
+\Delta G_{fold} = \Delta G_{pack} + \Delta G_{conf} + \Delta G_{wat},
+\qquad
+\Delta G_{wat} = \sum_i \delta^{np+arm}_i\, \Delta A^{np}_i + \sum_i \Delta G_{w,i}.
+$$
+
+$k_{conf}$ is not fitted: it is $2.08\,RT$, the entropy of the
+configurational degrees of freedom (help, SI). The constants of the terms
+($k_{LJ}$, $k_{el}$, $k_{tor}$, $k_w$) were fitted too and are 1 as well; the
+energies of `DGHBd` were measured (0.7 and 2.8 kcal/mol, D065) and are kept.
+
+With $k_{np} = 1$ kJ/(mol Å²) the area term of `DGwat`, a sum of buried
+areas in Å², is far larger than the energies (1UBQ below: about −4400
+against a `DGpack` of about −70 kJ/mol), so `DGwat`, `DGscr` and `DGfold`
+follow the buried non-polar area. The functions are sums of their terms
+with unit weights, not calibrated free energies, until the constants are
+refitted.
+
+### The fitted constants: two published sets, neither used (D049, D067)
 
 ```{r parameter-sets}
 md_table(data.frame(
@@ -116,32 +138,55 @@ legacy engine's set, rounded, except for the constants of `DGwat`.
   table lists $w_1$ for `DGscr`; the legacy engine and the SI weight it by
   0.010238 (0.01024).
 
-The R engine uses the term constants of the legacy engine (decided in D042,
-D045, D046, D065) with the help's weights: a combination that neither set was
-fitted with, so its `DGfold` and `DGscr` have no calibrated absolute value.
-Setting $\gamma$ = $w_1$ = 0.010238, $w_2$ = −0.080165 and $w_3$ = 0 in the
-constants file gives the functions of the legacy engine and the SI (with
-D057 corrected), without changing the code.
+Each set was fitted to the terms as its own engine computed them. The R
+engine's terms differ from both: the unfolded areas of maximum exposure
+(D066) change `DAnp` and the superficial residues of `DGw`, the surface is
+corrected (D038), `DGpack` has neither defect of D057 and searches every
+hydrogen bond (D048), and `ECI` is corrected (D018). A weight fitted to other
+terms has no calibrated meaning, and the data to refit them are not at hand.
+The R engine therefore sets every fitted factor to 1 and every fitted
+intercept to 0 (D067): its functions are plain sums of their terms, and
+`DGLJ`, `DGel`, `DGtor` and `DGw` are the legacy engine's values divided by
+its fitted factor (where no other correction applies). A refit only changes
+the constants file; setting the legacy engine's values there gives its
+functions (with D057 corrected).
 
 ```{r weights-example}
 pr <- pdc_project(c("DGLJ", "DGel", "DGtor", "DGw"), functions = pdc_project_functions, input = "pdb")
 y <- pdc_calculate(ubq, project = pr)
-legacy_fold <- 0.010238 * y$DGpack - 0.080165 * (y$DGconf + y$DGwat)
-legacy_scr <- y$DGwat + 0.010238 * y$DGpack
-stopifnot(isTRUE(all.equal(y$DGfold, 0.089938 * y$DGpack + 0.283830 * (y$DGconf + y$DGwat) + 10.21)))
+stopifnot(isTRUE(all.equal(y$DGfold, y$DGpack + y$DGconf + y$DGwat)), isTRUE(all.equal(y$DGscr, y$DGwat + y$DGpack)))
+# The terms with the legacy engine's fitted constants.
+lj <- 63.9809 * y$DGLJ_NO_PRT_N1
+el <- 7.607573 * y$DGel_NO_PRT_N1
+tor <- 1.219202 * y$DGtor_NO_PRT_N1
+pack <- lj + el + tor + y$DGHBd
+p0 <- pdc_read_pdb(ubq)[[1L]]
+np <- p0$residues %in% pdc_constant("functions", "nonpolar_aromatic")
+wat <- 0.078953 * sum((pdc_residue_areas(p0)$nonpolar - pdc_residue_unfolded(p0, part = "nonpolar"))[np]) +
+  0.295857 * y$DGw_NO_PRT_N1
+help_pack <- 23.043617 / 63.9809 * lj + 0.167777 / 7.607573 * el + tor + y$DGHBd
+help_wat <- 0.074095 / 0.078953 * (wat - 0.295857 * y$DGw_NO_PRT_N1) + 0.459179 * y$DGw_NO_PRT_N1
 md_table(data.frame(
-  Weights = c("help ($w_1$, $w_2$, $w_3$; `DGscr` unweighted), R engine", "legacy engine and SI"),
-  DGscr = num(signif(c(y$DGscr, legacy_scr), 7)), DGfold = num(signif(c(y$DGfold, legacy_fold), 7)),
+  Constants = c("R engine (fitted constants 1 and 0)", "legacy engine and SI", "help"),
+  DGpack = num(signif(c(y$DGpack, pack, help_pack), 7)),
+  DGwat = num(signif(c(y$DGwat, wat, help_wat), 7)),
+  DGscr = num(signif(c(y$DGscr, wat + 0.010238 * pack, help_wat + help_pack), 7)),
+  DGfold = num(signif(c(y$DGfold, 0.010238 * pack - 0.080165 * (y$DGconf + wat),
+                        0.089938 * help_pack + 0.283830 * (y$DGconf + help_wat) + 10.21), 7)),
   check.names = FALSE))
 ```
 
-1UBQ, in kJ/mol: the same terms of the R engine with either set of weights.
+1UBQ, in kJ/mol: the terms of the R engine (its surface, unfolded areas,
+`ECI` and hydrogen-bond search) with each set of fitted constants. The help's
+`DGel` is normalized differently (D045); the ratio of the constants is used
+here only to show the scale.
 
 `ln(kf)` keeps the help's model,
-$\ln k_f = 6.76 \ln(\Delta G_{conf} + \Delta G_{cp} + \sum_i \Delta G_{tor,i}) - 13.31 \ln N - 416.92 \ln \sum_i FD_i + 29.67$,
+$\ln k_f = a_1 \ln(\Delta G_{conf} + \Delta G_{cp} + \sum_i \Delta G_{tor,i}) + a_2 \ln N + a_3 \ln \sum_i FD_i + a_4$,
 with $\Delta G_{cp} = \sum_i \Delta G_{LJ,i} + \sum_i \Delta G_{el,i}$, the
 contact energy alone; it is undefined when the logarithm's argument is not
-positive.
+positive. The coefficients were fitted (help and SI: 6.76, −13.31, −416.92,
+29.67); the R engine uses $a_1 = a_2 = a_3 = 1$ and $a_4 = 0$ (D067).
 
 ### Example: 1UBQ
 
@@ -179,10 +224,10 @@ md_table(data.frame(
 ## Still to agree
 
 ::: {.pending}
-The weights of `DGscr` and `DGfold`: the help's $w_1$, $w_2$, $w_3$ (in use)
-or the legacy engine's and the SI's 0.010238 and −0.080165; the model of
-`ln(kf)` (D049). $k_{np}$ and $k_w$ need refitting to the unfolded areas of
-D066 when the data are at hand; the constants file then takes the new values.
+The model of `ln(kf)` (D049). The fitted constants ($k_{LJ}$, $k_{el}$,
+$k_{tor}$, $k_{np}$, $k_w$, $\gamma$, $w_1$-$w_3$, $a_1$-$a_4$) need
+refitting to the terms of the R engine when the data are at hand; the
+constants file then takes the new values (D067).
 :::
 
 ## References

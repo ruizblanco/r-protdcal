@@ -21,7 +21,7 @@ pdc_structure_index <- function(protein, index, weight, ctx) {
     # Folded minus unfolded area, never positive (D039 decided as ProtDCal's
     # sign; D066: the unfolded areas are those of maximum exposure).
     DA = pdc_residue_areas(protein)$total - pdc_residue_unfolded(protein),
-    DAnp = pdc_residue_areas(protein)$nonpolar - pdc_residue_unfolded(protein, pdc_unfolded_areas("nonpolar")),
+    DAnp = pdc_residue_areas(protein)$nonpolar - pdc_residue_unfolded(protein, part = "nonpolar"),
     "W(F)" = pdc_folded_waters(protein, ctx)$W,
     "Gw(F)" = with(pdc_folded_waters(protein, ctx), pdc_water_free_energy(W, N)),
     "Gs(F)" = pdc_property_table("HP", ctx)[protein$residues[seq_len(n)]] * pdc_residue_areas(protein)$total,
