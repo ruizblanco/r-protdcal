@@ -95,20 +95,21 @@ are ignored. \code{parameters:} and \code{options:} take \code{name = value}
 lines, \code{modifier:} one modifier, \code{property NAME:} the values
 \code{A = 1.0}, ... and \code{group NAME:} ranges such as \code{3-10}.
 
-\strong{ProtDCal 4.0 format.} Header and value lines alternate. The
-reader follows the JAR where its help differs: options field 2 is the
-geometric and field 3 the harmonic mean option (D002; files written by the
-package name them in this order, \code{geometricMeanType,harmonicMeanType},
-and files with ProtDCal's reversed header are read the same way), only \code{pdb}
-selects structures (D014), and TAE properties are read from \code{cdk:}
-(D031; \code{cdk indices:} is also accepted).
+\strong{ProtDCal 4 format.} Header and value lines alternate. The reader
+follows what the ProtDCal program does where its help says otherwise:
+options field 2 is the geometric and field 3 the harmonic mean option (files
+written by the package name them in this order,
+\code{geometricMeanType,harmonicMeanType}, and files with ProtDCal's
+reversed header are read the same way), only \code{pdb} selects structures,
+and TAE properties are read from \code{cdk:} (\code{cdk indices:} is also
+accepted).
 
 \strong{Order of descriptors.} As in the 4.0 output: indices in the given
 order with the weights of a contact index in place, then TAE, then custom
 properties; for each index the groups, for each group the invariants.
 \code{INT} and \code{SUP} labels carry the surface percentage
-(\code{INT5.0}); functions come last. ProtDCal 4.0 leaves some combinations
-out of a project's output (D022); the expansion here keeps every one.
+(\code{INT5.0}); functions come last. ProtDCal 4 leaves some combinations
+out of a project's output; the expansion here keeps every one.
 }
 \value{
 \code{pdc_project()} and \code{pdc_project_read()}: a \code{pdc_project}.

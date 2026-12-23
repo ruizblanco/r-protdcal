@@ -147,7 +147,7 @@ test_that("information content differs from ProtDCal 4.0 only by its bins (D001)
   m <- as.matrix(r[, -1L])
   rownames(m) <- r$id
   # The same group values with the JAR's bins give the JAR's values.
-  ctx <- pdc_context(NULL, list(), list(), list())
+  ctx <- pdc_context()
   parsed <- pdc_parse_descriptors(tags)
   legacy <- jar
   for (id in names(sequences)) {

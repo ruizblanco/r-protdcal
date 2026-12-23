@@ -1,4 +1,4 @@
-# PDB input for the R engine (checkpoint R05).
+# PDB input for the R engine.
 #
 # What is read: ATOM records of the first model (HETATM records, waters and
 # ligands, are ignored); for alternate locations the first one listed; the

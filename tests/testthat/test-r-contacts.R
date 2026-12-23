@@ -55,7 +55,7 @@ test_that("corrections of the contact indices", {
   expect_equal(rwco, 2 * 151 / 76)
 })
 
-test_that("wCO: the separation enters as the weight TopDist (D036 decided as ProtDCal)", {
+test_that("wCO: the separation enters as the weight TopDist (D036, as in ProtDCal)", {
   path <- contacts_ubq()
   tags <- c("wCO(None)_NO_PRT_N1", "wCO(Mw)_NO_PRT_N1", "wCO(TopDist)_NO_PRT_N1", "wNc(TopDist)_NO_PRT_N1")
   x <- unlist(pdc_calculate(path, tags)[1, tags])
@@ -69,7 +69,7 @@ test_that("wCO: the separation enters as the weight TopDist (D036 decided as Pro
   sep <- abs(row(d) - col(d))
   contact <- upper.tri(d) & sep >= 4 & d <= 8
   residues <- pdc_read_pdb(path)[[1L]]$residues
-  mw <- unname(pdc_property_table("Mw", pdc_context(NULL, list(), list(), list()))[residues])
+  mw <- unname(pdc_property_table("Mw", pdc_context())[residues])
   # A property weight is the product over the pair; TopDist is d_ij itself.
   expect_equal(x[[2]], sum(outer(mw, mw)[contact]) / (76 * 151), tolerance = 1e-12)
   expect_equal(x[[3]], sum(sep[contact]) / (76 * 151), tolerance = 1e-12)

@@ -1,7 +1,6 @@
 ---
-title: "Table SM-6 (R engine). Aggregation operators: norms"
-subtitle: "Counterpart of Table SM-6 of the supporting information of Ruiz-Blanco et al. (2015)"
-date: "Draft, 2026-12-22"
+title: "Invariants: norms"
+subtitle: "Table SM-6: aggregation operators N1, N2, N3"
 output:
   html_document:
     css: tables.css
@@ -17,9 +16,18 @@ An invariant reduces the values of one index over the residues of a group to
 one number. In this table, $L_1, \dots, L_N$ are the values of the index
 (after the modifier) for the $N$ residues of the group.
 
-All formulas are those of the R engine (`pdc_engine_r()`); the legacy engine
-(the ProtDCal JAR, versions 4.0 and 4.5) computes the same values. The
-identifiers (D015) refer to the register `docs/ENGINE_DISCREPANCIES.md`.
+The formulas are those of the R engine, the default engine of
+`pdc_calculate()`; the legacy engine (the original ProtDCal 4 program,
+available as `pdc_engine_jar()`) computes the same values.
+
+Choosing norms. Norms grow with the number of residues: they describe the
+protein (or group) as a whole, as extensive quantities do. `N1` of an index
+is its total over the group (`Mw_NO_PRT_N1` is the mass of the residues,
+`DGel_NO_PRT_N1` the electrostatic energy of the protein). `N2` and `N3`
+weight the large values more, `N3` more than `N2`. When proteins of very
+different lengths are compared and size should not dominate, combine norms
+with the means of [Table SM-7](sm07-means.html), which do not grow with
+size.
 
 ## Table
 
@@ -31,16 +39,14 @@ identifiers (D015) refer to the register `docs/ENGINE_DISCREPANCIES.md`.
 
 Common rules:
 
-- An empty group has undefined norms (`NA`; the legacy engine prints -9999,
-  D026). So does a group in which any residue value is undefined.
+- An empty group has undefined norms (`NA`; the legacy engine prints -9999).
+  So does a group in which any residue value is undefined.
 - The norms do not depend on the order in which the residues are taken.
 
-## Signed values in `N1` and `N3` (D015)
+## Signed values in `N1` and `N3`
 
-::: {.decision}
-**Decision (2026-12-22).** `N1` and `N3` use the signed values, as both
-engines do; this table replaces the absolute values of Table SM-6.
-:::
+`N1` and `N3` use the signed values, as both engines do; this table
+replaces the absolute values of Table SM-6.
 
 Table SM-6 of the supporting information writes `N1` and `N3` with absolute
 values, $\sum |L_i|$ and $\left(\sum |L_i|^3\right)^{1/3}$; the formula images

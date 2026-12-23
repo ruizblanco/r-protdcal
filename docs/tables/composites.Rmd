@@ -1,6 +1,6 @@
 ---
-title: "Composite descriptors and the parameters they depend on (R engine)"
-date: "Draft, 2026-12-23"
+title: "Composite descriptors"
+subtitle: "Descriptors built from other descriptors, and the parameters they depend on"
 output:
   html_document:
     css: tables.css
@@ -12,11 +12,19 @@ output:
 source("_setup.R")
 ```
 
-Several descriptors of the R engine are built from other descriptors: as a
-sum or difference of them, as a linear combination with weights, or through
-a non-linear function. They are called *composite* here, and the descriptors
-they are built from their *base descriptors*. A composite descriptor depends
-on the parameters of its base descriptors as well as on its own:
+Several descriptors are built from other descriptors: as a sum or
+difference of them, as a linear combination with weights, or through a
+non-linear function. They are called *composite* here, and the descriptors
+they are built from their *base descriptors*. Two practical consequences
+for a feature set:
+
+- A composite descriptor and its base descriptors are correlated, sometimes
+  exactly (`DGs` = `Gs(F)` − `Gs(U)`, `DGscr` = `DGwat` + `DGpack`). Keeping
+  all of them adds no information; methods sensitive to collinearity
+  (unregularized regression, some importance measures) work better with
+  either the composite or its parts.
+- A composite descriptor depends on the parameters of its base descriptors
+  as well as on its own:
 
 ::: {.dependency}
 **The value of a composite descriptor changes whenever a parameter of one of
@@ -32,7 +40,7 @@ together in one fit).
 
 Every parameter named below is in the constants file of the package
 (`inst/constants/r-engine.yml`; `pdc_constants()` lists them, with the
-column `fitted` marking the fitted ones, D067). The aggregated descriptors of
+column `fitted` marking the fitted ones). The aggregated descriptors of
 an index (invariants, modifiers, groups; Tables SM-6 to SM-11) inherit all of
 its parameters and are not listed separately.
 
@@ -40,7 +48,7 @@ its parameters and are not listed separately.
 
 The unfolded areas (section `unfolded_state`) are not free parameters: they
 are estimated with the radii, probe and tessellation of the surface (section
-`surface`) by `data-raw/unfolded-areas.R` (D066). A change of a surface
+`surface`) by `data-raw/unfolded-areas.R`. A change of a surface
 parameter therefore requires estimating the unfolded areas again; otherwise
 a folded residue could exceed its unfolded area. Everything that uses the
 unfolded areas below inherits the surface parameters through them.
@@ -104,7 +112,7 @@ md_table(data.frame(
 
 `section/*` stands for every constant of a section. "Fitted" marks the
 constants that were obtained by fitting to experimental data (1 or 0 in the
-R engine until refitted, D067).
+R engine until refitted).
 
 ## Fitted parameters on two levels
 
@@ -124,4 +132,4 @@ first level changes `DGpack`, `DGwat`, `DGscr`, `DGfold` and `ln(kf)` and
 requires refitting the second level; fitting the second level alone keeps
 the first level fixed at its current values (1 in the R engine). The legacy
 engine shows the consequence: its weights were fitted to its own term
-constants and lose their meaning with any other (D049, D067).
+constants and lose their meaning with any other.

@@ -1,7 +1,6 @@
 ---
-title: "ProtDCal in R: tables of the R engine"
-subtitle: "Counterparts of the tables of the supporting information of Ruiz-Blanco et al. (2015)"
-date: "Draft, 2026-12-23"
+title: "ProtDCal descriptors in R"
+subtitle: "Reference of the descriptors computed by the R engine of the protdcal package"
 output:
   html_document:
     css: tables.css
@@ -12,39 +11,104 @@ output:
 source("_setup.R")
 ```
 
-These documents define what the R engine of the package computes, table by
-table, in the order of the supporting information (SI) of the ProtDCal
-article. They replace the SI tables for the R engine. Where the legacy engine
-(the ProtDCal JAR, versions 4.0+) computes something else, a note describes 
-its behaviour, so that published descriptorsnremain interpretable.
+ProtDCal computes numerical descriptors of proteins, from sequences and from
+3D structures, for use as features in machine learning and QSAR models.
+These pages explain what each descriptor measures, how it is computed and
+which parameters control it, so that you can choose the descriptors of a
+feature set with its mechanistic meaning in mind. They follow the order of
+the tables of the supporting information (SI) of the ProtDCal article
+(Ruiz-Blanco et al. 2015) and replace them for the R engine.
 
-Conventions:
+## Anatomy of a descriptor
 
-- **R engine:** `pdc_calculate(..., engine = pdc_engine_r())`, the default.
-  **Legacy engine:** `pdc_engine_jar()` and `pdc_run()`, which run the JAR and
-  never change its values.
-- Identifiers such as D017 refer to the register of discrepancies,
-  `docs/ENGINE_DISCREPANCIES.md`, which gives the evidence for each.
-- **Constants:** every fixed constant of the R engine's indices and functions
-  (energy constants, radii, hydrogen-bond geometry, unfolded areas, the
-  weights of the project functions) is set in one file of the package,
-  `inst/constants/r-engine.yml`, with its unit and source;
-  `pdc_constants()` lists them. Constants that ProtDCal fitted to
-  experimental data are 1 where they multiply a term and 0 where they are
-  added, until refitted (D067): the fitted values lost their meaning when the
-  terms were re-implemented. Refitted constants are used by editing that
-  file, and every result records its version and SHA-256.
-- General rules decided by the author: a modifier that cannot be applied to
-  a residue returns its unmodified value; residue-level forms of published
-  formulas sum to the published value over the protein (see SM-10).
-- Boxes:
+Every descriptor is named by a tag `INDEX_MODIFIER_GROUP_INVARIANT`, for
+example `HP_AC2_NPR_Ar`:
 
-::: {.decision}
-A decision of the author that the R engine implements.
-:::
+1. **Index**: a value for every residue, such as the hydrophobicity `HP` of
+   its amino acid ([residue properties](sm04-residue-properties.html)), or a
+   structural quantity such as its accessible area `A`, its number of
+   contacts `wNc(None)` or its electrostatic energy `DGel` (structures only:
+   [thermodynamic](sm01-thermodynamic.html) and
+   [topographic](sm03-topographic.html) indices).
+2. **Modifier**: optionally mixes each residue's value with those of its
+   neighbours in the sequence (`AC2`: autocorrelation at lag 2; `NO`: none;
+   [modifiers](sm10-modifiers.html)).
+3. **Group**: the residues that are aggregated (`NPR`: the non-polar
+   residues; `PRT`: the whole protein; [groups](sm11-groups.html)).
+4. **Invariant**: how the values of the group are summarized into one number
+   (`Ar`: arithmetic mean; [norms](sm06-norms.html), [means](sm07-means.html),
+   [statistics](sm08-statistical-invariants.html),
+   [information content](sm09-information.html)).
+
+`HP_AC2_NPR_Ar` is thus the mean, over the non-polar residues, of the
+product of each residue's hydrophobicity with that of the residues two
+positions away. `pdc_catalog_r()` lists every index, modifier, group and
+invariant, and `pdc_parse_descriptors()` splits tags into their parts.
+
+```r
+library(protdcal)
+seqs <- c(p1 = "MKTAYIAKQRQISFVKSHFSRQ", p2 = "GSHMLEDPVKLLE")
+pdc_calculate(seqs, c("HP_NO_PRT_Ar", "HP_AC2_NPR_Ar", "Z1_NO_PCR_N1"))
+
+# Structures, with a project that crosses indices, groups and invariants:
+project <- pdc_project(c("HP", "wNc", "DA"), groups = c("PRT", "SUP", "HEX"),
+                       invariants = c("N1", "Ar", "V"),
+                       settings = list(percent_area = 25), input = "pdb")
+pdc_calculate("structures/", project = project, workers = 4, drop_trivial = TRUE)
+```
+
+## Building a feature set
+
+- **Sequences or structures.** Residue properties, modifiers and the
+  sequence thermodynamic indices work on sequences; everything else needs a
+  structure. Structure descriptors capture packing, burial and contacts that
+  no sequence descriptor sees, at the cost of needing a reliable model.
+- **Extensive or intensive.** Norms (`N1`, `N2`, `N3`) grow with the size of
+  the protein or group; means and statistics do not. Combine both kinds
+  when proteins of different lengths are compared.
+- **Fewer, better columns.** A project crosses every index with every
+  modifier, group and invariant, which quickly gives thousands of columns.
+  `drop_trivial = TRUE` removes those that are empty or constant for your
+  proteins, and [composite descriptors](composites.html) lists descriptors
+  that are sums or differences of others.
+- **Reproducibility.** Every result records the package version and the
+  version and SHA-256 of the constants file it was computed with
+  (`attr(result, "engine")`).
+
+## The R engine
+
+The R engine is the default engine of `pdc_calculate()`. It goes beyond a
+port of the original Java program: it aims at
+
+- **performance**: no Java, proteins calculated in parallel
+  (`workers = `), every index computed once per protein;
+- **consistency**: definitions that follow the published descriptors and
+  physical sense, the same rules for sequences, structures and projects, and
+  no silent gaps (undefined values are `NA`);
+- **reproducibility**: values that do not depend on the order of the
+  residues or on where a structure lies in space, and every constant in one
+  versioned file (`pdc_constants()`);
+- **documentation**: these pages, which give the formula behind every value.
+
+Its values therefore differ from those of the original program, ProtDCal 4,
+for some descriptors; these differences are expected and intended. ProtDCal
+4 remains available as the legacy engine (`pdc_engine_jar()`), to reproduce
+feature sets computed with it. [Moving from the legacy
+engine](legacy.html) lists every difference and how much it matters.
+
+**Constants.** Every fixed constant of the indices and functions (radii,
+hydrogen-bond geometry and energies, unfolded areas, energy constants, the
+weights of the project functions) is set in the constants file of the
+package, `inst/constants/r-engine.yml`, with its unit and source;
+`pdc_constants()` lists them. Constants that ProtDCal obtained by fitting to
+experimental data are 1 where they multiply a term and 0 where they are
+added, because the published values were fitted to ProtDCal's own versions
+of the terms; a refit only needs a new version of the file.
+
+Boxes on these pages:
 
 ::: {.legacy}
-The behaviour of the legacy engine, where it differs.
+How the legacy engine (ProtDCal 4) differs, where it does.
 :::
 
 ::: {.dependency}
@@ -52,39 +116,29 @@ A composite descriptor, built from other descriptors: its value changes when
 a parameter of a base descriptor changes ([composite descriptors](composites.html)).
 :::
 
-::: {.pending}
-An open question. The R engine follows the legacy engine until it is
-decided. No correction is open at present; the remaining questions concern
-constants and documentation.
-:::
-
-Values shown in the tables are read from the package when the documents are
+Values shown in the tables are computed by the package when the pages are
 rendered (`Rscript docs/tables/render.R`, output in `docs/tables/_html`).
 
-## Tables
+## Pages
 
-| SI table | Subject | Document | Register entries to agree on |
-|---|---|---|---|
-| SM-1 | 3D thermodynamic indices (`HBd`, `W(F)`, `Gw(F)`, `Gs(F)`, `DGw`, `DGs`, `DGel`, `DGLJ`, `DGtor`, `Gc(F)`) | [sm01-thermodynamic](sm01-thermodynamic.html) (water indices, unpaired backbone hydrogen bonds so far) | D043, D064, D065 decided (the legacy engine is intended); D048, D061, D066 decided (corrected: unfolded areas of maximum exposure); D042, D045, D046 decided (fitted constants 1, D067); D044, D056 to do |
-| SM-2 | Thermodynamic indices of sequences | to do | D066 decided (corrected): `Gs(U)` uses the unfolded areas of maximum exposure; `W(U)` and `Gw(U)` agree with the legacy engine |
-| SM-3 | Topographic indices (areas `A`, `Anp`; contact indices; torsion classes; `lnFD`; `wSp`, `wDHBd`) | [sm03-topographic](sm03-topographic.html) (areas, contacts, `wCO`, torsion classes so far) | D039 decided (the legacy engine's sign); D038, D066 decided (corrected); D035 decided (the legacy engine is intended); D036 decided (formula as the legacy engine, project runs corrected); D062 decided (corrected); D063 documented; D047 decided (the engine and the SI); D037, D050-D053, D056, D059 to do |
-| SM-4 | Residue properties | [sm04-residue-properties](sm04-residue-properties.html) | D018, D013 decided |
-| SM-5 | Thermodynamic and kinetic models (project functions) | [sm05-functions](sm05-functions.html) | D049 decided (`DGpack` the full packing term; `ln(kf)` the help's model); D067 decided (fitted weights 1, intercepts 0; the published sets compared on the page); D057 decided (corrected) |
-| SM-6 | Norms `N1`, `N2`, `N3` | [sm06-norms](sm06-norms.html) | D015 decided (the legacy engine is intended) |
-| SM-7 | Means `Ar`, `P2`, `P3`, `G`, `M` | [sm07-means](sm07-means.html) | D003, D024 decided (corrected); D002, D011 decided (the legacy engine is intended, documentation corrected) |
-| SM-8 | Statistical invariants | [sm08-statistical-invariants](sm08-statistical-invariants.html) | D016, D017, D027, D060 decided; D019, D020 documented |
-| SM-9 | Information content `MI`, `TI`, `SI` | [sm09-information](sm09-information.html) | D001 decided (corrected) |
-| SM-10 | Modifiers (`AC`, `GR`, `KH`, `ES`, `IB`) | [sm10-modifiers](sm10-modifiers.html) | D004, D005, D006 decided (the legacy engine is intended); D007, D028, D029 decided (modifier rule); D058 decided (each chain separately) |
-| SM-11 | Groups | [sm11-groups](sm11-groups.html) | D022 decided (every combination; trivial columns removed on request); D030, D032-D034, D040, D041 decided (corrected) |
-| — | Composite descriptors and the parameters they depend on | [composites](composites.html) | D066, D067 |
+| SI table | Subject | Page |
+|---|---|---|
+| SM-1 | Thermodynamic indices of structures: hydrogen bonds, water molecules, hydrophobic, electrostatic, Lennard-Jones and torsion energies | [sm01-thermodynamic](sm01-thermodynamic.html) |
+| SM-2 | Thermodynamic indices of sequences (`W(U)`, `Gw(U)`, `Gs(U)`) | defined in Table SM-2 of the SI; `Gs(U)` uses the unfolded areas of [Table SM-3](sm03-topographic.html) |
+| SM-3 | Topographic indices of structures: accessible areas, contacts, compactness, torsion angles | [sm03-topographic](sm03-topographic.html) |
+| SM-4 | Residue properties | [sm04-residue-properties](sm04-residue-properties.html) |
+| SM-5 | Project functions: free-energy and folding-rate models | [sm05-functions](sm05-functions.html) |
+| SM-6 | Invariants: norms `N1`, `N2`, `N3` | [sm06-norms](sm06-norms.html) |
+| SM-7 | Invariants: means `Ar`, `P2`, `P3`, `G`, `M` | [sm07-means](sm07-means.html) |
+| SM-8 | Invariants: variance, skewness, kurtosis, percentiles | [sm08-statistical-invariants](sm08-statistical-invariants.html) |
+| SM-9 | Invariants: information content `MI`, `TI`, `SI` | [sm09-information](sm09-information.html) |
+| SM-10 | Modifiers `AC`, `GR`, `KH`, `IB`, `ES` | [sm10-modifiers](sm10-modifiers.html) |
+| SM-11 | Groups of residues | [sm11-groups](sm11-groups.html) |
+| — | Composite descriptors and the parameters they depend on | [composites](composites.html) |
+| — | Moving from the legacy engine (ProtDCal 4) | [legacy](legacy.html) |
 
-Entries that concern only the files, labels or messages of the legacy engine
-(for example D008-D012, D014, D021, D023, D025, D026, D031, D054, D055) have no
-counterpart in the R engine's definitions; the package documents how it
-handles them.
-
-The 146 TAE properties, which the SI does not tabulate, will get a table of
-their own.
+The 146 TAE (transferable atom equivalent) properties, which the SI does not
+tabulate, are used like the residue properties of Table SM-4.
 
 ## Reference
 

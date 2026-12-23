@@ -1,14 +1,14 @@
 # ProtDCal package test suite
 
-## Current checkpoint
+## Current baseline
 
-On the isolated Windows environment (R 4.4.3, the Conda OpenJDK 8 runtime, and the locally supplied ProtDCal 4.5 JAR), the complete suite of branch `feature/native-r-engine` (both engines, checkpoint R13) last reported:
+On the isolated Windows environment (R 4.4.3, the Conda OpenJDK 8 runtime, and the locally supplied ProtDCal 4.5 JAR), the complete suite of branch `feature/native-r-engine` (both engines) last reported:
 
-- **30 files, 227 test blocks**
-- **6,397 passing expectations**
+- **30 files, 226 test blocks**
+- **6,360 passing expectations**
 - **0 failures, warnings, or skips** (native integration required)
 - Native test files run in parts, the others in one batch (`bash .local/suite.sh`)
-- `R CMD check --no-manual`: 0 errors, 0 warnings, 1 NOTE (license stub)
+- `R CMD check --no-manual`: 0 errors, 0 warnings, 1 NOTE (license stub); inside the check 6,339 expectations pass and 2 are skipped (the example structures are not part of the built package)
 
 `dev` alone (checkpoint C04) reported 157 blocks and 5,691 expectations.
 
@@ -21,13 +21,13 @@ The real-engine matrix executes 18 sequence indices across all 32 FASTA-compatib
 - `test-jar-catalog-coverage.R`, `test-jar-catalog-matrix.R`: catalog relationships, both tag orders, suffixes, systematic identifier mutations, and the large deterministic semantic cross-product.
 - `test-jar-engine-capability.R`: runtime-specific unavailable-ID and FASTA index/group observations, without treating fixture-specific results as universal exclusions.
 - `test-jar-native-execution.R`: isolated real Java runs in project and IDL modes; independent numeric examples; pre-launch rejection checks; catalog-wide native matrices.
-- `test-jar-native-contract.R` (25 blocks, 271 expectations): the C01 native contract — exit status/banner versus real failures, IDL tag forms and file formats, FASTA defects and discovery, duplicate ids, resource lookup from the working directory, project label order and failure modes, sentinel/`-0`/grouped-digit tokens, locale-independent formatting, stale-output behavior, and the ES→NO rewrite. Each test is pinned to the characterized JAR SHA-256 (ProtDCal 4.5 since R13; the tests were written on 4.0 and pass unchanged on 4.5) and fails (when native tests are required) or skips if the JAR differs. See [NATIVE_CONTRACT.md](NATIVE_CONTRACT.md).
+- `test-jar-native-contract.R` (25 blocks, 271 expectations): the C01 native contract — exit status/banner versus real failures, IDL tag forms and file formats, FASTA defects and discovery, duplicate ids, resource lookup from the working directory, project label order and failure modes, sentinel/`-0`/grouped-digit tokens, locale-independent formatting, stale-output behavior, and the ES→NO rewrite. Each test is pinned to the characterized JAR SHA-256 (ProtDCal 4.5; the tests were written on 4.0 and pass unchanged on 4.5) and fails (when native tests are required) or skips if the JAR differs. See [NATIVE_CONTRACT.md](NATIVE_CONTRACT.md).
 - `test-jar-native-parameters.R` (13 blocks, 175 expectations): the C02 parameter and context characterization. One-key-at-a-time `parameter.cfg` changes, positional and malformed parameter files, project overrides, mean zero policies, bin suffixes, all modifiers against independent formulas, malformed tags (including one that makes the engine loop forever, stopped by a 10-second limit), short proteins, exact project-to-IDL replay, and custom properties and groups. Pinned to the same JAR SHA-256.
 - `test-jar-plan.R` (13 blocks, 410 expectations): the C03 execution plan without an engine. Forbidden 3D, weighted, undefined and silently dropped tags; malformed sequences, settings, resources and fingerprints; generated file contents; serialization; tampered plans that must never launch; changed engine, Java or workspace files; cleanup after success, launch error, timeout and simulated interrupt. Uses a dummy engine directory and never starts Java.
 - `test-jar-native-plan.R` (4 blocks, 46 expectations): real runs of plans in both modes, including a workspace path with accents, custom resources and byte-identical project/IDL replay; all 26,496 index x modifier x group x invariant combinations (19,623 accepted and returned exactly, 6,873 refused); a really hung engine stopped at its limit; hostile Java environment variables.
 - `test-jar-run.R` (9 blocks): the C04 output checks without an engine, and the residue table of ProtDCal 4.5 (missing, cut, short, out of order or ragged tables are refused). One complete raw run with a single defect at a time: messages on stderr or in the log, statuses, missing success lines, missing and additional files, missing proteins, columns and cells, cuts at every byte of the last row, renamed or reordered columns, invalid numbers. Also the arguments of `pdc_run()`, and the single classed warning that accompanies every verified result with `K` columns.
 - `test-jar-native-run.R` (8 blocks, 59 expectations): `pdc_run()` in both modes against hand-entered residue values; custom resources; damage to real output; a real out-of-memory failure; an engine really killed while writing; a Java machine that cannot start; and engine evidence for D025 and D026.
-- `test-jar-native-formulas.R` (8 blocks, 265 expectations): recovery of the implemented `S` and `K` formulas from the output, the visiting order of residues, and the overflow limit (D016, D017, D027); the property table against AAindex and the z-scales, and the effect of the GLN/GLU exchange on real descriptors (D018); engine values against SI Tables SM-4, SM-6 to SM-9 and SM-11, with the differences listed in [ENGINE_DISCREPANCIES.md](ENGINE_DISCREPANCIES.md), and the bin-edge rule for information content.
+- `test-jar-native-formulas.R` (8 blocks, 265 expectations): recovery of the implemented `S` and `K` formulas from the output, the visiting order of residues, and the overflow limit (D016, D017, D027); the property table against AAindex and the z-scales, and the effect of the GLN/GLU exchange on real descriptors (D018); engine values against SI Tables SM-4, SM-6 to SM-9 and SM-11, with the differences listed in [tables/legacy.Rmd](tables/legacy.Rmd), and the bin-edge rule for information content.
 - `test-jar-moments.R` (5 blocks, 95 expectations, no engine): whether the published `S` and `K` are a skewness and a kurtosis. Their equality with the standard estimators G1 and G2 (k-statistics and Fisher's g1, g2), invariances, the bounds |G1| <= sqrt(n) and -2(n - 1)/(n - 3) <= G2 <= n, recovery of four known distributions, unbiasedness of G2 for normal samples; and the same checks failing for the engine's `K` (D016, D017).
 - `helper-moments.R`: the published and the implemented `S` and `K`.
 - `helper-jar-plan.R`: plans on a dummy engine, for tests that never start Java.
@@ -37,10 +37,10 @@ The real-engine matrix executes 18 sequence indices across all 32 FASTA-compatib
 - `test-jar-output.R`, `test-jar-output-edge.R`: numeric locale grammar, exact schemas, identifiers, BOM/CRLF, sentinel policy, malformed TSV, and large/edge numeric tokens.
 - `test-jar-parsers.R`, `test-jar-specs.R`, `test-jar-tags.R`, `test-jar-parameters.R`: configuration parsing, semantic validation, parameter boundaries, and safety cases.
 - `test-core-environment.R`: validates the tracked Conda environment specification outside package builds.
-- `test-core-engines.R`: the shared front end `pdc_calculate()` with a test engine (order of proteins and columns, wrong shapes, non-finite values), both engines through the same interface, JAR values through the front end identical to `pdc_run()`, JAR equal to the R engine on uncorrected tags, JAR with workers equal to serial, custom resources and settings, refusals before Java starts, one kurtosis warning per calculation.
+- `test-core-engines.R`: the shared front end `pdc_calculate()` with a test engine (order of proteins and columns, wrong shapes, non-finite values), both engines through the same interface, JAR values through the front end identical to `pdc_run()`, JAR equal to the R engine where no documented difference applies, JAR with workers equal to serial, custom resources and settings, refusals before Java starts, one kurtosis warning per calculation.
 - `test-core-project.R`: projects and IDL files shared by both engines: building, both dialects, template, expansion, round trips, JAR runs of written files.
 - `test-r-engine.R`, `test-r-structure.R`, `test-r-surface.R`, `test-r-energy.R`, `test-r-contacts.R`: the R engine against independent formulas and values read from the JAR; `test-r-engine-parity.R` against the JAR. See [R_ENGINE_REPORT.md](R_ENGINE_REPORT.md).
-- `test-r-constants.R`: the constants file `inst/constants/r-engine.yml` (complete, sourced, fitted constants 1 and 0 (D067), malformed files refused, edits take effect, provenance recorded).
+- `test-r-constants.R`: the constants file `inst/constants/r-engine.yml` (complete, sourced, fitted constants 1 and 0, malformed files refused, edits take effect, provenance recorded).
 - `helper-oracle.R`: runs the JAR without the wrapper's allowlist, for the R engine's parity tests only.
 
 Fixtures in `tests/testthat/fixtures/` are small synthetic inputs and output examples. The native integration test stages the engine, manifest dependencies, configuration resources, and FASTA into a disposable temporary workspace; it does not calculate inside or modify the original ProtDCal installation.

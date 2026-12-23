@@ -22,7 +22,7 @@ time_it <- function(expr) unname(system.time(expr)[["elapsed"]])
 tiny <- c(a = "MKTAYIAKQR", b = "ACDEFGHIK")
 tiny_tags <- c("Mw_NO_PRT_N1", "HP_NO_NPR_Ar")
 direct <- function() {
-  ctx <- pdc_context(NULL, list(), list(), list())
+  ctx <- pdc_context()
   req <- pdc_compile_request(tiny_tags, ctx)
   req$functions <- character()
   pdc_evaluate_chunk(pdc_as_proteins(tiny), req, ctx)

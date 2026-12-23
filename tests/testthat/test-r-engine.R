@@ -1,10 +1,10 @@
-# The R engine without Java: grammar, formulas, corrections and validation.
-# Numbers marked "JAR" were read from ProtDCal 4.0 at raw precision in the R
-# engine probes (R_ENGINE_PLAN.md, findings log); they pin the behaviour the R
-# engine shares with ProtDCal 4.0 where no engine is available.
+# The R engine without Java: grammar, formulas and validation.
+# Numbers marked "JAR" were read from ProtDCal 4.0 at raw precision; they pin
+# the behaviour the R engine shares with ProtDCal 4.0 where no JAR is
+# available.
 
-engine_ctx <- function(corrections = NULL, properties = list(), groups = list(), settings = list()) {
-  pdc_context(corrections, properties, groups, settings)
+engine_ctx <- function(properties = list(), groups = list(), settings = list()) {
+  pdc_context(properties, groups, settings)
 }
 one_protein <- function(sequence) pdc_as_proteins(c(p = sequence))[[1L]]
 custom_values <- function(values, letters) {
@@ -70,7 +70,7 @@ test_that("GLN and GLU have their own values in IP, Pa, Pb, Z1-Z3 and ECI (D018)
   tags <- paste0(c("IP", "Pa", "Pb", "Z1", "Z2", "Z3", "ECI", "Mw", "HP", "ISA", "Pt"), "_NO_PRT_N1")
   got <- pdc_calculate(seqs, tags)
   # JAR: GLN 3.22 1.44 0.75 3.08 0.39 -0.07 1.31 and GLU 5.65 1.27 0.80 2.18 0.53 -1.14 1.36
-  # (exchanged; ECI confirmed by the author against Collantes and Dunn 1995).
+  # (exchanged; ECI checked against Collantes and Dunn 1995).
   expect_identical(unlist(got[1, 2:8], use.names = FALSE), c(5.65, 1.27, 0.80, 2.18, 0.53, -1.14, 1.36))
   expect_identical(unlist(got[2, 2:8], use.names = FALSE), c(3.22, 1.44, 0.75, 3.08, 0.39, -0.07, 1.31))
   # Mw and HP are correct in the JAR; so is ISA (confirmed against the same source).
@@ -79,7 +79,6 @@ test_that("GLN and GLU have their own values in IP, Pa, Pb, Z1-Z3 and ECI (D018)
   expect_identical(got$Pt_NO_PRT_N1, c(0.98, 0.99))
   expect_identical(pdc_residue_properties$Pt, c(0.77, 0.88, 1.28, 1.41, 0.81, 0.98, 0.99, 1.64, 0.68, 0.51, 0.58, 0.96, 0.41,
                                                 0.59, 1.91, 1.32, 1.04, 0.76, 1.05, 0.47))
-  expect_error(pdc_corrections(c(D018 = FALSE)), "always corrected", class = "protdcal_invalid_argument")
 })
 
 test_that("modifiers reproduce residue values read from the JAR", {
@@ -110,7 +109,7 @@ test_that("modifiers reproduce residue values read from the JAR", {
   pt_ctx <- engine_ctx(properties = list(ptj = jar_pt))
   pt <- matrix(pdc_index_values(one_protein("KPAVNQIIQPVV"), "ptj", NA, "custom", pt_ctx))
   expect_equal(pdc_apply_modifier(pt, "GR", 2L, pt_ctx)[11L, 1L], 0.47 / 24)  # JAR: 0.47
-  # Without a neighbour at distance k the value is kept (D004, decided as in ProtDCal).
+  # Without a neighbour at distance k the value is kept (D004, as in ProtDCal).
   expect_identical(pdc_calculate(c(p = "AC"), c("Mw_AC2_PRT_N1", "Mw_GR2_PRT_N1"))[1, -1L],
                    data.frame(Mw_AC2_PRT_N1 = 174, Mw_GR2_PRT_N1 = 174))
 })
@@ -208,11 +207,10 @@ test_that("S and K are the standard G1 and G2, without overflow (D016, D017, D02
   expect_true(is.na(suppressWarnings(46342L * 46340L)))  # what 32-bit sizes would give
 })
 
-test_that("I50 of a one-residue group is the value itself (D060, decided as in ProtDCal)", {
+test_that("I50 of a one-residue group is the value itself (D060, as in ProtDCal)", {
   got <- pdc_calculate(c(a = "W", b = "WA"), c("Mw_NO_PRT_I50", "Mw_NO_PRT_Q1", "Mw_NO_PRT_Q3"))
   expect_identical(got$Mw_NO_PRT_I50, c(186, 115))
   expect_identical(got$Mw_NO_PRT_Q3[2] - got$Mw_NO_PRT_Q1[2], 115)
-  expect_error(pdc_engine_r(c(D060 = TRUE)), "decided by the author", class = "protdcal_invalid_argument")
 })
 
 test_that("groups hold their residues in sequence order", {
@@ -236,7 +234,7 @@ test_that("G and M: zeros skipped, empty and all-zero groups undefined (D003); s
   # JAR, option 1: G = 0 when a value is 0; M as with option 0. One positive
   # and one negative value: no majority, G positive (JAR: negative product).
   expect_equal(run(0, 0), c(6^(1 / 4), 4 / (1 / 2 - 1 / 3)), ignore_attr = TRUE)
-  expect_identical(run(1, 1), run(0, 0))  # option 1: an alias of option 0 (decided)
+  expect_identical(run(1, 1), run(0, 0))  # option 1: an alias of option 0
   # Option 2: zeros removed from N.
   expect_equal(run(2, 2), c(6^(1 / 2), 2 / (1 / 2 - 1 / 3)), ignore_attr = TRUE)
   # An all-zero group is undefined under every option (JAR: G = 0, M = -9999).
@@ -296,23 +294,6 @@ test_that("modifiers act on each chain separately (D058)", {
   expect_equal(unname(got), unname(colSums(as.matrix(pdc_calculate(halves, tags)[, -1L]))))
 })
 
-test_that("decided corrections have no switch; confirmed ones are always applied", {
-  # No correction is open: every registered one is applied.
-  expect_identical(pdc_open_corrections, character())
-  # Decided as ProtDCal's behaviour: no switch.
-  for (id in c("D002", "D004", "D005", "D006", "D011", "D015", "D035", "D039", "D043", "D047", "D060", "D064", "D065")) {
-    expect_error(pdc_engine_r(stats::setNames(TRUE, id)), "decided by the author", class = "protdcal_invalid_argument")
-  }
-  expect_error(pdc_corrections(c(D999 = TRUE)), "Unknown corrections", class = "protdcal_invalid_argument")
-  for (id in c("D017", "D001", "D003", "D058", "D024", "D030", "D040", "D041", "D061", "D036", "D062",
-               "D038", "D048", "D057", "D066")) {
-    expect_error(pdc_engine_r(stats::setNames(FALSE, id)), "always corrected", class = "protdcal_invalid_argument")
-  }
-  expect_error(pdc_engine_r(c(D999 = TRUE)), "Open corrections: none", class = "protdcal_invalid_argument")
-  registry <- pdc_corrections()
-  expect_true(all(registry$applied & registry$status == "applied"))
-})
-
 test_that("custom properties and groups are validated and used", {
   s <- custom_values(c(10, 20), c("A", "C"))
   g <- list(first = c(1, 2), split = rbind(c(1, 1), c(4, 5)), far = c(10, 12))
@@ -363,6 +344,6 @@ test_that("parallel workers give exactly the serial result", {
   parallel <- pdc_calculate(seqs, tags, workers = 2)
   expect_identical(parallel, serial)
   expect_identical(serial$id, names(seqs))
-  expect_identical(attr(serial, "engine")$corrections, pdc_resolve_corrections())
+  expect_identical(attr(serial, "engine")$constants, pdc_constants_provenance())
   expect_identical(attr(serial, "engine")$engine, "r")
 })

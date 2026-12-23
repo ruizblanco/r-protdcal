@@ -1,23 +1,18 @@
 # The R engine as a plugin of the shared front end (R/core-engine.R): the
 # calculation context, the compiled request and the per-protein evaluation.
 
-# The R engine; `corrections` switches open corrections on (help: pdc_engine).
-pdc_engine_r <- function(corrections = NULL) {
-  structure(list(corrections = pdc_resolve_corrections(corrections)), class = c("pdc_engine_r", "pdc_engine"))
-}
+# The R engine (help: pdc_engine_r).
+pdc_engine_r <- function() structure(list(), class = c("pdc_engine_r", "pdc_engine"))
 
 print.pdc_engine_r <- function(x, ...) {
-  on <- names(x$corrections)[x$corrections]
   cat("<ProtDCal R engine>\n")
-  cat("Confirmed errors of ProtDCal 4.0 and 4.5 corrected; open corrections switched on:",
-      if (length(on)) paste(on, collapse = ", ") else "none", "\n")
-  if (!length(x$corrections)) cat("No correction is open: every decided correction is applied.\n")
+  cat("Pure R; constants from", basename(pdc_constants_file()), "version", pdc_constants_provenance()$version, "\n")
   invisible(x)
 }
 
 pdc_plugin_prepare.pdc_engine_r <- function(engine, request, proteins) {
   # The request is already validated.
-  ctx <- c(list(fix = engine$corrections, properties = request$properties, groups = request$groups), request$settings)
+  ctx <- c(list(properties = request$properties, groups = request$groups), request$settings)
   req <- pdc_compile_request(request$tags, ctx, request$parsed)
   req$functions <- request$functions
   list(req = req, ctx = ctx)
@@ -29,15 +24,12 @@ pdc_plugin_run.pdc_engine_r <- function(engine, job, proteins) pdc_evaluate_chun
 pdc_plugin_chunks.pdc_engine_r <- function(engine, workers, proteins) if (workers > 1L) 4L * workers else 1L
 
 pdc_plugin_describe.pdc_engine_r <- function(engine, job, runs) {
-  list(engine = "r", package_version = getNamespaceVersion("protdcal")[[1L]], corrections = engine$corrections,
-       constants = pdc_constants_provenance())
+  list(engine = "r", package_version = getNamespaceVersion("protdcal")[[1L]], constants = pdc_constants_provenance())
 }
 
-# Calculation context: corrections, custom resources and settings shared by
-# all proteins.
-pdc_context <- function(corrections, properties, groups, settings) {
-  c(list(fix = pdc_resolve_corrections(corrections),
-         properties = pdc_check_custom_properties(properties), groups = pdc_check_custom_groups(groups)),
+# Calculation context: custom resources and settings shared by all proteins.
+pdc_context <- function(properties = list(), groups = list(), settings = list()) {
+  c(list(properties = pdc_check_custom_properties(properties), groups = pdc_check_custom_groups(groups)),
     pdc_check_settings(settings))
 }
 

@@ -42,8 +42,7 @@ several parts should be combined before the trivial columns are determined.
 
 ProtDCal itself (the JAR engine) instead leaves a fixed list of combinations
 out of its output, whatever the data (the residue-type groups with
-unmodified property indices accept only \code{N1}, \code{N2}, \code{N3};
-discrepancy D022 in \code{ENGINE_DISCREPANCIES.md}).
+unmodified property indices accept only \code{N1}, \code{N2}, \code{N3}).
 }
 \value{
 A character vector with the names of the trivial columns, in table order.

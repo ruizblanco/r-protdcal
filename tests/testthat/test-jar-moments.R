@@ -1,7 +1,7 @@
 # Are the published skewness S and kurtosis K (SI Table SM-8) a skewness and a
 # kurtosis, and is the implemented K one? Pure mathematics: no engine needed.
-# The engine's formulas are recovered in test-jar-native-formulas.R; findings are in
-# ENGINE_DISCREPANCIES.md, D016 and D017.
+# The engine's formulas are recovered in test-jar-native-formulas.R; the differences are
+# D016 and D017 in docs/tables/legacy.Rmd.
 
 # Moments about the mean, and the size-only factors of the standard estimators.
 central <- function(x, p) mean((x - mean(x))^p)

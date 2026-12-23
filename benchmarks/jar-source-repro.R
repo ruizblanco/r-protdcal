@@ -1,5 +1,5 @@
 # Reproduces per-residue values of ProtDCal 4.5 from the algorithm read in its
-# decompiled source (checkpoint R13; evidence [D] of docs/ENGINE_DISCREPANCIES.md).
+# decompiled source (the evidence behind docs/tables/legacy.Rmd).
 #
 #   Rscript benchmarks/jar-source-repro.R            (after benchmarks/residue-parity.R)
 #

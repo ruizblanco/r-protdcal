@@ -1,7 +1,6 @@
 ---
-title: "Table SM-5 (R engine). Thermodynamic and kinetic models"
-subtitle: "Counterpart of Table SM-5 of the supporting information of Ruiz-Blanco et al. (2015)"
-date: "Draft, 2026-12-23"
+title: "Project functions: free-energy and folding-rate models"
+subtitle: "Table SM-5: DGpack, DGwat, DGconf, DGscr, DGfold, DGHBd, ln(kf)"
 output:
   html_document:
     css: tables.css
@@ -14,28 +13,36 @@ source("_setup.R")
 ubq <- normalizePath(file.path("..", "..", "tests", "testthat", "fixtures", "1UBQ.pdb"))
 ```
 
-The project functions combine 3D indices into one free energy or rate per
-protein, following the folding model of Ruiz-Blanco et al. (2013). They are
-requested in the `functions:` section of a project and need a structure;
-for sequences they are undefined.
+The project functions combine thermodynamic indices of a structure into one
+value per protein, following the empirical folding model of Ruiz-Blanco et
+al. (2013): a packing energy, a solvation term, a conformational entropy,
+and their combinations into a scoring function (`DGscr`), a folding free
+energy (`DGfold`) and a folding rate (`ln(kf)`). They are requested in the
+`functions:` section of a project (`pdc_project(functions = )`) and need a
+structure; for sequences they are undefined.
 
-All definitions are those of the R engine (`pdc_engine_r()`). Where the
-legacy engine (the ProtDCal JAR, versions 4.0 and 4.5) or its help pages say
-something else, a note says so. The identifiers (D049, ...) refer to the
-register `docs/ENGINE_DISCREPANCIES.md`.
+The definitions are those of the R engine, the default engine of
+`pdc_calculate()`. The legacy engine (the original ProtDCal 4 program) does
+not calculate them through this package; where it computes something else,
+an orange note says so, and [moving from the legacy engine](legacy.html)
+collects these notes.
 
-## Packing, scoring and folding: `DGpack`, `DGscr`, `DGfold` (D049, D057, D067)
+Using the functions in a feature set. Constants that ProtDCal obtained by
+fitting to experimental data are set to 1 where they multiply a term and to
+0 where they are added, because the published values were fitted to
+ProtDCal's own versions of the terms (see below). The functions are
+therefore plain sums of physically meaningful terms, in kJ/mol, and are
+fully reproducible. A learning algorithm can weight the terms itself: for
+predictive models, the terms (`DGpack`, `DGwat`, `DGconf`, or the indices
+`DGLJ`, `DGel`, `DGtor`, `DGw`, `DAnp` over chosen groups) are often more
+informative features than their fixed sums. The sums are compact summaries,
+and become calibrated free energies once the constants are refitted.
 
-::: {.decision}
-**Decision (2026-12-23).** `DGpack` is the full packing term of the legacy
-engine: contacts, torsions and unpaired backbone hydrogen bonds. `DGscr` and
-`DGfold` contain it, and with it `DGHBd` and the torsions.
+## Packing, scoring and folding: `DGpack`, `DGscr`, `DGfold`
 
-**Decision (2026-12-23, D067).** Every constant that ProtDCal fitted to
-experimental data is 1 where it multiplies a term and 0 where it is added,
-until refitted: the fitted values belong to ProtDCal's terms, which the R
-engine computes differently, so they lost their meaning.
-:::
+`DGpack` is the full packing term: contacts (Lennard-Jones and
+electrostatics), torsions and unpaired backbone hydrogen bonds. `DGscr` and
+`DGfold` contain it.
 
 ::: {.dependency}
 **Composite descriptors.** Every function of this table is built from
@@ -88,7 +95,7 @@ The constants are read from the constants file of the package
 (`inst/constants/r-engine.yml`, section `functions`; `pdc_constants("functions")`
 lists them with their sources). $k_{np}$, $\gamma$, $w_1$, $w_2$ and $w_3$
 are fitted constants (marked `fitted` in the file): $k_{np} = \gamma = w_1 =
-w_2 = 1$ and $w_3 = 0$ (D067), so in the R engine
+w_2 = 1$ and $w_3 = 0$, so in the R engine
 
 $$
 \Delta G_{scr} = \Delta G_{wat} + \Delta G_{pack},
@@ -101,7 +108,7 @@ $$
 $k_{conf}$ is not fitted: it is $2.08\,RT$, the entropy of the
 configurational degrees of freedom (help, SI). The constants of the terms
 ($k_{LJ}$, $k_{el}$, $k_{tor}$, $k_w$) were fitted too and are 1 as well; the
-energies of `DGHBd` were measured (0.7 and 2.8 kcal/mol, D065) and are kept.
+energies of `DGHBd` were measured (0.7 and 2.8 kcal/mol) and are kept.
 So is the relative weight 0.256 of the $\psi$ term of `DGtor`, which is not
 fitted: it comes from Thukral et al. (2007) and accounts for the larger
 variability of $\psi$.
@@ -113,7 +120,7 @@ follow the buried non-polar area. The functions are sums of their terms
 with unit weights, not calibrated free energies, until the constants are
 refitted.
 
-### The fitted constants: two published sets, neither used (D049, D067)
+### The published constant sets
 
 ```{r parameter-sets}
 md_table(data.frame(
@@ -139,7 +146,7 @@ of the ProtDCal article (Table SM-1 of Ruiz-Blanco et al. 2015) gives the
 legacy engine's set, rounded, except for the constants of `DGwat`.
 
 - *Scale.* The term constants differ by large factors ($k_{LJ}$ 2.78 times,
-  $k_{el}$ 45.3 times, with another normalization of `DGel`, D045), so the
+  $k_{el}$ 45.3 times, with another normalization of `DGel`), so the
   help's weights were fitted to packing energies on another scale.
 - *Sign.* The weight of `DGconf` + `DGwat` is positive in the help and
   negative in the legacy engine and the SI. In the help, as in a sum of
@@ -153,18 +160,17 @@ legacy engine's set, rounded, except for the constants of `DGwat`.
   table lists $w_1$ for `DGscr`; the legacy engine and the SI weight it by
   0.010238 (0.01024).
 
-Each set was fitted to the terms as its own engine computed them. The R
-engine's terms differ from both: the unfolded areas of maximum exposure
-(D066) change `DAnp` and the superficial residues of `DGw`, the surface is
-corrected (D038), `DGpack` has neither defect of D057 and searches every
-hydrogen bond (D048), and `ECI` is corrected (D018). A weight fitted to other
-terms has no calibrated meaning, and the data to refit them are not at hand.
-The R engine therefore sets every fitted factor to 1 and every fitted
-intercept to 0 (D067): its functions are plain sums of their terms, and
-`DGLJ`, `DGel`, `DGtor` and `DGw` are the legacy engine's values divided by
-its fitted factor (where no other correction applies). A refit only changes
-the constants file; setting the legacy engine's values there gives its
-functions (with D057 corrected).
+Each set was fitted to the terms as its own program computed them. The R
+engine computes the terms more consistently: the unfolded areas are those of
+maximum exposure, which changes `DAnp` and the superficial residues of
+`DGw`; the accessible surface no longer depends on where the molecule lies;
+`DGpack` is built from the indices themselves and searches every hydrogen
+bond; and the `ECI` values of GLN and GLU are in place. A weight fitted to
+other terms has no calibrated meaning for these, so the R engine sets every
+fitted factor to 1 and every fitted intercept to 0: its functions are plain
+sums of their terms, and `DGLJ`, `DGel`, `DGtor` and `DGw` are the legacy
+engine's values divided by its fitted factor (where no other difference
+applies).
 
 ```{r weights-example}
 pr <- pdc_project(c("DGLJ", "DGel", "DGtor", "DGw"), functions = pdc_project_functions, input = "pdb")
@@ -193,15 +199,15 @@ md_table(data.frame(
 
 1UBQ, in kJ/mol: the terms of the R engine (its surface, unfolded areas,
 `ECI` and hydrogen-bond search) with each set of fitted constants. The help's
-`DGel` is normalized differently (D045); the ratio of the constants is used
+`DGel` is normalized differently; the ratio of the constants is used
 here only to show the scale.
 
-`ln(kf)` keeps the help's model,
+`ln(kf)` follows the help's model,
 $\ln k_f = a_1 \ln(\Delta G_{conf} + \Delta G_{cp} + \sum_i \Delta G_{tor,i}) + a_2 \ln N + a_3 \ln \sum_i FD_i + a_4$,
 with $\Delta G_{cp} = \sum_i \Delta G_{LJ,i} + \sum_i \Delta G_{el,i}$, the
 contact energy alone; it is undefined when the logarithm's argument is not
 positive. The coefficients were fitted (help and SI: 6.76, −13.31, −416.92,
-29.67); the R engine uses $a_1 = a_2 = a_3 = 1$ and $a_4 = 0$ (D067).
+29.67); the R engine uses $a_1 = a_2 = a_3 = 1$ and $a_4 = 0$.
 
 ### Example: 1UBQ
 
@@ -219,33 +225,37 @@ md_table(data.frame(
 ::: {.legacy}
 **Legacy engine.**
 
-- *Where `DGHBd` and the torsions enter (D049).* The help defines `DGcp`
+- *Where `DGHBd` and the torsions enter.* The help defines `DGcp`
   (`DGpack`) as the contact energy ΣDGLJ + ΣDGel and adds ΣDGtor and DGHbd
   as separate terms of `DGscr` and `DGfold`. The engine puts them inside
   `DGpack`: `DGpack` = 0.010238 [ΣLJ + ΣEL + ΣDGtor + DGHBd], `DGscr` =
   `DGwat` + `DGpack` and `DGfold` = `DGpack` − 0.080165 (`DGconf` +
   `DGwat`). Both place the same four terms in `DGscr` and `DGfold`; they
   differ in the scale of `DGpack` and the weights of `DGfold`.
-- *Defects of its `DGpack` (D057).* The torsion sum carries its constant
+- *Defects of its `DGpack`.* The torsion sum carries its constant
   twice (1.219202²), and the electrostatic term uses $r_i^2$ instead of
   $r_i r_j$. The R engine builds `DGpack` from the indices, which have
   neither defect.
-- *`ln(kf)` (D049).* The engine uses a reduced contact model of its own, with
+- *`ln(kf)`.* The engine uses a reduced contact model of its own, with
   the mean of `lnFD` in place of $\ln \sum FD$ and no torsion term.
-- *`DGHBd` (D048, D064, D065).* Same energies and proline rule as the R
+- *`DGHBd`.* Same energies and proline rule as the R
   engine; its bond search stops at the first bond of either kind.
 :::
 
-## Still to agree
+## Refitting the constants
 
-::: {.pending}
-Nothing to decide: the formulas are decided (D049; `ln(kf)` keeps the help's
-model) and so are the constants (D067). The fitted constants ($k_{LJ}$,
-$k_{el}$, $k_{tor}$, $k_{np}$, $k_w$, $\gamma$, $w_1$-$w_3$, $a_1$-$a_4$)
-need refitting to the terms of the R engine when the data are at hand, the
-base indices first (see "Composite descriptors" below); the constants file
-then takes the new values.
-:::
+All fitted constants are in one file of the package,
+`inst/constants/r-engine.yml`, marked `fitted: factor` or
+`fitted: intercept`, with the published values in their sources
+(`pdc_constants()` lists them in the column `fitted`). Refitted values only
+need a new version of that file; every result records the version and
+SHA-256 of the file it was computed with
+(`attr(result, "engine")$constants`). Because the functions are built from
+other descriptors, the base constants ($k_{LJ}$, $k_{el}$, $k_{tor}$, $k_w$)
+should be fitted first and the weights of the functions ($k_{np}$,
+$\gamma$, $w_1$-$w_3$, $a_1$-$a_4$) afterwards; see [composite
+descriptors](composites.html). Setting the legacy engine's values in the
+file gives its functions, built from the R engine's terms.
 
 ## References
 

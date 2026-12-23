@@ -52,7 +52,7 @@ test_that("the expansion keeps every combination, including those 4.0 leaves out
   p <- pdc_project(c("Gw(U)", "Mw", "W(U)", "SIK"), groups = c("PRT", "ALA", "UFR", "LYS"), invariants = c("N1", "Ar"))
   tags <- pdc_project_descriptors(p)
   expect_length(tags, 4 * 4 * 2)
-  # Left out by the JAR (R_ENGINE_PLAN.md findings): Mw on residue groups
+  # Left out by the JAR: Mw on residue groups
   # except N1-N3, and Gw(U) on ALA and UFR.
   expect_true(all(c("Mw_NO_ALA_Ar", "Mw_NO_LYS_Ar", "Gw(U)_NO_ALA_N1", "Gw(U)_NO_UFR_Ar") %in% tags))
   expect_identical(tags[1:4], c("Gw(U)_NO_PRT_N1", "Gw(U)_NO_PRT_Ar", "Gw(U)_NO_ALA_N1", "Gw(U)_NO_ALA_Ar"))

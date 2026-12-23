@@ -1,7 +1,6 @@
 ---
-title: "Table SM-3 (R engine). Topographic indices"
-subtitle: "Counterpart of Table SM-3 of the supporting information of Ruiz-Blanco et al. (2015)"
-date: "Draft, 2026-12-23"
+title: "Topographic indices of structures"
+subtitle: "Table SM-3: accessible areas, contacts, compactness and backbone torsions"
 output:
   html_document:
     css: tables.css
@@ -15,31 +14,78 @@ ubq <- normalizePath(file.path("..", "..", "tests", "testthat", "fixtures", "1UB
 ```
 
 Topographic indices describe a residue by its place in the 3D structure:
-solvent-accessible areas, contacts with other residues and backbone torsion
-angles. They need a structure (PDB input). This draft covers the accessible
-areas, contacts and the contact order `wCO`, and the torsion-angle classes;
-the other indices of
-Table SM-3 follow as their register entries are agreed (see the end of the
-page).
+how much of it is exposed to the solvent, how many residues surround it and
+how far apart they are in the sequence, how far it lies from the centre of
+the protein, and the conformation of its backbone. They need a structure
+(PDB input) and, like every index, combine with modifiers, groups and
+invariants: `wNc(None)_NO_PRT_N1` is the number of contacts of the protein,
+`DA_NO_HEX_Ar` the mean buried area of its helix residues.
 
-All definitions are those of the R engine (`pdc_engine_r()`). Where the
-legacy engine (the ProtDCal JAR, versions 4.0 and 4.5) or its help pages say
-something else, a note says so. The identifiers (D035, ...) refer to the
-register `docs/ENGINE_DISCREPANCIES.md`.
+The definitions are those of the R engine, the default engine of
+`pdc_calculate()`. The legacy engine (the original ProtDCal 4 program) does
+not calculate structures through this package; where it computes something
+else, an orange note says so, and [moving from the legacy
+engine](legacy.html) collects these notes.
 
-## Accessible areas and the unfolded state: `A`, `DA`, `DAnp` (D038, D039, D066)
+## Overview
 
-::: {.decision}
-**Decision (2026-12-23).** The unfolded state is the state of maximum
-exposure, so the folded minus the unfolded area can never be positive, for
-the total area and for its non-polar and polar parts. `DA` and `DAnp` keep
-the sign of the legacy engine (D039). Their unfolded areas are those of the
-isolated model residue -NH-CHR-CO- in its most exposed conformation (D066),
-and every index that compares an area with the unfolded state uses them: the
-groups `INT` and `SUP`, `wSp`, the surface rule of the water indices, and
-`Gs(U)` with `DGs`. No constant is refitted to them. Every neighbouring atom
-buries the surface (D038, corrected).
+$i, j$ are residues, $d_{ij}$ the distance of their C$\alpha$ atoms, $s_{ij}$
+their topological (sequence) distance (see Contacts), $N$ the number of
+residues and $N_c$ the number of contacts of the protein. $\delta_{ij} = 1$
+when $i$ and $j$ are in contact: $s_{ij} \ge$ `t_cont` (default 4) and
+$d_{ij} \le$ `s_cont` (default 8 Å). The weight of a pair is
+$w_{ij} = p_i p_j$ for a residue property $p$, 1 for `None` and $s_{ij}$ for
+`TopDist`; $w_i$ is the weight of one residue.
+
+| Index | Residue value | Meaning |
+|---|---|---|
+| `A` | accessible area of the atoms of $i$ | Solvent-accessible surface area (below). |
+| `DA`, `DAnp` | $A_i - A^U_i$, $A^{np}_i - A^{U,np}_i$ | Area buried on folding, total and non-polar (below); never positive. |
+| `wSp` | $\delta^s_i \, w_i$ | Superficial residues: area at least `percent_area` % (default 5) of the unfolded area. |
+| `wNc` | $\tfrac{1}{2} \sum_j \delta_{ij} w_{ij}$ | Number of contacts, each shared by its two residues. |
+| `wCO` | $\dfrac{1}{2 N N_c} \sum_j \delta_{ij} w_{ij}$ | Contact order (below); with `TopDist`, Plaxco's relative contact order. |
+| `wLCO` | $\dfrac{1}{N n_i} \sum_j \delta_{ij} w_{ij}$, $n_i$ the contacts of $i$ (0 without contacts) | Local contact order: the mean weight of the contacts of $i$, divided by $N$. |
+| `wRWCO` | $\dfrac{1}{N} \sum_j \delta_{ij} w_{ij}$ | Residue-wise contact order. |
+| `wCTP` | $\dfrac{1}{2 N N_c} \sum_j \delta_{ij} w_{ij}^2$ | Contact-order second moment: like `wCO` with squared weights. |
+| `wCLQ` | $\dfrac{\sum_{j \lt l} \delta_{ij}\delta_{il}\delta_{jl}\, w_{ij} w_{il} w_{jl}}{\sum_{j \lt l} \delta_{ij}\delta_{il}\, w_{ij} w_{il}}$ | Cliquishness (clustering coefficient): how many of the contacts of $i$ are in contact with each other; 0 with fewer than two contacts. |
+| `wNLC` | $\tfrac{1}{2} \sum_{j:\, `r num(pdc_constant("contacts", "local_min"))` \le s_{ij} \le `r num(pdc_constant("contacts", "local_max"))`,\ d_{ij} \le s_{cont}} w_{ij}$ | Number of local contacts (close in sequence and in space). |
+| `wFLC` | $\dfrac{\sum_{j:\, `r num(pdc_constant("contacts", "local_min"))` \le s_{ij} \le `r num(pdc_constant("contacts", "local_max"))`,\ d_{ij} \le s_{cont}} w_{ij}}{\sum_{k,l:\, s_{kl} \ge `r num(pdc_constant("contacts", "local_min"))`,\ d_{kl} \le s_{cont}} w_{kl}}$ | Fraction of local contacts. |
+| `wR2` | $\dfrac{w_i \, \lvert \mathbf{r}_i - \bar{\mathbf{r}}_w \rvert^2}{\sum_k w_k}$, $\bar{\mathbf{r}}_w$ the weighted centroid of the C$\alpha$ atoms | Contribution to the squared radius of gyration: the sum over the protein is the (weighted) $R_g^2$. |
+| `lnFD` | $-\dfrac{1}{N - 1 - x_i} \sum_{j:\, |j-i| > 1} \dfrac{|j-i|}{d_{ij}^3}$, $x_i = 1$ at the chain ends, 2 otherwise | Fold density: how compactly the chain folds around $i$, residues far apart in sequence but close in space counting most; the denominator is the number of terms of the sum. Its sum enters `ln(kf)` (Table SM-5). |
+| `Phi`, `Psi` | backbone dihedral angles (below) | Backbone conformation. |
+| `wPhiH` ... `wPsiI` | $\delta^{\phi X}_i w_{i-1} w_i$, $\delta^{\psi X}_i w_i w_{i+1}$ | Torsion-angle classes: helix-like, sheet-like, irregular (below). |
+| `wDHBd` | see Table SM-1 | Unpaired buried backbone groups. |
+
+Weights. Every residue property of Table SM-4, every TAE property and every
+custom property can weight the contact indices, `wSp`, `wR2`, `wDHBd` and
+the torsion classes; `None` gives the unweighted index, and `TopDist`
+weights the pair indices by the sequence separation. A property weight
+emphasizes the contacts between residues of a given kind: `wNc(HP)` is
+large when hydrophobic residues contact each other, negative when
+hydrophobic residues contact polar ones. The JAR's further weights `Ap`,
+`NumAtoms`, `Psi` and `Phi` are not offered.
+
+::: {.legacy}
+**Legacy engine.** ProtDCal 4 refuses `Pa`, `Pb`, `Pt`, TAE and custom
+properties as weights, fails on contact indices with a modifier, and its
+per-residue weights after `Xi` are shifted to other quantities. `wCLQ`
+divides by the connected pairs only, which makes the unweighted index 1 for
+every residue with a triangle and 0 otherwise. `wRWCO` gives no values (a
+programming error stores "undefined" for every residue). Its local contacts
+(`wFLC`, `wNLC`) start at a separation of 2, as in the R engine, while the
+help pages count from 1.
 :::
+
+## Accessible areas and the unfolded state: `A`, `DA`, `DAnp`
+
+The unfolded state is the state of maximum exposure of each residue, so the
+folded minus the unfolded area can never be positive, for the total area and
+for its non-polar and polar parts: `DA` and `DAnp` measure the area that a
+residue buries on folding. The unfolded areas are those of the model residue
+-NH-CHR-CO- between the two peptide units that flank it in a chain, in its
+most exposed conformation, and every index that compares an area with the
+unfolded state uses them: the groups `INT` and `SUP`, `wSp`, the surface
+rule of the water indices, and `Gs(U)` with `DGs`.
 
 ### Accessible area `A`
 
@@ -59,7 +105,9 @@ md_table(data.frame(
 
 A residue is its heavy atoms plus one amide hydrogen, placed at N plus the
 C=O vector of the previous residue, about 1.2 Å from N (none for proline,
-which has no N-H; the first residue of a chain uses its own C=O). Hydrogens in the file are left out. The terminal OXT buries its
+which has no N-H; the first residue of a chain uses its own C=O). Hydrogens
+in the file are left out, so that structures with and without hydrogens give
+the same areas. The terminal OXT buries its
 neighbours but is not part of the residue's area. $A_i$ is the sum over the
 atoms of residue $i$; its non-polar part $A^{np}_i$ sums the C and S atoms,
 its polar part $A^{p}_i = A_i - A^{np}_i$ the N, O and the amide H.
@@ -102,16 +150,10 @@ those structures in its own conformation is included. $A^{U,np}_{t,e}$ and
 $A^{U,p}_{t,e}$ are the largest areas found. No residue of a folded protein
 can then exceed them, since other atoms only bury its surface.
 
-::: {.decision}
-**Revision (2026-12-23).** The first estimate used the residue in
-isolation for every position. In isolation, the space next to N and C where
-the bonded atoms of the neighbouring residues always lie (1.33 Å away) is
-counted as exposed: about 95 Å² for every residue type, mostly polar
-backbone area. Those areas could not be reached by any residue of a chain
-(the free C-terminal glycine of 1UBQ reached 53 % of its own), and every
-area threshold lost its meaning. The flanked model removes that part and
-keeps the isolated values for residues without neighbours.
-:::
+The flanking units matter: in isolation, the space next to N and C where
+the bonded atoms of the neighbouring residues always lie (1.33 Å away) would
+count as exposed, about 95 Å² for every residue type, which no residue of a
+chain can ever reach.
 
 ```{r unfolded}
 u <- utils::read.csv(file.path("..", "..", "data-raw", "unfolded-areas.csv"))
@@ -171,8 +213,13 @@ unfolded area, the median residue `r num(round(100 * stats::median(frac), 1))` %
 The legacy engine's areas are `r num(round(100 / ratio[2]))`-`r num(round(100 / ratio[1]))` %
 of the internal areas, so with them the same residues reach up to
 `r num(round(100 * max(frac_legacy)))` % and a threshold selects more
-residues (Table SM-11). The constants fitted with the legacy areas are not
-used (D067, Table SM-5).
+residues (Table SM-11).
+
+Using the areas. `DA` and `DAnp` over `PRT` measure the buried surface of
+the protein, a proxy for the hydrophobic driving force of folding; over the
+residue types or property groups they show which residues are buried. The
+fraction $A_i / A^U_i$ behind `INT`, `SUP` and `wSp` is a relative
+exposure, comparable between residue types.
 
 ```{r area-example}
 p <- pdc_read_pdb(ubq)[[1L]]
@@ -200,47 +247,44 @@ md_table(data.frame(
 ```
 
 Residues with a positive difference among the 1,195 residues of the 16
-example structures, both with the surface of the R engine (measured
-2026-12-23; the structures are not part of the package). With the legacy
+example structures of the ProtDCal distribution, both with the surface of the
+R engine. With the legacy
 areas the excess reaches 61.6 Å² for `DA` (a glycine) and 70.7 Å² for the
 polar part.
 
 ::: {.legacy}
 **Legacy engine.**
 
-- *Sign (D039).* The help pages describe `DA` and `DAnp` as the unfolded
+- *Sign.* The help pages describe `DA` and `DAnp` as the unfolded
   minus the folded area; the engine computes the folded minus the unfolded
   area, as the R engine does. The help's non-polar area is "the area of all
   atoms but nitrogen and oxygen"; the engine leaves out the hydrogens as well.
-- *Unfolded areas (D066).* The engine's table (`LoadProperties`, of
+- *Unfolded areas.* The engine's table (`LoadProperties`, of
   undocumented origin; alanine 103.19 Å², glycine 69.12 Å²) is exceeded by
   folded residues, so `DA` and `DAnp` can be positive, and so can the polar
   difference. The engine uses the same table for its surface groups, `wSp`,
   the water indices and `Gs(U)`: with it, the rules of the R engine give the
   engine's values exactly, so these indices differ between the engines only
-  through the table (and, for the areas themselves, D038). For 1UBQ:
+  through the table (and, for the areas themselves). For 1UBQ:
   `W(F)` 1479 in both (61 superficial residues at 5 % with either table),
   `Gs(U)` −7289.56 against −12481.59, and the sum of `DGs` −2276.14 against
   +3189.43 kJ/mol.
-- *Burial (D038).* The engine's neighbour list leaves out the first atom of
+- *Burial.* The engine's neighbour list leaves out the first atom of
   every grid box, so that atom buries nothing: areas are 6-10 % too large,
   and they change when the structure is moved.
-- *Hydrogens (D056).* The engine keeps the hydrogens of the file, adds an
+- *Hydrogens.* The engine keeps the hydrogens of the file, adds an
   amide hydrogen by template superposition (to prolines too) and none at all
   when a backbone atom is missing anywhere in the structure.
 :::
 
-## Contacts and the topological distance (D062, D063)
+## Contacts and the topological distance
 
-::: {.decision}
-**Decision (2026-12-23).** Contacts between chains count. The topological
-distance of two residues of different chains is the shorter of the two
-concatenations of their chains: $d_{ij} = \min(d_{ij}(AB), d_{ij}(BA))$.
-:::
-
-The topological distance $d_{ij}$ of two residues of one chain is the
-difference of their residue numbers in the PDB file, as in the legacy engine
-(D063): missing residues count, insertion codes do not. For residues of
+Contacts between chains count, so complexes and multi-domain structures are
+described as a whole. The topological distance $d_{ij}$ of two residues of
+one chain is the difference of their residue numbers in the PDB file, as in
+the legacy engine: missing residues count, insertion codes do not. The
+topological distance of two residues of different chains is the shorter of
+the two concatenations of their chains: $d_{ij} = \min(d_{ij}(AB), d_{ij}(BA))$. For residues of
 different chains, chain $A$ followed by chain $B$ gives
 $d_{ij}(AB) = (\mathrm{last}_A - r_i) + (r_j - \mathrm{first}_B) + 1$, where
 $r$ are residue numbers and each chain spans its first to its last number;
@@ -254,6 +298,8 @@ TAE or a custom property), 1 for `None`, and $w_{ij} = d_{ij}$ for `TopDist`,
 which describes the pair itself. Residue values are defined so that their sum
 over the protein gives the published formula: a contact counts for both of
 its residues, so per-residue sums over contacts carry a factor 1/2.
+(The overview above writes the topological distance $s_{ij}$ to tell it
+apart from the spatial distance.)
 
 ```{r chains}
 ubq_lines <- readLines(ubq)
@@ -289,24 +335,22 @@ the order $B$ then $A$, so `wNc(TopDist)` and `wCO` decrease.
 ::: {.legacy}
 **Legacy engine.**
 
-- *Contacts between chains (D062).* The JAR computes contact indices chain
+- *Contacts between chains.* The JAR computes contact indices chain
   by chain: a residue's contacts are searched in its own chain only, and the
   topological distance of residues of different chains is undefined. Every
   contact between chains is lost.
-- *Residue numbers (D063).* As in the R engine, the topological distance is
+- *Residue numbers.* As in the R engine, the topological distance is
   the difference of residue numbers, which the help pages do not say. With
   residues 30-34 removed from 1UBQ, `wNc(TopDist)` is 3677 in both engines;
   positions in the file would give 3392.
 :::
 
-## Contact order `wCO` (D036)
+## Contact order `wCO`
 
-::: {.decision}
-**Decision (2026-12-23).** `wCO` keeps the legacy engine's formula: the
-topological distance enters only when it is chosen as the weight, so
-`wCO(TopDist)` is Plaxco's relative contact order. The R engine also
-calculates `wCO` in projects, where the legacy engine gives no values.
-:::
+The topological distance enters `wCO` only when it is chosen as the weight,
+so `wCO(TopDist)` is Plaxco's relative contact order, a well-known predictor
+of folding rates. The R engine calculates `wCO` in tags and in projects
+alike.
 
 $$
 \mathrm{wCO}_i = \frac{1}{2 N N_c} \sum_j \delta_{ij} \, w_{ij},
@@ -342,21 +386,21 @@ md_table(data.frame(
 - *Formula.* IDL runs compute the formula above, which is the formula image
   of the help. The help's text, citing Plaxco, includes the sequence
   separation; in ProtDCal it is supplied by the weight `TopDist`.
-- *Project runs (D036).* The project configuration creates `wCO` without its
+- *Project runs.* The project configuration creates `wCO` without its
   parameters (`new wCO()`, unlike every other contact index), so the contact
   test fails and every residue value is undefined: the residue table shows
   -9999, `N1` and `Ar` print 0 and the other invariants -9999, for every
   weight. IDL runs set the parameters per tag and are not affected.
 :::
 
-## Torsion angles and their classes (D035)
+## Torsion angles and their classes
 
-::: {.decision}
-**Decision (2026-12-23).** The R engine keeps the legacy engine's definitions,
-which agree with Table SM-3 of the SI: the irregular class holds every angle
-that is neither helix-like nor sheet-like, and the weight of a residue's angle
-is the product of the weights of the two residues that define the angle.
-:::
+The classes follow Table SM-3 of the supporting information and the legacy
+engine: the irregular class holds every angle that is neither helix-like nor
+sheet-like, and the weight of a residue's angle is the product of the weights
+of the two residues that define the angle. Unlike the secondary-structure
+groups, which need `HELIX` and `SHEET` records, the classes come from the
+coordinates alone.
 
 `Phi` and `Psi` are the backbone dihedral angles of residue $i$ in degrees,
 from −180 to 180: $\phi_i$ is the torsion around N–C$\alpha$ defined by the
@@ -430,16 +474,7 @@ agree. Only its help pages differ:
   residues that define the angle: $w_{i-1} w_i$ for $\phi$, $w_i w_{i+1}$ for
   $\psi$.
 - *Modifiers.* The legacy engine loses the protein when a torsion-class index
-  has a modifier other than `NO` (D037); the R engine accepts every modifier.
-:::
-
-## Still to agree
-
-::: {.pending}
-The hydrogen placement of the areas (D056); the per-residue weights
-(D059); the other contact indices and their weights (D037, D050-D053).
-`wDHBd` is written up with `DGHBd` in Table SM-1 (D048, D064, D065 decided).
-D047 (`lnFD`) is decided (the engine and the SI) and will be written up here.
+  has a modifier other than `NO`; the R engine accepts every modifier.
 :::
 
 ## Reference

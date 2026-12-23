@@ -45,7 +45,7 @@ left_out_by_jar <- function(tags) {
 
 # Unmodified residue values of the index of a tag, for the data-dependent
 # modifier corrections below.
-label_ctx <- pdc_context(NULL, list(), list(), list())
+label_ctx <- pdc_context()
 residue_values <- function(protein, tag) {
   if (is.null(protein$cache)) protein$cache <- new.env(parent = emptyenv())
   req <- pdc_compile_request(paste0(sub("_.*$", "", tag), "_NO_PRT_N1"), label_ctx)

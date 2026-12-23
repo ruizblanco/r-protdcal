@@ -3,10 +3,10 @@
 # in the strict 4.0 format (runs unchanged in the JAR) or in an annotated
 # dialect (comments, one item per line, self-contained resources).
 #
-# Facts about the 4.0 format (help *Projects*, checked with the JAR; see
-# R_ENGINE_PLAN.md findings): header/value line pairs; `indices:`, then one
+# Facts about the 4.0 format (help *Projects*, checked with the JAR):
+# header/value line pairs; `indices:`, then one
 # section per weighted contact index (`wNc:` followed by its weights),
-# `user-defined:`, `cdk:` (TAE; the help's `cdk indices:` is ignored, D031),
+# `user-defined:`, `cdk:` (TAE; the help's `cdk indices:` is ignored by the JAR),
 # `functions:`, `groups:`, `invariants:`, eight parameters and six options.
 # Columns are ordered: indices as given (weights expanded in place), TAE,
 # custom properties, then groups, then invariants (fastest), then functions.

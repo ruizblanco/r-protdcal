@@ -1,4 +1,4 @@
-# Solvent accessible surface of the R engine (checkpoint R06).
+# Solvent accessible surface of the R engine.
 #
 # ProtDCal 4.0 uses a numerical surface in the manner of the CDK class
 # NumericalSurface: test points are the vertices of the triangles of an
@@ -6,8 +6,8 @@
 # placed on the sphere of radius r + probe around each atom; a point is
 # buried when it lies inside the sphere of a neighbour. The area of an atom
 # is 4 pi (r + probe)^2 times its fraction of exposed points. Its neighbour
-# list never registers the first atom of each grid box (D038, read in the
-# source); this engine searches all neighbours, i.e. applies the correction.
+# list never registers the first atom of each grid box, so the areas depend
+# on where the molecule lies; this engine searches all neighbours.
 #
 # Radii (r + probe, probe 1.4) were measured on isolated atoms with the JAR:
 # O 2.8, N 3.1, S 3.2, C 3.3; carbonyl and guanidino carbons 3.1; TYR CZ 3.2;
@@ -132,10 +132,10 @@ pdc_residue_unfolded <- function(protein, table = NULL, part = "total") {
 }
 
 # Amide hydrogens: one per residue near N, opposite the carbonyl of the
-# previous residue (the residue's own carbonyl for the first one). This is the
-# black-box fit made before the source was read; ProtDCal places the hydrogen
-# by superposing a template with CDK's Kabsch alignment (D056), reproduced in
-# benchmarks/jar-source-repro.R.
+# previous residue (the residue's own carbonyl for the first one). ProtDCal
+# places the hydrogen by superposing a template with CDK's Kabsch alignment,
+# reproduced in benchmarks/jar-source-repro.R; the two agree except in rare
+# geometries.
 pdc_amide_hydrogens <- function(protein) {
   bb <- protein$structure$backbone
   n <- nrow(bb$N)

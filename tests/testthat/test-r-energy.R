@@ -63,12 +63,11 @@ test_that("formulas: help constants versus ProtDCal 4.0 constants", {
   r <- sqrt(colSums((t(ca) - colMeans(ca))^2))
   el <- ifelse(d >= 4, outer(q * r, q * r) / d, 0)
   expect_equal(-7.607573 / (2 * mean(r^2)) * sum(el), energy_jar[5], tolerance = 1e-12)
-  # lnFD: N - 1 - x, the number of residues in the sum (D047, decided; SI Table SM-3).
+  # lnFD: N - 1 - x, the number of residues in the sum (D047; SI Table SM-3).
   x <- ifelse(seq_len(n) %in% c(1, n), 1, 2)
   fd <- rowSums(ifelse(sep > 1, sep / d^3, 0))
   expect_equal(-sum(fd / (n - 1 - x)), energy_jar[11], tolerance = 1e-12)
   expect_equal(n - 1 - x, rowSums(sep > 1))
-  expect_error(pdc_engine_r(c(D047 = TRUE)), "decided by the author", class = "protdcal_invalid_argument")
 })
 
 test_that("the chain identifier does not change the values (D032)", {

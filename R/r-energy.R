@@ -1,10 +1,10 @@
-# Energy and hydrogen-bond indices of structures (checkpoint R07 in
-# R_ENGINE_PLAN.md). Every fixed constant is read from the constants file
-# (inst/constants/r-engine.yml, R/r-constants.R), which gives its source and
-# the help's value where it differs: ktor, kel (D045: DGel = -kel / (2 Rg^2)
-# sum_j q_i q_j r_i r_j / r_ij, Rg the root mean square distance of the
-# C-alpha atoms to their centroid), kLJ (D046), the hydrogen-bond geometry
-# and energies, and the constants of the project functions.
+# Energy and hydrogen-bond indices of structures (docs/tables/sm01-thermodynamic.Rmd).
+# Every fixed constant is read from the constants file
+# (inst/constants/r-engine.yml, R/r-constants.R), which gives its source:
+# ktor, kel (DGel = -kel / (2 Rg^2) sum_j q_i q_j r_i r_j / r_ij, Rg the root
+# mean square distance of the C-alpha atoms to their centroid), kLJ, the
+# hydrogen-bond geometry and energies, and the constants of the project
+# functions.
 
 pdc_ca_distances <- function(protein) {
   pdc_structure_cache(protein, "ca_distances", function() as.matrix(stats::dist(protein$structure$backbone$CA)))
@@ -82,7 +82,7 @@ pdc_energy_index <- function(protein, index, weight, ctx) {
     lnFD = {
       # The denominator N - 1 - x, x = 1 for the terminal residues and 2 for
       # the others, is the number of residues in the sum; SI Table SM-3 writes
-      # it N - x with x = 2 or 3. The help page's N - x is superseded (D047).
+      # it N - x with x = 2 or 3.
       d <- pdc_ca_distances(protein)
       sep <- abs(row(d) - col(d))
       fd <- sep / d^3
@@ -104,13 +104,10 @@ pdc_energy_index <- function(protein, index, weight, ctx) {
 }
 
 # Project functions: protein-level values in the folding model of Ruiz-Blanco
-# et al. (2013), following the help pages. DGpack is the full packing term of
-# ProtDCal (D049, decided): the sum of DGLJ, DGel, DGtor and DGHBd, which
-# DGscr and DGfold contain. The constants are in the constants file (section
-# `functions`): knp and kconf of ProtDCal, the help's w1, w2, w3 for DGfold
-# and an unweighted DGpack in DGscr. ProtDCal and the SI weight DGpack by
-# 0.010238 in both and DGconf + DGwat by -0.080165 in DGfold, without w3
-# (D049); setting those values in the file gives their functions.
+# et al. (2013), following the help pages. DGpack is the full packing term:
+# the sum of DGLJ, DGel, DGtor and DGHBd, which DGscr and DGfold contain. The
+# constants are in the constants file (section `functions`); the fitted
+# weights are 1 and the intercepts 0 until refitted.
 
 # Change of the number of configurational degrees of freedom (help DGconf).
 pdc_conf_dn <- function(protein) {

@@ -119,7 +119,8 @@ pdc_check_table <- function(run, sentinel) {
   })
 }
 
-# D017 and D027 in ENGINE_DISCREPANCIES.md. The values are returned unchanged;
+# ProtDCal's kurtosis depends on the order of the values and is not the
+# standard statistic (docs/tables/legacy.Rmd). The values are returned unchanged;
 # the warning only says that they are not what their name promises. It comes
 # once per call, and only with a verified table.
 pdc_warn_kurtosis <- function(descriptors) {

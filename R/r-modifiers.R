@@ -1,12 +1,10 @@
 # Modification operators ("Windex"). Each takes a residue x column matrix and
-# returns a matrix of the same shape. Formulas are those of ProtDCal 4.0 as
-# established on the JAR (NATIVE_CONTRACT.md 7.3 and the R engine probes in
-# R_ENGINE_PLAN.md) and documented in docs/tables/sm10-modifiers.Rmd.
-# Rule decided by the author: an operator that cannot be applied to a residue
-# (no vicinity, too short a chain, a zero denominator) returns the residue's
-# unmodified value (D004, D007, D028, D029). Modifiers act on each chain
-# separately: N is the length of the chain, and residues of different chains
-# are never neighbours (D058; pdc_chain_runs()).
+# returns a matrix of the same shape. Formulas are documented in
+# docs/tables/sm10-modifiers.Rmd. An operator that cannot be applied to a
+# residue (no vicinity, too short a chain, a zero denominator) returns the
+# residue's unmodified value. Modifiers act on each chain separately: N is
+# the length of the chain, and residues of different chains are never
+# neighbours (pdc_chain_runs()).
 #
 # Loops follow the natural order of the per-residue formulas, so that sums are
 # accumulated in the same order as in ProtDCal 4.0 where it is known, and the
@@ -35,7 +33,7 @@ pdc_shift_rows <- function(x, d) {
 # AC<k>: x_i (x_{i-k} + x_{i+k}); GR<k>: the same divided by k N. A residue
 # without a neighbour at distance k keeps x_i (D004, as in ProtDCal). ProtDCal
 # detects "no neighbour" in GR by comparing the product with x_i, so it also
-# leaves x_i undivided when the neighbours sum to exactly 1 (D028, corrected).
+# leaves x_i undivided when the neighbours sum to exactly 1 (ProtDCal 4 does).
 pdc_mod_autocorrelation <- function(x, k, gravitational, ctx) {
   before <- pdc_shift_rows(x, -k)
   after <- pdc_shift_rows(x, k)
@@ -90,7 +88,7 @@ pdc_mod_kier_hall <- function(x, m, ctx) {
 # one) or when one of its sums S is 0; the residue then keeps x_i (which is 0
 # in the second case, since every such S contains x_i). ProtDCal counts a zero
 # S as 1, tests zeros on a wider window, and fails on chains of one to three
-# residues (D029, D007, corrected).
+# residues.
 pdc_mod_ivanciuc_balaban <- function(x, ctx) {
   n <- nrow(x)
   if (n == 1L) return(x)

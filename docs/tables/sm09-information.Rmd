@@ -1,7 +1,6 @@
 ---
-title: "Table SM-9 (R engine). Aggregation operators: information content"
-subtitle: "Counterpart of Table SM-9 of the supporting information of Ruiz-Blanco et al. (2015)"
-date: "Draft, 2026-12-22"
+title: "Invariants: information content"
+subtitle: "Table SM-9: aggregation operators MI, TI, SI"
 output:
   html_document:
     css: tables.css
@@ -19,10 +18,17 @@ one number. In this table, $L_1, \dots, L_N$ are the values of the index
 of bins, given in the descriptor tag (`MI5`, `SI50`, ...) or by the `bins`
 setting of a project.
 
-All formulas are those of the R engine (`pdc_engine_r()`). Where the legacy
-engine (the ProtDCal JAR, versions 4.0 and 4.5) computes something else, a
-note says so. The identifiers (D001) refer to the register
-`docs/ENGINE_DISCREPANCIES.md`.
+The formulas are those of the R engine, the default engine of
+`pdc_calculate()`. Where the legacy engine (the original ProtDCal 4 program,
+available as `pdc_engine_jar()`) gives other values, an orange note says so;
+[moving from the legacy engine](legacy.html) collects these notes.
+
+Choosing the number of bins. The information content measures how evenly
+the values of an index spread over its range, in bits: 0 when all residues
+fall in one bin, $\log_2 K$ at most. With few residues per bin the measure
+mostly reflects the group size, so choose $K$ well below the number of
+residues of the groups (for whole proteins of 100-300 residues, 5 to 20 bins
+are typical). `TI` grows with the group size, `SI` is normalized by it.
 
 ## Bins
 
@@ -49,18 +55,16 @@ Special cases:
 
 - All values equal ($L_\text{max} = L_\text{min}$): `MI`, `TI` and `SI` are 0.
 - Fewer than two residues, an empty group, or an undefined residue value:
-  undefined (`NA`; the legacy engine prints -9999, D026).
+  undefined (`NA`; the legacy engine prints -9999).
 
 `MI` is at most $\log_2 K$ and at most $\log_2 N$. With $K = 1$ every value is
 in the one bin and all three invariants are 0.
 
-## The maximum in the last bin (D001)
+## The maximum in the last bin
 
-::: {.decision}
-**Decision (2026-12-22).** The R engine uses exactly $K$ bins, with the
+The R engine uses exactly $K$ bins, with the
 maximum in the last bin, as Table SM-9 defines; the note below describes the
 legacy engine.
-:::
 
 ::: {.legacy}
 **Legacy engine.** The JAR (`Classics`) builds the bins by adding the width

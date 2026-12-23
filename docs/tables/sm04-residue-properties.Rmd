@@ -1,7 +1,6 @@
 ---
-title: "Table SM-4 (R engine). Structural and physico-chemical amino acid properties"
-subtitle: "Counterpart of Table SM-4 of the supporting information of Ruiz-Blanco et al. (2015)"
-date: "Draft, 2026-12-22"
+title: "Residue properties"
+subtitle: "Table SM-4: structural and physico-chemical amino acid properties"
 output:
   html_document:
     css: tables.css
@@ -14,8 +13,8 @@ source("_setup.R")
 
 # Table SM-4 of the supporting information. The legacy engine (ProtDCal JAR
 # 4.0 and 4.5) has exactly these values for the eleven properties it defines
-# (register: "Verified agreement"). SM-4's columns Vm and At are dropped
-# (D013, decided).
+# apart from the cells marked below. SM-4's columns Vm and At are not defined
+# by any version of ProtDCal and are left out.
 sm4 <- utils::read.table(header = TRUE, check.names = FALSE, text = "
 code Mw HP IP ECI Z1 Z2 Z3 ISA Pa Pb Pt
 ALA 71 1.8 6.01 0.05 0.07 -1.73 0.09 62.9 1.29 0.9 0.78
@@ -53,15 +52,24 @@ reason[engine$Pt != legacy$Pt, "Pt"] <- "b"
 stopifnot(identical(unname(as.matrix(engine) != as.matrix(legacy)), unname(reason != "")))
 ```
 
-The built-in residue properties of the R engine, one value per amino acid.
-A property index of a residue is the value of its amino acid; modifiers,
-groups and invariants then work on these values. The values are read from
-the package, so the table always shows what the R engine uses.
+The residue properties are the simplest ProtDCal indices: each residue gets
+the value of its amino acid on a published scale. They work on sequences and
+structures alike, and they are the starting point of most feature sets:
+modifiers mix each residue's value with those of its neighbours, groups
+select residues, and invariants summarize the values into one number per
+protein (`HP_NO_PRT_Ar`: the mean hydrophobicity of the protein). They also
+serve as weights of the contact indices of structures (`wNc(HP)`).
 
-The R engine differs from Table SM-4 of the supporting information, and from
-the legacy engine (the ProtDCal JAR, versions 4.0 and 4.5, which has exactly
-the values of SM-4), in the cells marked in bold. The identifiers (D018, ...)
-refer to the register of discrepancies, `docs/ENGINE_DISCREPANCIES.md`.
+Choosing properties. The scales capture different aspects of a residue: size
+(`Mw`, `ISA`), hydrophobicity (`HP`, `Z1`), charge and polarity (`IP`, `ECI`,
+`Z3`), shape (`Z2`) and conformational preferences (`Pa`, `Pb`, `Pt`). Some
+are strongly correlated (for example `HP` and `Z1`, or `Mw` and `ISA`), so a
+feature set rarely needs all of them; your own scales can be added as custom
+properties (`pdc_calculate(..., properties = )`).
+
+The values are read from the package, so the table always shows what the R
+engine uses. Cells in bold differ from Table SM-4 of the supporting
+information and from the legacy engine (the ProtDCal 4 program).
 
 ## Table
 
@@ -74,8 +82,8 @@ md_table(data.frame(Residue = pdc_aa3, cells, check.names = FALSE), align = c("l
 ```
 
 <sup>a</sup> GLN and GLU are exchanged in SM-4 and in the legacy engine; the R
-engine has them in place (D018).
-<sup>b</sup> Levitt's turn scale LEVM780103 (D018); SM-4 and the legacy engine
+engine has them in place.
+<sup>b</sup> Levitt's turn scale LEVM780103; SM-4 and the legacy engine
 have a column of unknown source.
 
 | Acronym | Property | Source |
@@ -92,7 +100,7 @@ have a column of unknown source.
 | `Pb` | Normalized frequency of beta sheet, with weights | Levitt (1978); AAindex LEVM780102 |
 | `Pt` | Normalized frequency of reverse turn, with weights | Levitt (1978); AAindex LEVM780103 |
 
-## GLN and GLU (D018)
+## GLN and GLU
 
 Seven columns of SM-4 have the values of glutamine and glutamic acid
 exchanged. The R engine has them in place:
@@ -101,20 +109,16 @@ exchanged. The R engine has them in place:
   except for the two exchanged rows.
 - `IP`: chemistry decides. Glutamic acid has the acidic side chain and the
   low isoelectric point (3.22), glutamine the neutral one (5.65).
-- `ECI`: checked by the author against Collantes and Dunn (1995). `ISA`, from
-  the same source, is correct.
+- `ECI`: checked against Collantes and Dunn (1995). `ISA`, from the same
+  source, is correct.
 
 A probable cause: sorted by English name, glutamic acid comes before
 glutamine, while by three-letter code GLN comes before GLU. These are the
 only two amino acids for which the two orders differ.
 
-::: {.decision}
-**Decision (2026-12-22).** For `Pt`, whose source table in SM-4 is unknown,
-the R engine uses the closest of Levitt's scales, LEVM780103 (normalized
-frequency of reverse turn, with weights).
-:::
-
-`Pt` of SM-4 matches none of Levitt's turn scales. It differs from
+For `Pt`, whose source table in SM-4 is unknown, the R engine uses the
+closest of Levitt's scales, LEVM780103 (normalized frequency of reverse turn,
+with weights). `Pt` of SM-4 matches none of Levitt's turn scales. It differs from
 LEVM780103 in 13 residues: GLN and GLU are the other way round (1.00 and 0.97
 in SM-4; 0.98 and 0.99 in LEVM780103), and 11 others differ by 0.01 or 0.02.
 It differs from the unweighted scale LEVM780106 in all 20.
@@ -139,11 +143,11 @@ md_table(data.frame(
 
 Descriptors of these properties from the JAR can be reproduced in the R
 engine by supplying the legacy column as a custom property, and the other way
-round.
+round. See also [moving from the legacy engine](legacy.html).
 :::
 
 SM-4 also has columns `Vm` and `At`, which no version of ProtDCal defines;
-they are not part of the R engine (D013).
+they are not part of the R engine.
 
 ## Other residue properties
 
@@ -158,8 +162,9 @@ md_table(data.frame(Residue = pdc_aa3,
 ```
 
 `Ap` is shown to six significant digits; the package stores the full values
-of the legacy engine. The 146 TAE properties (`Del(G)NA1`, ..., `SurfArea`)
-are described in a later table.
+of the legacy engine. ProtDCal also provides 146 transferable atom equivalent
+(TAE) properties (`Del(G)NA1`, ..., `SurfArea`), which are used in the same
+way; `pdc_catalog_r("index")` lists every index.
 
 ## References
 

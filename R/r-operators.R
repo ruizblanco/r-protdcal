@@ -1,13 +1,12 @@
 # Aggregation operators ("invariants"). pdc_aggregate() takes the values of
 # one group (rows, in visiting order) for several columns and returns one row
-# per requested invariant; undefined results are NA. Formulas follow ProtDCal
-# 4.0 as established on the JAR (ENGINE_DISCREPANCIES.md, NATIVE_CONTRACT.md
-# 7, R_ENGINE_PLAN.md findings), except for its confirmed errors.
+# per requested invariant; undefined results are NA. Formulas are documented
+# in docs/tables/sm06-invariants.Rmd.
 
 pdc_signed_cbrt <- function(x) sign(x) * abs(x)^(1 / 3)
 
 # Information content with k bins of width (max - min)/k, closed below; the
-# maximum falls in the last bin (D001, corrected: ProtDCal advances the edges
+# maximum falls in the last bin (ProtDCal 4 advances the edges
 # by repeated addition until the lower edge exceeds the maximum, which gives
 # the maximum a bin k + 1 of its own).
 pdc_bin_counts <- function(x, k) {
@@ -24,13 +23,13 @@ pdc_information <- function(x, k) {
   -sum(share * log2(share))
 }
 
-# Geometric mean G and harmonic mean M with zeros (D003, corrected): an empty
+# Geometric mean G and harmonic mean M with zeros: an empty
 # or all-zero group is undefined. Otherwise zeros are left out of the product
 # (G) or the sum of reciprocals (M) and, with options 0 and 1, still counted
-# in N (option 1 is an alias of option 0, decided); option 2 removes them
+# in N (option 1 is an alias of option 0); option 2 removes them
 # from N. ProtDCal gives G = 0 for an all-zero
 # group and, with option 1, for any group with a zero.
-# Sign (D024, corrected): G is negative when most of the non-zero values are
+# Sign: G is negative when most of the non-zero values are
 # negative (a tie gives a positive G); its magnitude is the geometric mean of
 # the absolute values. ProtDCal gives G the sign of the product.
 pdc_geometric <- function(x, option) {
@@ -91,7 +90,7 @@ pdc_aggregate <- function(x, specs, ctx) {
   get <- function(id) {
     if (!is.null(cache[[id]])) return(cache[[id]])
     value <- switch(id,
-      # Signed sums (D015, decided as in ProtDCal; SI Table SM-6 has |L|).
+      # Signed sums, as in ProtDCal (SI Table SM-6 has |L|).
       N1 = colSums(x),
       N2 = sqrt(colSums(x^2)),
       N3 = pdc_signed_cbrt(colSums(x^3)),
@@ -107,8 +106,8 @@ pdc_aggregate <- function(x, specs, ctx) {
       Q1 = pdc_quartile(get("sorted"), 0.25),
       Q2 = pdc_quartile(get("sorted"), 0.5),
       Q3 = pdc_quartile(get("sorted"), 0.75),
-      # A group of one residue gives the value itself (D060, decided as in
-      # ProtDCal; Q3 - Q1 would give 0).
+      # A group of one residue gives the value itself, as in ProtDCal
+      # (Q3 - Q1 would give 0).
       I50 = if (n == 1L) x[1L, ] else get("Q3") - get("Q1"),
       MN = get("sorted")[1L, ],
       MX = get("sorted")[n, ],

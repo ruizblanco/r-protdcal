@@ -1,7 +1,6 @@
 ---
-title: "Table SM-8 (R engine). Aggregation operators: statistical invariants"
-subtitle: "Counterpart of Table SM-8 of the supporting information of Ruiz-Blanco et al. (2015)"
-date: "Draft, 2026-12-22"
+title: "Invariants: statistics"
+subtitle: "Table SM-8: variance, skewness, kurtosis, percentiles and range"
 output:
   html_document:
     css: tables.css
@@ -19,11 +18,20 @@ one number. In this table, $L_1, \dots, L_N$ are the values of the index
 arithmetic mean and $d_i = L_i - \bar{L}$. $L_{(1)} \le \dots \le L_{(N)}$ are
 the same values in ascending order.
 
-All formulas below are those of the R engine (`pdc_calculate()` with
-`pdc_engine_r()`). Where the legacy engine (the ProtDCal JAR, versions 4.0
-and 4.5, through `pdc_engine_jar()`) computes something else, a note says so.
-The identifiers (D016, ...) refer to the register of discrepancies,
-`docs/ENGINE_DISCREPANCIES.md`.
+The formulas are those of the R engine, the default engine of
+`pdc_calculate()`. Where the legacy engine (the original ProtDCal 4 program,
+available as `pdc_engine_jar()`) gives other values, an orange note says so;
+[moving from the legacy engine](legacy.html) collects these notes.
+
+Choosing statistics. These invariants describe the spread and the shape of
+the distribution of an index within a group, which the norms and means do
+not. `V` and `DE` measure the spread, `S` its asymmetry and `K` the weight
+of its tails; the percentiles, `I50` and `RA` are robust alternatives that
+outliers affect less. Shape statistics need enough residues to be
+meaningful: `S` and `K` are undefined below 3 and 4 residues and imprecise
+in small groups (for normal data the standard deviation of `K` is about 1.3
+with 10 values), so they are most useful over whole proteins and large
+groups.
 
 ## Table
 
@@ -38,7 +46,7 @@ The identifiers (D016, ...) refer to the register of discrepancies,
 | `Q1` | $Q1 = L_{(\lfloor N/4 \rfloor + 1)}$ | Percentile 25. | |
 | `Q2` | $Q2 = L_{(\lfloor N/2 \rfloor + 1)}$ | Percentile 50 (median). | |
 | `Q3` | $Q3 = L_{(\lfloor 3N/4 \rfloor + 1)}$ | Percentile 75. | |
-| `I50` | $I50 = Q3 - Q1$; for $N = 1$, $I50 = L_1$ | Interquartile range (D060 below). | |
+| `I50` | $I50 = Q3 - Q1$; for $N = 1$, $I50 = L_1$ | Interquartile range (see below for $N = 1$). | |
 | `MX` | $MX = L_{(N)}$ | Maximum. | |
 | `MN` | $MN = L_{(1)}$ | Minimum. | |
 
@@ -47,16 +55,11 @@ Common rules:
 - An empty group has undefined invariants. So does a group in which any
   residue value is undefined.
 - Undefined results are `NA`. The legacy engine prints -9999, which a real
-  result can also take (D026).
+  result can also take.
 - None of these invariants depends on the order in which the residues of the
   group are taken.
 
-## Skewness `S` (D016)
-
-::: {.decision}
-**Decision (2026-12-22).** For correctness the R engine includes the factor
-that the legacy engine omits; the note below describes the legacy value.
-:::
+## Skewness `S`
 
 The R engine computes the published formula: the standard sample skewness
 $G_1 = k_3 / k_2^{3/2}$, the ratio of the unbiased cumulant estimators (type 2
@@ -74,16 +77,11 @@ size like $S$, but it is 33 % lower for $N = 3$, 10 % for $N = 10$ and 1 % for
 $N = 100$. Legacy values can be converted: $S = S_\text{legacy} \cdot N/(N-1)$.
 :::
 
-## Kurtosis `K` (D017)
+## Kurtosis `K`
 
-::: {.decision}
-**Decision (2026-12-22).** The R engine implements the correct formula, the
-published excess kurtosis $G_2$, and this table documents it; the behaviour
-of the legacy engine is described in the note below.
-:::
-
-$G_2 = k_4 / k_2^2$ is the standard sample excess kurtosis (type 2 of Joanes
-and Gill 1998; the `KURT` function of spreadsheets). It is 0 for a normal
+The R engine computes the published formula: $G_2 = k_4 / k_2^2$, the
+standard sample excess kurtosis (type 2 of Joanes and Gill 1998; the `KURT`
+function of spreadsheets). It is 0 for a normal
 distribution, -1.2 for a uniform, 3 for a Laplace and 6 for an exponential
 distribution, and lies between $-2(N-1)/(N-3)$ and $N$. The supporting
 information calls it "Kurtosis"; it is the excess over the normal value 3.
@@ -110,13 +108,11 @@ Consequences:
   a warning of class `protdcal_kurtosis_warning` once per call.
 :::
 
-## Size limits (D027)
+## Size limits
 
-::: {.decision}
-**Decision (2026-12-22).** The R engine computes the size factors of `S` and
+The R engine computes the size factors of `S` and
 `K` in double precision, so they cannot overflow; `S` and `K` follow the
 formulas above for any group size.
-:::
 
 ::: {.legacy}
 **Legacy engine.** The JAR multiplies the sizes as 32-bit integers.
@@ -125,10 +121,10 @@ $N = `r format(min(which(as.double(1:5000 - 1) * (1:5000 - 2) * (1:5000 - 3) > .
 and $N(N-2)$ in `S` from
 $N = `r format(min(which(as.double(1:60000) * (1:60000 - 2) > .Machine$integer.max)), big.mark = ",")`$.
 From these sizes on, the value changes sign or magnitude at random (on top of
-D016 and D017).
+the differences above).
 :::
 
-## Percentiles (D020)
+## Percentiles
 
 The supporting information gives the position of the percentiles as
 $[N/4 + 1/2]$, $[N/2 + 1/2]$ and $[3N/4 + 1/2]$ without saying what the
@@ -137,18 +133,15 @@ that position, without interpolation: $\lfloor pN + 1 \rfloor$ for
 $p = 1/4, 1/2, 3/4$. For six values the median is therefore the fourth
 smallest value, not the mean of the third and fourth.
 
-## `I50` of one residue (D060)
+## `I50` of one residue
 
-::: {.decision}
-**Decision (2026-12-22).** `I50` of a group of one residue is that residue's
-value, as in the legacy engine (`Statistics.I50` treats one element as a
-special case).
-:::
+`I50` of a group of one residue is that residue's value, as in the legacy
+engine, which treats one element as a special case.
 
 Table SM-8's $P_{75} - P_{25}$ would give 0, since for one residue both
-percentiles equal its value; this table supersedes it.
+percentiles equal its value.
 
-## Variance in the help pages (D019)
+## Variance in the help pages
 
 The supporting information and both engines divide the variance and the
 standard deviation by $N - 1$. The images of the help pages divide by $N$;

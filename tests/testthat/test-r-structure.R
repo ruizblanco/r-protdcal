@@ -94,7 +94,7 @@ test_that("torsion angles and their classes", {
   w <- pdc_calculate(ubq(), c("wPhiH(Mw)_NO_PRT_N1", "wPsiS(Mw)_NO_PRT_N1"))
   q <- pdc_read_pdb(ubq())[[1L]]
   q$cache <- new.env()
-  ctx <- pdc_context(NULL, list(), list(), list())
+  ctx <- pdc_context()
   mw <- unname(pdc_property_table("Mw", ctx)[q$residues])
   expect_equal(w[["wPhiH(Mw)_NO_PRT_N1"]], sum(pdc_angle_class(q, "wPhiH") * mw * c(0, mw[-76])))
   expect_equal(w[["wPsiS(Mw)_NO_PRT_N1"]], sum(pdc_angle_class(q, "wPsiS") * mw * c(mw[-1], 0)))

@@ -25,8 +25,7 @@ test_that("the front end resolves engines and keeps the order of proteins and co
   expect_error(pdc_as_engine("jar"), "needs its file", class = "protdcal_invalid_argument")
   expect_error(pdc_as_engine(42), "must be", class = "protdcal_invalid_argument")
   expect_s3_class(pdc_as_engine(pdc_engine("ProtDCal.jar")), "pdc_engine_jar")
-  expect_output(print(pdc_engine_r()), "No correction is open")
-  expect_error(pdc_engine_r(c(D018 = FALSE)), "always corrected", class = "protdcal_invalid_argument")
+  expect_output(print(pdc_engine_r()), "constants from r-engine.yml")
 
   engine <- register_test_engine()
   tags <- c("Mw_NO_PRT_N1", "HP_NO_PRT_Ar", "Mw_NO_NPR_V")
@@ -50,13 +49,11 @@ test_that("the front end resolves engines and keeps the order of proteins and co
   expect_error(pdc_calculate(engine_seqs, tags, workers = 1.5), class = "protdcal_invalid_argument")
 })
 
-test_that("the R engine records its corrections", {
+test_that("the R engine records its version and constants", {
   got <- pdc_calculate(engine_seqs, "Mw_AC12_PRT_N1", engine = pdc_engine_r())
   info <- attr(got, "engine")
   expect_identical(info$engine, "r")
-  # The switches of the open corrections: none is open at present.
-  expect_identical(info$corrections, pdc_resolve_corrections())
-  expect_length(info$corrections, 0L)
+  expect_identical(info$constants, pdc_constants_provenance())
   expect_identical(pdc_calculate(engine_seqs, "Mw_NO_PRT_N1", engine = "r")[, 2L],
                    pdc_calculate(engine_seqs, "Mw_NO_PRT_N1")[, 2L])
 })

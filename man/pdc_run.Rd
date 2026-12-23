@@ -72,8 +72,9 @@ exchanged in seven properties (\code{IP}, \code{Pa}, \code{Pb},
 and \code{Pt} matches none of the turn scales of its cited source;
 corrected values can be supplied as custom
 \code{properties}. The
-file \file{ENGINE_DISCREPANCIES.md} in the source repository gives the formulas
-actually implemented and all other known differences from the publication.
+page \file{docs/tables/legacy.Rmd} of the source repository ("Moving from the
+legacy engine") lists these and all other known differences from the
+publication and from the R engine.
 
 \strong{Undefined values.} The engine prints a calculated result of exactly
 -9999 in the same way as an undefined value; the two cannot be distinguished.

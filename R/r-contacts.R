@@ -1,18 +1,17 @@
-# Contact indices of structures (checkpoint R08 in R_ENGINE_PLAN.md).
+# Contact indices of structures (docs/tables/sm03-topographic.Rmd).
 # Residues i and j are in contact when their topological distance d_ij is at
 # least t_cont and their C-alpha atoms are at most s_cont apart, also when
-# they belong to different chains (D062). The weight of a pair is the product
+# they belong to different chains. The weight of a pair is the product
 # of the residue weights (1 for None); TopDist weights a pair by d_ij itself.
 # Residue-level values are defined so that their sum over the protein gives
 # the published formula: a pair counts for both residues, so per-residue sums
-# over contacts carry a factor 1/2 (rule of the author). Rules recovered from
-# ProtDCal 4.0 are marked with their register entry.
+# over contacts carry a factor 1/2.
 
 # Topological distance of every pair of residues. Within a chain: the
-# difference of the PDB residue numbers, as in ProtDCal 4.0 (D063), so
-# missing residues count. Between chains: the shorter of the two chains
+# difference of the PDB residue numbers, as in ProtDCal 4.0, so missing
+# residues count. Between chains: the shorter of the two chains
 # concatenated in either order, each chain spanning its first to its last
-# residue number (D062, author's rule): min(d_ij(AB), d_ij(BA)).
+# residue number: min(d_ij(AB), d_ij(BA)).
 pdc_topological_distances <- function(protein) {
   pdc_structure_cache(protein, "topological_distances", function() {
     n <- nrow(protein$structure$backbone$CA)

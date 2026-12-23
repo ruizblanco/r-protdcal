@@ -1,5 +1,4 @@
-# Structure indices and groups of the R engine (checkpoints R05-R08 in
-# R_ENGINE_PLAN.md).
+# Structure indices and groups of the R engine.
 
 pdc_structure_index <- function(protein, index, weight, ctx) {
   s <- protein$structure
@@ -18,8 +17,8 @@ pdc_structure_index <- function(protein, index, weight, ctx) {
       pdc_angle_class(protein, index) * pair
     },
     A = pdc_residue_areas(protein)$total,
-    # Folded minus unfolded area, never positive (D039 decided as ProtDCal's
-    # sign; D066: the unfolded areas are those of maximum exposure).
+    # Folded minus unfolded area, never positive (the unfolded areas are
+    # those of maximum exposure).
     DA = pdc_residue_areas(protein)$total - pdc_residue_unfolded(protein),
     DAnp = pdc_residue_areas(protein)$nonpolar - pdc_residue_unfolded(protein, part = "nonpolar"),
     "W(F)" = pdc_folded_waters(protein, ctx)$W,
@@ -59,8 +58,7 @@ pdc_backbone_dihedrals <- function(protein) {
 
 # Torsion-angle classes (help *Torsion angles*): helix phi -87 to -27, psi -77
 # to -17; sheet phi -159 to -99, psi 94 to 154 (bounds included); irregular:
-# every other angle, including the gaps the help leaves (D035, decided as in
-# ProtDCal 4.0). Residues without the angle (first residue of a chain for phi,
+# every other angle, including the gaps the help leaves, as in ProtDCal 4. Residues without the angle (first residue of a chain for phi,
 # last for psi, missing backbone atoms) belong to no class.
 pdc_angle_class <- function(protein, index) {
   angles <- pdc_backbone_dihedrals(protein)

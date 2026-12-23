@@ -1,6 +1,6 @@
 # Residue-level comparison of the R engine with ProtDCal 4.5, which writes the
 # unmodified residue values of every index in <name>_AA.txt (NATIVE_CONTRACT.md
-# section 13). Evidence `[A]` of ENGINE_DISCREPANCIES.md.
+# section 13). Evidence behind docs/tables/legacy.Rmd.
 #
 # Needs PROTDCAL_TEST_JAR (ProtDCal 4.5) and PROTDCAL_TEST_JAVA, and the
 # example structures of the ProtDCal distribution.
@@ -29,7 +29,7 @@ indices <- list(c("A", NA), c("DA", NA), c("DAnp", NA), c("W(F)", NA), c("Gw(F)"
                 c("HP", NA), c("Gw(U)", NA), c("W(U)", NA))
 label <- vapply(indices, function(i) paste0(i[[1L]], if (!is.na(i[[2L]])) paste0("(", i[[2L]], ")") else ""), "")
 catalog <- pdc_catalog_r("index")
-ctx <- pdc_context(NULL, list(), list(), list())
+ctx <- pdc_context()
 
 read_residue_table <- function(path) {
   rows <- strsplit(readLines(path, warn = FALSE)[-(1:2)], "\t", fixed = TRUE)

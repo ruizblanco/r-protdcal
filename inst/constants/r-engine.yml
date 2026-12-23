@@ -15,11 +15,11 @@
 #   fitted: only for constants that came from a fit to experimental data:
 #           `factor` (it multiplies a term) or `intercept` (an added
 #           constant); a list for a list value. The R engine sets every
-#           factor to 1 and every intercept to 0 (D067): the fitted values
-#           belong to ProtDCal's terms and lost their meaning when the terms
-#           were corrected. A refit replaces them here;
-#   source: where the value comes from. D numbers refer to
-#           docs/ENGINE_DISCREPANCIES.md; "help" is the help of ProtDCal 4.5
+#           factor to 1 and every intercept to 0 (D067): the published fitted
+#           values belong to ProtDCal's versions of the terms, which the R
+#           engine computes differently. A refit replaces them here;
+#   source: where the value comes from. D numbers refer to the page
+#           docs/tables/legacy.Rmd; "help" is the help of ProtDCal 4.5
 #           (Help/pages), "SI" the supporting information of the ProtDCal
 #           article (Ruiz-Blanco et al. 2015, Additional file 1), "ProtDCal"
 #           its source code (4.0 and 4.5 have the same constants).
@@ -156,7 +156,7 @@ constants:
     surface_fraction:
       value: 0.05
       unit: ""
-      source: "A residue is superficial for W(F), Gw(F), DGw when its area exceeds this fraction of its unfolded area (ProtDCal, D043, decided)."
+      source: "A residue is superficial for W(F), Gw(F), DGw when its area exceeds this fraction of its unfolded area (as in ProtDCal, D043)."
     kw:
       value: 1
       fitted: factor
@@ -179,11 +179,11 @@ constants:
     energy_n:
       value: 2.929
       unit: kJ/mol
-      source: "DGHBd per buried N-H without a bond: 0.7 kcal/mol (Dixon et al. 1994), ProtDCal and SI (D065, decided); help 9.21."
+      source: "DGHBd per buried N-H without a bond: 0.7 kcal/mol (Dixon et al. 1994), ProtDCal and SI (D065); help 9.21."
     energy_o:
       value: 11.715
       unit: kJ/mol
-      source: "DGHBd per buried O without a bond: 2.8 kcal/mol (Dixon et al. 1994), ProtDCal and SI (D065, decided); help 19.05."
+      source: "DGHBd per buried O without a bond: 2.8 kcal/mol (Dixon et al. 1994), ProtDCal and SI (D065); help 19.05."
 
   torsion:
     ktor:
@@ -194,7 +194,7 @@ constants:
     psi_weight:
       value: 0.256
       unit: ""
-      source: "Relative weight of the psi term of DGtor (help, SI, ProtDCal), taken from Thukral et al. 2007 (J. Biosci. 32, 71-81) for the larger variability of psi; not fitted (author, D067)."
+      source: "Relative weight of the psi term of DGtor (help, SI, ProtDCal), taken from Thukral et al. 2007 (J. Biosci. 32, 71-81) for the larger variability of psi; not fitted (D067)."
     helix_phi:
       value: [-87, -27]
       unit: degree

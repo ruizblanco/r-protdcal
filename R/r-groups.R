@@ -18,7 +18,7 @@ pdc_group_rows <- function(protein, group, parameter, ctx) {
   if (group %in% names(ctx$groups)) {
     ranges <- ctx$groups[[group]]
     # A range that ends after the last residue keeps its residues up to the
-    # end (D030, corrected: ProtDCal ignores the whole range).
+    # end (ProtDCal 4 ignores the whole range).
     rows <- unlist(lapply(seq_len(nrow(ranges)), function(r) seq.int(ranges[r, 1L], ranges[r, 2L])))
     return(as.integer(rows[rows <= n]))
   }
