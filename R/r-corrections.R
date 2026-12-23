@@ -12,8 +12,8 @@
 
 pdc_correction_registry <- data.frame(
   id = c("D018", "D016", "D017", "D027", "D026", "D032", "D033", "D034", "D040", "D044", "D050", "D052",
-         "D007", "D028", "D029", "D001", "D003", "D058", "D024", "D030", "D041", "D061",
-         "D039", "D036"),
+         "D007", "D028", "D029", "D001", "D003", "D058", "D024", "D030", "D041", "D061", "D036", "D062",
+         "D039"),
   subject = c(
     "GLN and GLU values exchanged in IP, Pa, Pb, Z1, Z2, Z3, ECI; Pt of unknown source (Levitt LEVM780103 used)",
     "Skewness S divides by n(n - 2) instead of (n - 1)(n - 2)",
@@ -37,9 +37,10 @@ pdc_correction_registry <- data.frame(
     "A custom range that ends after the last residue is ignored instead of truncated",
     "IDL runs: all INT tags share one group and all SUP tags another, whatever their thresholds",
     "dHSG has no effect: W(F), Gw(F) and DGw always use 9.4 A (R: the distance dHSG)",
-    "DA and DAnp are A - A(unfolded); the help describes A(unfolded) - A",
-    "wCO ignores the sequence separation of the contact order"),
-  status = c(rep("applied", 22), rep("open", 2)),
+    "wCO omits the sequence separation (only wCO(TopDist) is the contact order); project runs give no values",
+    "Contacts between chains are ignored (R: allowed, TopDist the shorter of the two chain orders)",
+    "DA and DAnp are A - A(unfolded); the help describes A(unfolded) - A"),
+  status = c(rep("applied", 24), rep("open", 1)),
   stringsAsFactors = FALSE)
 
 pdc_open_corrections <- pdc_correction_registry$id[pdc_correction_registry$status == "open"]

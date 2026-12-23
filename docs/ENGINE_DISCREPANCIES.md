@@ -60,7 +60,7 @@
 | D033 | Blank chain identifiers lose the secondary structure | implementation bug | `HEX`, `SHT`, `TRN`, `RCL` | confirmed, R correction decided |
 | D034 | Residues counted once per secondary-structure record | implementation bug | `SHT`, `TRN`, `HEX` with repeated or overlapping records | confirmed, R correction decided |
 | D035 | Torsion-angle classes and their weights | documentation differs (help pages; the SI agrees with the engine) | `wPhiH`...`wPsiI` | confirmed; decided: the engine is intended |
-| D036 | `wCO` without sequence separation; project and IDL disagree | implementation bug or documentation error | `wCO` | confirmed |
+| D036 | `wCO` without sequence separation; project runs give no values | implementation bug | `wCO` | confirmed, corrected in the R engine |
 | D037 | Weights and modifiers of 3D indices | undocumented restrictions, failures | weighted 3D indices | confirmed |
 | D038 | Accessible areas 6-10 % too large: the neighbour list drops the first atom of every grid box | implementation bug | `A`, `DA`, `DAnp`, `INT`, `SUP`, `wSp`, `wDHBd`, `W(F)`, `Gw(F)`, `DGw` and the functions built on areas | confirmed, reproduced exactly |
 | D039 | Sign of `DA` and `DAnp`; hydrogens in the non-polar area | documentation differs | `DA`, `DAnp` | confirmed |
@@ -86,6 +86,8 @@
 | D059 | Per-residue weights shifted from `NumAtoms` on; pair weight `Ap` mixes two formulas | implementation bug | weighted 3D indices with `NumAtoms`, `DHf`, `Ap`, `TopDist`, `Psi`, `Phi` | confirmed |
 | D060 | `I50` of a one-residue group is the value itself | documentation differs | `I50` of groups with one residue | confirmed, decided: the engine is intended |
 | D061 | `dHSG` has no effect: the water indices always use 9.4 A | implementation bug | `W(F)`, `Gw(F)`, `DGw` with `dHSG` other than 9.4 | confirmed, corrected in the R engine |
+| D062 | Contacts between chains are ignored | undocumented (decided: allowed) | contact indices of multi-chain structures | from the source; corrected in the R engine |
+| D063 | Topological distance = difference of residue numbers | undocumented | contact indices of structures with missing residues or numbering gaps | confirmed |
 
 ## Causes in the source code
 
@@ -113,7 +115,7 @@ Read in the decompiled 4.5 source `[D]` (class names of package `uclv.camdbir.pr
 | D032 | `io.input.PDBReader` | at each `TER` the chain is stored again under a counter key `A`, `B`, ... (`prot.getStrands().put("" + chainID, chain)`), besides the key of its own identifier that CDK's `addAtom` created. A first chain whose identifier is not `A` is listed twice. |
 | D033 | `PDBReader`, `GroupsManipulator.getAllResidues` | a blank chain identifier is replaced by `A` when atoms are read; HELIX, SHEET and TURN records keep the blank, and no strand " " is found. |
 | D034 | `HelixRanges`, `SheetRanges`, `TurnRanges` | each record's residues are appended (`addAll`) without removing repeats. |
-| D036 | `IndexTools.CO`, `denominador` | numerator: sum of the contact weights, without abs(i - j); denominator: number of ordered contact pairs times N. Why projects give 0 was not located. |
+| D036 | `IndexTools.CO`, `denominador`, `ConfigIndices` | numerator: sum of the contact weights, without abs(i - j); denominator: number of ordered contact pairs times N. Projects: `new wCO()` leaves `parameters` null, so `denominador` catches the exception and every residue is missing. |
 | D038 | `io.utils.NeighborList` | the first atom of every grid box is never registered (see D038). |
 | D035 | `topographic.wPhiH` ... `wPsiI`, `HiedralAngles.torsionAngleDegree`, `WeightsFunctions.weightTwoResidues` | as measured: H and S with included bounds, I the complement (`value < -159.0 || value > -27.0 || value > -99.0 && value < -87.0` for phi); the weight is that of the pair (i - 1, i) for phi and (i, i + 1) for psi; per chain, the residue without the angle gets 0. |
 | D040 | `SpecificGroupBuilder.Group_Sup` (IDL) | for each `INT`/`SUP` tag, the superficial residues are stored under the tag's group and then, under the same name, the internal ones, which replace them if there are any. Both groups therefore hold the internal residues, or the superficial ones when no residue is internal. The project builder `GroupBuilder.Group_Sup` files them under `SUP` and `INT` correctly. The rule is `ResidueUtility.SuperficialByCutoff`: area >= p % of the unfolded area. |
@@ -135,6 +137,8 @@ Read in the decompiled 4.5 source `[D]` (class names of package `uclv.camdbir.pr
 | D059 | `WeightsFunctions.weightResidue`, `weightTwoResidues` | see D059. |
 | D060 | `Statistics.I50` | `if (array.size() == 1) return array.get(0);` before Q3 - Q1. The percentile methods return the single value too, so Q3 - Q1 would give 0. |
 | D061 | `DescriptorTools.NumbNearSupHydroResidues`, `IndicesParameters.getdHSG` | the C-alpha distance is compared with the literal 9.4; `getdHSG()` is called nowhere. |
+| D062 | contact indices (`wCO`, `wNc`, ...), `IndexTools`, `ResidueUtility.topologicalDistance` | each index loops over the chains (`getStrandNames`) and searches contacts among the residues of the same chain; `topologicalDistance` returns -1 for residues of different chains, which `checkContact` refuses. |
+| D063 | `ResidueUtility.topologicalDistance` | the absolute difference of the residue numbers parsed from the monomer names. |
 
 ## Entries that change numbers
 
@@ -418,10 +422,12 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Source code `[D]`:** `wPhiH` ... `wPsiI` as described; see "Causes in the source code". A residue with a missing backbone atom has no angle: removing N of residue 10 and C of residue 30 from 1UBQ gives the same class counts in both engines (phi 29, 27, 16; psi 16, 33, 23: three residues per angle in no class). `[E]` (test-r-structure.R)
 - **Type:** documentation differs from the engine (help pages). **Decision (2026-12-23):** the engine's definitions are intended. **R engine:** follows 4.0, without a switch; documented in `docs/tables/sm03-topographic.Rmd`, with a note on the help pages.
 
-### D036 - `wCO` without sequence separation; project and IDL disagree
+### D036 - `wCO` without sequence separation; project runs give no values
 - **Source:** help *wCO*: the image formula is w_ij delta_ij summed over j, divided by N times the number of contacts; the text and the original definition (Plaxco 1998) weight each contact with its sequence separation.
-- **Engine:** IDL runs follow the image: `wCO(None)_NO_PRT_N1` of 1UBQ is 1/76 exactly, i.e. 1/N for every protein, which carries no information. `wCO(Mw)` gives 176.2 in IDL but 0 in a project run, for every weight including `None`.
-- **Type:** implementation bug (project) and probable formula error. **R engine:** the image formula (IDL values, exact for three proteins and three weights); the open correction `D036` weights each contact by |i − j| as in Plaxco's definition, which equals `wCO(TopDist)` (D053). The project value 0 is not reproduced. Pending author decision.
+- **Engine:** IDL runs follow the image: per residue, the sum of w_ij over the contacts of i divided by N times the number of ordered contact pairs (2 Nc). `wCO(None)_NO_PRT_N1` is therefore 1/N for every protein (1/76 for 1UBQ), and only `wCO(TopDist)`, which supplies |i - j| as the weight, is Plaxco's contact order (0.3273789 for 1UBQ; 0.3780199 with residues 30-34 removed). Project runs give no values: every residue is -9999 in the residue table, `N1` and `Ar` print 0, the other invariants -9999, for every weight. `[S]`, rechecked 2026-12-23 `[E]`
+- **Rechecked for parsing errors (2026-12-23, author's question):** the project files are read correctly (the JAR writes the columns `wCO(None)`, `wCO(Mw)`, `wCO(TopDist)`, and `wNc(None)` in the same project is correct); the IDL value 1/N follows from the formula, not from parsing.
+- **Source code `[D]`:** `IndexTools.CO` and `denominador` as described. Project runs: `ConfigIndices` creates the index with `new wCO()`, without the `cdk` and `parameters` every other contact index receives, and the project worker never sets them; `parameters.getS_cont()` then throws inside `denominador`, which returns the missing value for every residue. The IDL worker sets the parameters of each tag (`WorkerSpecific`), so IDL runs work.
+- **Type:** implementation bug (project runs; the separation only through `TopDist`). **Decision (2026-12-23):** `wCO` is the weighted relative contact order: wCO_i = sum_j delta_ij w_ij d_ij / (2 N Nc), whose sum over residues is sum_{i<j} w_ij d_ij / (N Nc); w_ij is the product of a residue property of the two residues, 1 for `None`, and d_ij for `TopDist` (a pair weight, not a product). The 1/2 is the per-residue rule. **R engine:** applied (D036); `wCO(None)` equals the JAR's `wCO(TopDist)`. Documented in `docs/tables/sm03-topographic.Rmd`.
 
 ### D037 - Weights and modifiers of 3D indices
 - **Source:** help pages of the contact indices: the weight is the product of any property-based index of the two residues, or 1.
@@ -588,6 +594,16 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Engine:** `W(F)`, `Gw(F)` and `DGw` of 1UBQ are 1479, -1152.881 and -88.65619 for `dHSG` 7.6, 9.4 and 10.6. `[E]` (test-r-surface.R, JAR gated)
 - **Source code `[D]`:** `DescriptorTools.NumbNearSupHydroResidues` compares the C-alpha distance with the literal 9.4; `IndicesParameters.getdHSG()` is never called.
 - **Type:** implementation bug (a documented parameter without effect). **R engine:** uses `dHSG` (D061 applied): 1UBQ gives `W(F)` 999 at 7.6 and 1889 at 10.6. The two engines agree at the default 9.4.
+
+### D062 - Contacts between chains are ignored
+- **Source:** help pages of the contact indices: contacts between residues i and j of the protein; chains are not mentioned.
+- **Engine (source `[D]`):** contacts are searched chain by chain, and the topological distance of residues of different chains is undefined (-1), which the contact test refuses. A multi-chain structure loses every contact between its chains. (Measured only through D032 so far: the example structures have one chain each.)
+- **Decision (2026-12-23):** contacts between chains count. Their topological distance is the shorter of the two concatenations of the chains, d_ij = min(d_ij(AB), d_ij(BA)), with d_ij(AB) = (last_A - r_i) + (r_j - first_B) + 1 in residue numbers (D063). **R engine:** applied (D062), for every contact index and for `TopDist`. 1UBQ with residues 39-76 as chain B numbered 1-38 keeps its 151 contacts; `wNc(TopDist)` falls from 3757 to 2447 because pairs near both ends are closer in the order B then A. `[E]` (test-r-contacts.R); documented in `docs/tables/sm03-topographic.Rmd`.
+
+### D063 - Topological distance = difference of residue numbers
+- **Source:** help pages of the contact indices and of `TopDist`: the topological (sequence) distance; how it is counted is not said.
+- **Engine:** the absolute difference of the PDB residue numbers, so missing residues count: 1UBQ without residues 30-34 gives `wNc(TopDist)` 3677 (positions in the file would give 3392) and `wCO(TopDist)` 0.3780199. Insertion codes are ignored (residues 52 and 52A are at distance 0, never in contact). `[E]` (test-r-contacts.R)
+- **Type:** undocumented. **R engine:** follows the engine since 2026-12-23 (it used positions in the file before, which agreed only for structures without gaps, as are all example structures). Documented in `docs/tables/sm03-topographic.Rmd`.
 ### D022 - Residue-type groups accept few operators
 - **Source:** any index, group and operator can be combined (Paper pp. 5-6).
 - **Engine:** for an unmodified built-in index, residue-type groups give only `N1`-`N3`; other requests vanish without a message. Exceptions: `W(U)`, custom properties and `ES` accept every operator. `Gw(U)` additionally gives nothing for ALA, CYS, GLY, ILE, LEU, MET, PHE, PRO, VAL, `ALR` and `UFR`. `[X]` and test-jar-native-plan.R, which checks all 26,496 combinations of 18 indices.

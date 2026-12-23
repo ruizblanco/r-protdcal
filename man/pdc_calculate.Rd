@@ -91,6 +91,9 @@ last residue keep their residues up to the end. \code{INT<p>} and \code{SUP<p>}
 hold the internal and superficial residues (area below, or at least, p\% of
 the unfolded area), each tag with its own threshold, and the water indices
 \code{W(F)}, \code{Gw(F)}, \code{DGw} use the distance \code{dHSG}.
+\code{wCO} is the relative contact order (each contact weighted by its
+topological distance and its weight), and contacts between chains count, at
+the shorter topological distance of the two chain orders.
 Modifiers act on each chain of
 a structure separately. A modifier that cannot be applied
 to a residue (no neighbour at the distance, a chain shorter than the

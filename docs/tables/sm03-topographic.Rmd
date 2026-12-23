@@ -16,14 +16,131 @@ ubq <- normalizePath(file.path("..", "..", "tests", "testthat", "fixtures", "1UB
 
 Topographic indices describe a residue by its place in the 3D structure:
 solvent-accessible areas, contacts with other residues and backbone torsion
-angles. They need a structure (PDB input). This draft covers the torsion-angle
-classes; the other indices of Table SM-3 follow as their register entries are
-agreed (see the end of the page).
+angles. They need a structure (PDB input). This draft covers contacts and the
+contact order `wCO`, and the torsion-angle classes; the other indices of
+Table SM-3 follow as their register entries are agreed (see the end of the
+page).
 
 All definitions are those of the R engine (`pdc_engine_r()`). Where the
 legacy engine (the ProtDCal JAR, versions 4.0 and 4.5) or its help pages say
 something else, a note says so. The identifiers (D035, ...) refer to the
 register `docs/ENGINE_DISCREPANCIES.md`.
+
+## Contacts and the topological distance (D062, D063)
+
+::: {.decision}
+**Decision (2026-12-23).** Contacts between chains count. The topological
+distance of two residues of different chains is the shorter of the two
+concatenations of their chains: $d_{ij} = \min(d_{ij}(AB), d_{ij}(BA))$.
+:::
+
+The topological distance $d_{ij}$ of two residues of one chain is the
+difference of their residue numbers in the PDB file, as in the legacy engine
+(D063): missing residues count, insertion codes do not. For residues of
+different chains, chain $A$ followed by chain $B$ gives
+$d_{ij}(AB) = (\mathrm{last}_A - r_i) + (r_j - \mathrm{first}_B) + 1$, where
+$r$ are residue numbers and each chain spans its first to its last number;
+$d_{ij}(BA)$ is the same with the chains exchanged.
+
+Residues $i$ and $j$ are in contact ($\delta_{ij} = 1$) when
+$d_{ij} \ge$ `t_cont` (default 4) and their C$\alpha$ atoms are at most
+`s_cont` (default 8 Å) apart. The weight of a contact is
+$w_{ij} = p_i p_j$ for a residue property $p$ (any property of Table SM-4, a
+TAE or a custom property), 1 for `None`, and $w_{ij} = d_{ij}$ for `TopDist`,
+which describes the pair itself. Residue values are defined so that their sum
+over the protein gives the published formula: a contact counts for both of
+its residues, so per-residue sums over contacts carry a factor 1/2.
+
+```{r chains}
+ubq_lines <- readLines(ubq)
+atom <- startsWith(ubq_lines, "ATOM  ")
+resno <- suppressWarnings(as.integer(substr(ubq_lines, 23, 26)))
+write_pdb <- function(x, name) {
+  out <- file.path(tempfile(), name)
+  dir.create(dirname(out))
+  writeLines(x, out)
+  out
+}
+split <- ubq_lines
+b <- atom & resno >= 39L
+substr(split[b], 22, 22) <- "B"
+substr(split[b], 23, 26) <- sprintf("%4d", resno[b] - 38L)
+split <- write_pdb(split, "1UBQ_AB.pdb")
+gap <- write_pdb(ubq_lines[!(atom & resno %in% 30:34)], "1UBQ_gap.pdb")
+tags <- c("wNc(None)_NO_PRT_N1", "wNc(TopDist)_NO_PRT_N1", "wCO(None)_NO_PRT_N1")
+v <- function(f) unlist(pdc_calculate(f, tags)[1, tags])
+x <- rbind(v(ubq), v(split), v(gap))
+md_table(data.frame(
+  Structure = c("1UBQ (chain A, residues 1-76)", "1UBQ, residues 39-76 as chain B numbered 1-38",
+                "1UBQ without residues 30-34"),
+  `wNc(None)` = x[, 1], `wNc(TopDist)` = x[, 2], `wCO(None)` = num(signif(x[, 3], 7)),
+  `Legacy wNc(TopDist)` = c("3757", "no contacts between A and B", "3677"), check.names = FALSE))
+```
+
+Split into two chains, 1UBQ keeps its 151 contacts: wherever chain $A$ then
+$B$ is the shorter order, the distances are those of the single chain. Pairs
+near the two ends (the strands 1-7 and 64-72 pair in ubiquitin) are closer in
+the order $B$ then $A$, so `wNc(TopDist)` and `wCO` decrease.
+
+::: {.legacy}
+**Legacy engine.**
+
+- *Contacts between chains (D062).* The JAR computes contact indices chain
+  by chain: a residue's contacts are searched in its own chain only, and the
+  topological distance of residues of different chains is undefined. Every
+  contact between chains is lost.
+- *Residue numbers (D063).* As in the R engine, the topological distance is
+  the difference of residue numbers, which the help pages do not say. With
+  residues 30-34 removed from 1UBQ, `wNc(TopDist)` is 3677 in both engines;
+  positions in the file would give 3392.
+:::
+
+## Contact order `wCO` (D036)
+
+::: {.decision}
+**Decision (2026-12-23).** `wCO` is Plaxco's relative contact order, with
+each contact also weighted by $w_{ij}$; the residue value carries the factor
+1/2 of the per-residue rule.
+:::
+
+$$
+\mathrm{wCO}_i = \frac{1}{2 N N_c} \sum_j \delta_{ij} \, w_{ij} \, d_{ij},
+\qquad
+\sum_i \mathrm{wCO}_i = \frac{1}{N N_c} \sum_{i<j} \delta_{ij} \, w_{ij} \, d_{ij},
+$$
+
+where $N$ is the number of residues and $N_c$ the number of contacts of the
+protein. For `None` the protein value (`N1`) is the relative contact order
+of Plaxco et al. (1998); `wCO(TopDist)` weights each contact by $d_{ij}^2$.
+
+```{r wco}
+tags <- c("wCO(None)_NO_PRT_N1", "wCO(HP)_NO_PRT_N1", "wCO(Mw)_NO_PRT_N1", "wCO(TopDist)_NO_PRT_N1")
+y <- unlist(pdc_calculate(ubq, tags)[1, tags])
+md_table(data.frame(
+  Weight = c("None", "HP", "Mw", "TopDist"),
+  `R engine` = num(signif(y, 7)),
+  `Legacy engine, IDL` = c("0.01315789 (= 1/76)", "0.005160335", "176.2358", "0.3273789 (= R's None)"),
+  `Legacy engine, project` = rep("no values (N1 0)", 4), check.names = FALSE))
+```
+
+`wCO` of 1UBQ (`N1`).
+
+::: {.legacy}
+**Legacy engine.**
+
+- *No sequence separation (D036).* In IDL runs the JAR computes
+  $\sum_j \delta_{ij} w_{ij} / (2 N N_c)$, the formula image of the help
+  without $d_{ij}$. Unweighted, the protein value is $1/N$ for every protein,
+  whatever its contacts; with a property weight it is the mean pair weight
+  divided by $N$. Only `wCO(TopDist)`, which supplies $d_{ij}$ as the weight,
+  is Plaxco's contact order (0.3273789 for 1UBQ, the R engine's `wCO(None)`).
+  The help's text and Plaxco's definition include the separation.
+- *Project runs.* The project configuration creates `wCO` without its
+  parameters (`new wCO()`, unlike every other contact index), so the contact
+  test fails and every residue value is undefined: the residue table shows
+  -9999, `N1` and `Ar` print 0 and the other invariants -9999, for every
+  weight. IDL runs set the parameters per tag and are not affected.
+:::
 
 ## Torsion angles and their classes (D035)
 
@@ -112,8 +229,8 @@ agree. Only its help pages differ:
 ## Still to agree
 
 ::: {.pending}
-Accessible areas and the surface (D038, D039, D059); contact indices and
-their weights (D036, D037, D050-D053); `wDHBd` (D048). D047 (`lnFD`) is
+Accessible areas and the surface (D038, D039, D059); the other contact
+indices and their weights (D037, D050-D053); `wDHBd` (D048). D047 (`lnFD`) is
 decided (the engine and the SI) and will be written up here.
 :::
 
@@ -122,3 +239,7 @@ decided (the engine and the SI) and will be written up here.
 Ruiz-Blanco, Y.B., Paz, W., Green, J. and Marrero-Ponce, Y. (2015) ProtDCal:
 a program to compute general-purpose-numerical descriptors for sequences and
 3D-structures of proteins. *BMC Bioinformatics*, 16, 162.
+
+Plaxco, K.W., Simons, K.T. and Baker, D. (1998) Contact order, transition
+state placement and the refolding rates of single domain proteins. *Journal
+of Molecular Biology*, 277, 985-994.

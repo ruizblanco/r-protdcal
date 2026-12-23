@@ -121,7 +121,7 @@ pdc_catalog_r <- function(type = c("index", "modifier", "group", "invariant", "w
       data.frame(id = ids, family = ifelse(ids == "None", "none", ifelse(ids == "TopDist", "pair",
                                      ifelse(ids %in% names(pdc_tae_properties), "tae", "property"))),
                  description = ifelse(ids == "None", "Unweighted (weight 1)",
-                                      ifelse(ids == "TopDist", "Sequence separation |i - j| of the two residues (pair-weighted contact indices only)",
+                                      ifelse(ids == "TopDist", "Topological distance of the two residues: difference of residue numbers; between chains the shorter of the two chain orders (pair-weighted contact indices only)",
                                              "Product of the property values of the two residues in contact")),
                  stringsAsFactors = FALSE)
     },

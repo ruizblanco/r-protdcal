@@ -1,14 +1,40 @@
 # Contact indices of structures (checkpoint R08 in R_ENGINE_PLAN.md).
-# Residues i and j are in contact when |i - j| >= t_cont and their C-alpha
-# atoms are at most s_cont apart. The weight of a pair is the product of the
-# residue weights (1 for None). Rules recovered from ProtDCal 4.0 are marked
-# with their register entry.
+# Residues i and j are in contact when their topological distance d_ij is at
+# least t_cont and their C-alpha atoms are at most s_cont apart, also when
+# they belong to different chains (D062). The weight of a pair is the product
+# of the residue weights (1 for None); TopDist weights a pair by d_ij itself.
+# Residue-level values are defined so that their sum over the protein gives
+# the published formula: a pair counts for both residues, so per-residue sums
+# over contacts carry a factor 1/2 (rule of the author). Rules recovered from
+# ProtDCal 4.0 are marked with their register entry.
+
+# Topological distance of every pair of residues. Within a chain: the
+# difference of the PDB residue numbers, as in ProtDCal 4.0 (D063), so
+# missing residues count. Between chains: the shorter of the two chains
+# concatenated in either order, each chain spanning its first to its last
+# residue number (D062, author's rule): min(d_ij(AB), d_ij(BA)).
+pdc_topological_distances <- function(protein) {
+  pdc_structure_cache(protein, "topological_distances", function() {
+    n <- nrow(protein$structure$backbone$CA)
+    num <- as.numeric(protein$structure$residue_number[seq_len(n)])
+    chain <- protein$chain[seq_len(n)]
+    sep <- abs(outer(num, num, "-"))
+    other <- outer(chain, chain, "!=")
+    if (any(other)) {
+      first <- tapply(num, chain, min)[chain]
+      last <- tapply(num, chain, max)[chain]
+      ab <- outer(last - num, num - first, "+") + 1
+      sep[other] <- pmin(ab, t(ab))[other]
+    }
+    unname(sep)
+  })
+}
 
 pdc_contact_index <- function(protein, index, weight, ctx) {
   d <- pdc_ca_distances(protein)
   n <- nrow(d)
-  sep <- abs(row(d) - col(d))
-  contact <- sep >= ctx$t_cont & d <= ctx$s_cont & sep > 0L
+  sep <- pdc_topological_distances(protein)
+  contact <- sep >= ctx$t_cont & d <= ctx$s_cont & sep > 0
   contact[is.na(contact)] <- FALSE
   if (identical(weight, "TopDist")) {
     pair <- sep * 1
@@ -20,10 +46,12 @@ pdc_contact_index <- function(protein, index, weight, ctx) {
   total <- sum(contact)
   switch(index,
     wNc = 0.5 * rowSums(weighted),
-    # D036: the image formula of the help, without the sequence separation of
-    # Plaxco's contact order; the opt-in correction weights each contact by it
-    # (wCO(TopDist) already does).
-    wCO = rowSums(if (ctx$fix[["D036"]] && !identical(weight, "TopDist")) weighted * sep else weighted) / (n * total),
+    # Relative contact order (Plaxco 1998) with weights: sum over the
+    # contacts of i of w_ij d_ij, divided by N times the number of ordered
+    # contact pairs (2 Nc, the factor 1/2 of a pair counted for both
+    # residues). The sum over residues is sum_{i<j} w_ij d_ij / (N Nc), which
+    # for None is Plaxco's contact order. ProtDCal 4.0 omits d_ij (D036).
+    wCO = rowSums(weighted * sep) / (n * total),
     wLCO = ifelse(rowSums(contact) > 0, rowSums(weighted) / (n * rowSums(contact)), 0),
     # ProtDCal 4.0 gives no wRWCO values (D052).
     wRWCO = rowSums(weighted) / n,

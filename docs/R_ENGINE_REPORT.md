@@ -181,8 +181,9 @@ and its IDL give identical values (tested), which the JAR does not guarantee
 | D030 | applied | A custom range that ends after the last residue is ignored instead of truncated |
 | D041 | applied | IDL runs: all INT tags share one group and all SUP tags another, whatever their thresholds (R: each tag its own threshold) |
 | D061 | applied | dHSG has no effect: W(F), Gw(F) and DGw always use 9.4 A (R: the distance dHSG) |
+| D036 | applied | wCO omits the sequence separation (only wCO(TopDist) is the contact order); project runs give no values (R: weighted relative contact order, factor 1/2 per residue) |
+| D062 | applied | Contacts between chains are ignored (R: allowed; TopDist the shorter of the two chain orders) |
 | D039 | open | DA and DAnp are A - A(unfolded); the help describes A(unfolded) - A |
-| D036 | open | wCO ignores the sequence separation of the contact order |
 
 D002 (options field 2 for `G`, field 3 for `M`), D004 (AC and GR keep the
 value of residues without a neighbour), D005 (KH: square root of the
@@ -313,8 +314,8 @@ Summary of `ARCHITECTURE.md`:
 
 **Decided so far (2026-12-23)**: D001, D002, D003, D004, D005, D006, D007,
 D011, D013, D015, D016, D017, D018 (with `ECI` and `Pt`), D022, D024 (sign
-of the majority), D027, D028, D029, D030, D032, D033, D034, D035, D040, D041,
-D047, D058, D060,
+of the majority), D027, D028, D029, D030, D032, D033, D034, D035, D036, D040, D041,
+D047, D058, D060, D062,
 and the two general rules (register header);
 documented in `docs/tables/`.
 
@@ -323,8 +324,8 @@ documented in `docs/tables/`.
 indices; the JAR ignores it). D032-D034, D040 and D041 (chain,
 secondary-structure and surface-group handling) are confirmed.
 
-**Decide the open corrections**: D036 (`wCO` without sequence separation),
-D039 (sign of `DA`, `DAnp`).
+**Decide the open correction**: D039 (sign of `DA`, `DAnp`). D063 (topological
+distance from residue numbers, as the JAR) is followed by the R engine.
 
 **Constants and formulas** where the help and the JAR disagree: D042 (kw),
 D045 (kel and the radius), D046 (kLJ), D043 (W(F) gate on residue i, and
@@ -357,7 +358,7 @@ and the Java option `-XX:+UseSerialGC` for the JAR engine (M7), which changes
 - D044: whether `Gc(F)` is meant to be the help's random-walk index (the
   R engine computes it) or the residue `DGconf` that 4.0 calls `DGc(F)`.
 
-**Still open:** why a project gives `wCO` = 0 (D036); D010.
+**Still open:** D010. (Why a project gives `wCO` = 0 is found: D036.)
 
 **ProtDCal 4.5**: approve the switch of the JAR engine to 4.5 (4.0 is no
 longer accepted by the wrapper), and decide whether the residue table should
@@ -375,10 +376,10 @@ should be fixed in a 4.5.x release.
 | `test-r-structure.R` | PDB reading, chains (D032, D033), secondary structure (D034), torsions; JAR comparison on nine structures | partly (example data) |
 | `test-r-surface.R` | radii, isolated residues (exact), `DAnp` of all 20 residue types, `INT`/`SUP`/`wSp`, `W(F)`, `Gw(F)`, `DGw` | no |
 | `test-r-energy.R` | `HBd`, `DGel`, `DGLJ`, `DGtor`, `lnFD` exact, chain B = chain A, `Gc(F)`, `wDHBd`, functions | no |
-| `test-r-contacts.R` | every contact index and weight, corrections D036/D050/D052 | no |
+| `test-r-contacts.R` | every contact index and weight, corrections D036/D050/D052, chains and residue numbers (D062, D063) | no |
 | `test-jar-*.R` | `dev`'s tests of the JAR wrapper, unchanged | partly |
 
 Full suite (`bash .local/suite.sh`, JAR engine ProtDCal 4.5 required): 29 files,
-218 blocks, 6,286 expectations passed, none failed or skipped (after D035, D040, D041, D043 and D061, 2026-12-23).
+220 blocks, 6,298 expectations passed, none failed or skipped (after D036, D062 and D063, 2026-12-23).
 `R CMD check`: one NOTE about the License field, inherited from `dev` (tests inside
 the check: 6,095 passed, 2 skipped where the JAR or the example data are needed).

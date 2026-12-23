@@ -304,7 +304,7 @@ test_that("opt-in corrections change only their own descriptors", {
     expect_error(pdc_engine_r(stats::setNames(TRUE, id)), "decided by the author", class = "protdcal_invalid_argument")
   }
   expect_error(pdc_corrections(c(D999 = TRUE)), "Unknown corrections", class = "protdcal_invalid_argument")
-  for (id in c("D017", "D001", "D003", "D058", "D024", "D030", "D040", "D041", "D061")) {
+  for (id in c("D017", "D001", "D003", "D058", "D024", "D030", "D040", "D041", "D061", "D036", "D062")) {
     expect_error(pdc_engine_r(stats::setNames(FALSE, id)), "always corrected", class = "protdcal_invalid_argument")
   }
   registry <- pdc_corrections(c(D039 = TRUE))
