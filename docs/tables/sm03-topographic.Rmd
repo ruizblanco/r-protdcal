@@ -1,0 +1,124 @@
+---
+title: "Table SM-3 (R engine). Topographic indices"
+subtitle: "Counterpart of Table SM-3 of the supporting information of Ruiz-Blanco et al. (2015)"
+date: "Draft, 2026-12-23"
+output:
+  html_document:
+    css: tables.css
+    toc: true
+    mathjax: default
+---
+
+```{r setup, include = FALSE}
+source("_setup.R")
+ubq <- normalizePath(file.path("..", "..", "tests", "testthat", "fixtures", "1UBQ.pdb"))
+```
+
+Topographic indices describe a residue by its place in the 3D structure:
+solvent-accessible areas, contacts with other residues and backbone torsion
+angles. They need a structure (PDB input). This draft covers the torsion-angle
+classes; the other indices of Table SM-3 follow as their register entries are
+agreed (see the end of the page).
+
+All definitions are those of the R engine (`pdc_engine_r()`). Where the
+legacy engine (the ProtDCal JAR, versions 4.0 and 4.5) or its help pages say
+something else, a note says so. The identifiers (D035, ...) refer to the
+register `docs/ENGINE_DISCREPANCIES.md`.
+
+## Torsion angles and their classes (D035)
+
+::: {.decision}
+**Decision (2026-12-23).** The R engine keeps the legacy engine's definitions,
+which agree with Table SM-3 of the SI: the irregular class holds every angle
+that is neither helix-like nor sheet-like, and the weight of a residue's angle
+is the product of the weights of the two residues that define the angle.
+:::
+
+`Phi` and `Psi` are the backbone dihedral angles of residue $i$ in degrees,
+from −180 to 180: $\phi_i$ is the torsion around N–C$\alpha$ defined by the
+atoms C$_{i-1}$, N$_i$, C$\alpha_i$, C$_i$, and $\psi_i$ the torsion around
+C$\alpha$–C defined by N$_i$, C$\alpha_i$, C$_i$, N$_{i+1}$. The first residue
+of each chain has no $\phi$ and the last no $\psi$; their value is 0.
+
+The six class indices give residue $i$ the weight of its angle when the angle
+lies in the class, and 0 otherwise:
+
+$$
+\mathrm{wPhi\_X}_i = \delta^{\phi X}_i \, w_{i-1} w_i, \qquad
+\mathrm{wPsi\_X}_i = \delta^{\psi X}_i \, w_i w_{i+1}, \qquad X \in \{H, S, I\},
+$$
+
+where $w$ is the value of the weighting property of each residue (1 for
+`None`), so `wPhiH(None)` counts the residues with a helix-like $\phi$. The
+classes are:
+
+```{r classes}
+md_table(data.frame(
+  Class = c("H (helix-like)", "S (sheet-like)", "I (irregular)"),
+  `phi (degrees)` = c("[−87, −27]", "[−159, −99]", "[−180, −159), (−99, −87), (−27, 180]"),
+  `psi (degrees)` = c("[−77, −17]", "[94, 154]", "[−180, −77), (−17, 94), (154, 180]"),
+  check.names = FALSE))
+```
+
+The bounds of H and S belong to the class. Every residue that has the angle
+is in exactly one class. A residue without the angle (at a chain end, or
+with a missing backbone atom) is in none and contributes 0 to all three.
+
+```{r example}
+classes <- c("wPhiH", "wPhiS", "wPhiI", "wPsiH", "wPsiS", "wPsiI")
+tags <- paste0(classes, "(None)_NO_PRT_N1")
+x <- unlist(pdc_calculate(ubq, tags)[1, tags])
+lines <- readLines(ubq)
+resno <- suppressWarnings(as.integer(substr(lines, 23, 26)))
+drop <- startsWith(lines, "ATOM  ") &
+  ((substr(lines, 13, 16) == " N  " & resno == 10L) | (substr(lines, 13, 16) == " C  " & resno == 30L))
+damaged <- file.path(tempfile(), "1UBQ_missing.pdb")
+dir.create(dirname(damaged))
+writeLines(lines[!drop], damaged)
+y <- unlist(pdc_calculate(damaged, tags)[1, tags])
+stopifnot(sum(x[1:3]) == 75, sum(x[4:6]) == 75, sum(y[1:3]) == 72, sum(y[4:6]) == 72)
+md_table(data.frame(
+  Structure = c("1UBQ (76 residues, one chain)", "1UBQ without N of residue 10 and C of residue 30"),
+  wPhiH = c(x[[1]], y[[1]]), wPhiS = c(x[[2]], y[[2]]), wPhiI = c(x[[3]], y[[3]]),
+  wPsiH = c(x[[4]], y[[4]]), wPsiS = c(x[[5]], y[[5]]), wPsiI = c(x[[6]], y[[6]]), check.names = FALSE))
+```
+
+Counts (`N1` of the unweighted classes) on 1UBQ: each angle puts 75 residues
+in a class, all but the first (for $\phi$) or the last (for $\psi$). Without
+the two atoms, $\phi$ of residues 10, 30 and 31 and $\psi$ of residues 9, 10
+and 30 cannot be computed, so 72 residues remain in each case. The legacy
+engine gives the same numbers in both rows.
+
+::: {.legacy}
+**Legacy engine.** The JAR computes exactly these classes and weights
+(`wPhiH` ... `wPsiI` in the source; on 1BNI, `wPsiS(Mw)` 519,418 and
+`wPhiH(HP)` −45.27 are reproduced exactly), so its values and the R engine's
+agree. Only its help pages differ:
+
+- *Classes.* The help pages *Irregular type torsion angle* put $\psi$ in the
+  irregular class only between 15° and 94° or below −77°, and $\phi$ only
+  below −159° or above −27°. Read literally, an angle in the gaps ($\phi$
+  between −99° and −87°; $\psi$ between −17° and 15° or above 154°) would be in
+  no class. The engine and Table SM-3 of the SI put these angles in the
+  irregular class.
+- *Weights.* The formula images of the help pages give the weight of residue
+  $i$ alone, $\delta_i \, \omega_i$. The engine uses the product over the two
+  residues that define the angle: $w_{i-1} w_i$ for $\phi$, $w_i w_{i+1}$ for
+  $\psi$.
+- *Modifiers.* The legacy engine loses the protein when a torsion-class index
+  has a modifier other than `NO` (D037); the R engine accepts every modifier.
+:::
+
+## Still to agree
+
+::: {.pending}
+Accessible areas and the surface (D038, D039, D059); contact indices and
+their weights (D036, D037, D050-D053); `wDHBd` (D048). D047 (`lnFD`) is
+decided (the engine and the SI) and will be written up here.
+:::
+
+## Reference
+
+Ruiz-Blanco, Y.B., Paz, W., Green, J. and Marrero-Ponce, Y. (2015) ProtDCal:
+a program to compute general-purpose-numerical descriptors for sequences and
+3D-structures of proteins. *BMC Bioinformatics*, 16, 162.

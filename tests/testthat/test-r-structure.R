@@ -74,6 +74,17 @@ test_that("torsion angles and their classes", {
   expect_identical(x[["wPsiH(None)_NO_PRT_N1"]] + x[["wPsiS(None)_NO_PRT_N1"]] + x[["wPsiI(None)_NO_PRT_N1"]], 75)
   expect_identical(x[["wPhiH(None)_NO_PRT_N1"]], 31)
   expect_identical(x[["wPsiS(None)_NO_PRT_N1"]], 33)
+  # Missing backbone atoms (N of residue 10, C of residue 30): phi of 10, 30,
+  # 31 and psi of 9, 10, 30 have no class. JAR: 29 27 16 and 16 33 23 (D035).
+  lines <- readLines(ubq())
+  atom <- startsWith(lines, "ATOM  ")
+  resno <- suppressWarnings(as.integer(substr(lines, 23, 26)))
+  drop <- atom & ((substr(lines, 13, 16) == " N  " & resno == 10L) | (substr(lines, 13, 16) == " C  " & resno == 30L))
+  damaged <- file.path(tempfile(), "1UBQ_missing.pdb")
+  dir.create(dirname(damaged))
+  writeLines(lines[!drop], damaged)
+  classes <- paste0(c("wPhiH", "wPhiS", "wPhiI", "wPsiH", "wPsiS", "wPsiI"), "(None)_NO_PRT_N1")
+  expect_identical(unname(unlist(pdc_calculate(damaged, classes)[1, classes])), c(29, 27, 16, 16, 33, 23))
   # Cis and trans arrangements.
   dihedral <- function(p4) unname(pdc_pdb_dihedral(rbind(c(1, 0, 0)), rbind(c(0, 0, 0)), rbind(c(0, 1, 0)), rbind(p4)))
   expect_equal(dihedral(c(1, 1, 0)), 0)

@@ -133,12 +133,26 @@ pdc_residue_areas <- function(protein) {
 }
 
 # Residues whose area is at least `percent` % of their unfolded area are on
-# the surface (SUP); the others are internal (INT).
+# the surface (SUP<p>, wSp); the others are internal (INT<p>). ProtDCal 4.0
+# uses the same rule (ResidueUtility.SuperficialByCutoff, area >= p % of the
+# unfolded area), but in IDL runs files the internal residues under SUP<p>
+# (D040) and gives all INT and all SUP tags of a run one group each (D041).
 pdc_surface_residues <- function(protein, percent) {
   n <- nrow(protein$structure$backbone$CA)
   areas <- pdc_residue_areas(protein)$total
   unfolded <- pdc_area_unfolded[match(protein$residues[seq_len(n)], pdc_aa1)]
-  areas > percent / 100 * unfolded
+  areas >= percent / 100 * unfolded
+}
+
+# Superficial residues of the water indices W(F), Gw(F), DGw: area, truncated
+# to two decimals, above 5 % of the unfolded area. The threshold is fixed: it
+# does not follow the project's `area` (ProtDCal 4.0, ResidueUtility.Superficial;
+# the help says "accessible surface area different than zero", D043).
+pdc_water_surface_residues <- function(protein) {
+  n <- nrow(protein$structure$backbone$CA)
+  areas <- floor(pdc_residue_areas(protein)$total * 100) / 100
+  unfolded <- pdc_area_unfolded[match(protein$residues[seq_len(n)], pdc_aa1)]
+  areas > 0.05 * unfolded
 }
 
 # kw of DGw in ProtDCal 4.0, recovered as DGw / (Gw(F) - Gw(U)); the help's
@@ -148,12 +162,13 @@ pdc_kw <- 0.295857
 # Water molecules near each residue in the folded state: the waters N^w of
 # the residues whose C-alpha lies within dHSG of the residue's C-alpha (the
 # residue included), counting only surface residues; an internal residue gets
-# 0 (ProtDCal 4.0; the help gates only the neighbours, D043).
+# 0 (ProtDCal 4.0; the help gates only the neighbours, D043). ProtDCal 4.0
+# ignores dHSG and always uses 9.4 A (D061); the R engine uses dHSG.
 pdc_folded_waters <- function(protein, ctx) {
-  pdc_structure_cache(protein, paste0("waters_", ctx$dHSG, "_", ctx$percent_area), function() {
+  pdc_structure_cache(protein, paste0("waters_", ctx$dHSG), function() {
     n <- nrow(protein$structure$backbone$CA)
     nw <- pdc_water_count[match(protein$residues[seq_len(n)], pdc_aa1)]
-    surface <- pdc_surface_residues(protein, ctx$percent_area)
+    surface <- pdc_water_surface_residues(protein)
     near <- as.matrix(stats::dist(protein$structure$backbone$CA)) <= ctx$dHSG
     near[is.na(near)] <- FALSE
     list(W = surface * as.vector(near %*% (surface * nw)), N = nw)

@@ -12,7 +12,7 @@
 
 pdc_correction_registry <- data.frame(
   id = c("D018", "D016", "D017", "D027", "D026", "D032", "D033", "D034", "D040", "D044", "D050", "D052",
-         "D007", "D028", "D029", "D001", "D003", "D058", "D024", "D030",
+         "D007", "D028", "D029", "D001", "D003", "D058", "D024", "D030", "D041", "D061",
          "D039", "D036"),
   subject = c(
     "GLN and GLU values exchanged in IP, Pa, Pb, Z1, Z2, Z3, ECI; Pt of unknown source (Levitt LEVM780103 used)",
@@ -23,7 +23,7 @@ pdc_correction_registry <- data.frame(
     "Structures whose chain is not A: every residue counted twice in PRT, residue and property groups",
     "Structures with a blank chain identifier lose their secondary structure (HEX, SHT, TRN empty)",
     "A residue listed in several HELIX, SHEET or TURN records counts several times in its group",
-    "SUP<p> holds the internal residues (the same set as INT<p>)",
+    "IDL runs: SUP<p> holds the internal residues; INT<p> the superficial ones when no residue is internal",
     "Gc(F) is not calculated (projects refuse it, IDL prints 0)",
     "wCLQ divides by the weights of connected pairs only (unweighted index 0 or 1)",
     "wRWCO is not calculated (sums 0, other invariants -9999)",
@@ -35,9 +35,11 @@ pdc_correction_registry <- data.frame(
     "Modifiers lose structures with several chains in IDL runs (R: each chain modified separately)",
     "G takes the sign of the product (R: the sign of the majority of the non-zero values)",
     "A custom range that ends after the last residue is ignored instead of truncated",
+    "IDL runs: all INT tags share one group and all SUP tags another, whatever their thresholds",
+    "dHSG has no effect: W(F), Gw(F) and DGw always use 9.4 A (R: the distance dHSG)",
     "DA and DAnp are A - A(unfolded); the help describes A(unfolded) - A",
     "wCO ignores the sequence separation of the contact order"),
-  status = c(rep("applied", 20), rep("open", 2)),
+  status = c(rep("applied", 22), rep("open", 2)),
   stringsAsFactors = FALSE)
 
 pdc_open_corrections <- pdc_correction_registry$id[pdc_correction_registry$status == "open"]
@@ -49,6 +51,7 @@ pdc_decided_as_engine <- c(D002 = "options field 2 is the geometric and field 3 
                            D005 = "each KH segment contributes the square root of its geometric mean",
                            D006 = "IB has the factor (N - 1)/2: each pair is counted for both residues",
                            D011 = "Ar is the arithmetic and M the harmonic mean",
+                           D035 = "irregular torsion class = every angle neither helix nor sheet; weight = product over the two residues of the angle",
                            D015 = "N1 and N3 sum signed values; N3 is the signed cube root",
                            D047 = "lnFD divides by N - 1 - x, as in SI Table SM-3 (x = 2 or 3 there)",
                            D060 = "I50 of a one-residue group is the residue's value")

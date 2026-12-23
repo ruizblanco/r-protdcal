@@ -59,9 +59,10 @@ pdc_backbone_dihedrals <- function(protein) {
 }
 
 # Torsion-angle classes (help *Torsion angles*): helix phi -87 to -27, psi -77
-# to -17; sheet phi -159 to -99, psi 94 to 154; irregular: every other angle
-# (ProtDCal 4.0 assigns the gaps between the documented ranges to the
-# irregular class, D035). Residues without the angle belong to no class.
+# to -17; sheet phi -159 to -99, psi 94 to 154 (bounds included); irregular:
+# every other angle, including the gaps the help leaves (D035, decided as in
+# ProtDCal 4.0). Residues without the angle (first residue of a chain for phi,
+# last for psi, missing backbone atoms) belong to no class.
 pdc_angle_class <- function(protein, index) {
   angles <- pdc_backbone_dihedrals(protein)
   phi <- startsWith(index, "wPhi")
@@ -97,8 +98,9 @@ pdc_structure_group_rows <- function(protein, group, parameter, ctx) {
     return(sort(unique(as.integer(unlist(Map(seq.int, records$from, records$to))))))
   }
   if (group %in% c("INT", "SUP")) {
-    # INT<p>: area at most p % of the unfolded area; SUP<p>: the rest
-    # (ProtDCal 4.0 gives the INT residues for SUP as well, D040).
+    # INT<p>: area below p % of the unfolded area; SUP<p>: the rest. Each tag
+    # has its own threshold. ProtDCal 4.0, IDL runs: SUP<p> holds the INT
+    # residues (D040) and all INT or SUP tags of a run share one group (D041).
     surface <- pdc_surface_residues(protein, parameter)
     return(which(if (group == "SUP") surface else !surface))
   }

@@ -65,7 +65,8 @@ pdc_idl_write(tags, path)
   \code{\link{pdc_calculate}}. A 4.0 file lists only their names; give the
   values to \code{pdc_project_read()}.}
 \item{settings}{Named list: \code{t_cont}, \code{s_cont}, \code{percent_area}
-  (surface percentage of \code{INT}/\code{SUP}), \code{dHSG}, \code{n},
+  (surface percentage of \code{INT}/\code{SUP} and \code{wSp}), \code{dHSG}
+  (distance of the water indices), \code{n},
   \code{bins}, \code{decimals} (-1 for all digits), \code{geometric_zero},
   \code{harmonic_zero} and \code{output_order} (\code{TRUE}: index-major
   columns; \code{FALSE}: group-major).}

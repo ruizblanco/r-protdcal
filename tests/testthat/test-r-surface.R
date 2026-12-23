@@ -53,10 +53,22 @@ test_that("surface groups and indices on 1UBQ", {
                      properties = one)
   # wSp counts the residues above 5 % of their unfolded area; INT is the rest
   # (JAR: 15 internal residues, 61 for wSp). SUP holds the same residues as
-  # wSp; in ProtDCal 4.0 it holds the internal ones (JAR: 15, D040).
+  # wSp; in IDL runs of ProtDCal 4.0 it holds the internal ones (JAR: 15, D040).
   expect_identical(x$one_NO_INT5_N1, 15)
   expect_identical(x[["wSp(None)_NO_PRT_N1"]], 61)
   expect_identical(x$one_NO_SUP5_N1, 61)
+  # The bound belongs to SUP (area >= p %, as in ProtDCal 4.0): at 0 % every
+  # residue is superficial and INT0 is empty (undefined).
+  zero <- pdc_calculate(path, c("one_NO_SUP0_N1", "one_NO_INT0_N1"), properties = one)
+  expect_identical(zero$one_NO_SUP0_N1, 76)
+  expect_true(is.na(zero$one_NO_INT0_N1))
+  # Each INT/SUP tag has its own threshold, alone or with others (D041); INT
+  # and SUP of one threshold are complementary (D040).
+  tags <- paste0("one_NO_", c("INT5", "SUP5", "INT25", "SUP25", "INT95", "SUP95"), "_N1")
+  together <- unlist(pdc_calculate(path, tags, properties = one)[1, tags])
+  alone <- vapply(tags, function(t) pdc_calculate(path, t, properties = one)[[t]], numeric(1))
+  expect_identical(together, alone)
+  expect_identical(unname(together[c(TRUE, FALSE)] + together[c(FALSE, TRUE)]), c(76, 76, 76))
   # D039: DA changes sign when the opt-in correction is on.
   da <- function(...) pdc_calculate(path, "DA_NO_PRT_N1", ...)$DA_NO_PRT_N1
   expect_equal(da(engine = pdc_engine_r(c(D039 = TRUE))), -da())
@@ -77,9 +89,43 @@ test_that("water and interfacial indices of the folded state (1UBQ, JAR values)"
   # Gs(F) = HP * A inherits the area difference (D038): JAR -9565.70.
   expect_equal(x[["Gs(F)_NO_PRT_N1"]], -9565.696518, tolerance = 0.15)
   expect_equal(x[["DGs_NO_PRT_N1"]] - x[["Gs(F)_NO_PRT_N1"]], 7289.559334, tolerance = 1e-9)
-  # dHSG and percent_area are settings.
-  wide <- pdc_calculate(path, "W(F)_NO_PRT_N1", settings = list(dHSG = 12))$`W(F)_NO_PRT_N1`
-  expect_gt(wide, 1479)
+  # The surface rule of the water indices is fixed at 5 % (D043): W(F) does
+  # not follow percent_area (JAR: 1479 at 25 % and 75 %), whereas wSp does.
+  at <- function(...) unlist(pdc_calculate(path, c("W(F)_NO_PRT_N1", "wSp(None)_NO_PRT_N1"), settings = list(...))[1, -1L])
+  expect_identical(unname(at(percent_area = 25)[1]), 1479)
+  expect_identical(unname(at(percent_area = 75)[1]), 1479)
+  expect_lt(at(percent_area = 75)[[2]], at(percent_area = 25)[[2]])
+  # dHSG is the distance (JAR: always 9.4 A, 1479 for any dHSG, D061).
+  expect_gt(at(dHSG = 10.6)[[1]], 1479)
+  expect_lt(at(dHSG = 7.6)[[1]], 1479)
+})
+
+test_that("ProtDCal 4.5 behaviour behind the legacy notes of D040, D041, D043 and D061", {
+  skip_if_not(oracle_available(), "ProtDCal JAR not configured")
+  path <- testthat::test_path("fixtures", "1UBQ.pdb")
+  one <- list(one = stats::setNames(rep(1, 20), pdc_aa1))
+  # An area tag first: INT/SUP fail in IDL runs without one (D037).
+  idl <- function(tags) {
+    unlist(oracle_idl(list(a = c("A_NO_PRT_N1", tags)), pdb = path, properties = one)$tables$a[1, tags])
+  }
+  # IDL, one tag: SUP<p> holds the internal residues (D040); INT0.0 the
+  # superficial ones, since no residue is internal.
+  expect_identical(unname(idl("one_NO_INT5.0_N1")), 15)
+  expect_identical(unname(idl("one_NO_SUP5.0_N1")), 15)
+  expect_identical(unname(idl("one_NO_INT0.0_N1")), 76)
+  # IDL, several tags: one INT group and one SUP group (D041).
+  expect_identical(unname(idl(paste0("one_NO_", c("INT5.0", "SUP5.0", "INT25.0", "SUP25.0"), "_N1"))), rep(24, 4))
+  expect_identical(unname(idl(paste0("one_NO_", c("INT25.0", "INT5.0"), "_N1"))), c(15, 15))
+  # Project runs: INT and SUP from the parameter `area` are correct.
+  p <- oracle_project(list(indices = "A", user_defined = "one", groups = c("INT", "SUP"), invariants = "N1"),
+                      pdb = path, properties = one)$table
+  expect_identical(unname(unlist(p[1, c("one_NO_INT5.0_N1", "one_NO_SUP5.0_N1")])), c(15, 61))
+  # Water indices: the same W(F) for area 25 and for dHSG 7.6 (D043, D061).
+  w <- function(area, dhsg) {
+    oracle_project(list(indices = "W(F)", groups = "PRT", invariants = "N1",
+                        parameters = c("4.0", "8.0", area, dhsg, "3.0", "50", "5", "3")), pdb = path)$table[1, "W(F)_NO_PRT_N1"]
+  }
+  expect_identical(c(w("5.0", "9.4"), w("25.0", "9.4"), w("5.0", "7.6")), rep(1479, 3))
 })
 
 test_that("DAnp of every isolated residue type equals ProtDCal 4.0", {

@@ -58,7 +58,9 @@ pdc_read_pdb(paths)
   \code{harmonic_zero} (0, 1 or 2: treatment of zeros in \code{G} and
   \code{M}; with the R engine zeros are skipped and, with 0 and 1, counted
   in the group size, with 2 not counted; 1 is an alias of 0 there), and for structures \code{t_cont}, \code{s_cont},
-  \code{percent_area}, \code{dHSG} and \code{n}.}
+  \code{percent_area} (\code{wSp}; \code{INT} and \code{SUP} carry their own
+  threshold in tags), \code{dHSG} (water indices; their surface rule is a fixed
+  5\%) and \code{n}.}
 \item{workers}{Number of parallel worker processes. The R engine splits the
   proteins into four chunks per worker; the JAR engine into one per worker,
   since each chunk starts Java.}
@@ -85,7 +87,11 @@ for undefined results (\code{NA} instead), information content with
 exactly k bins (the maximum in the last), and \code{G} and \code{M}, which
 are \code{NA} for empty and all-zero groups (\code{G} takes the sign of
 the majority of the non-zero values), and custom ranges that end after the
-last residue keep their residues up to the end. Modifiers act on each chain of
+last residue keep their residues up to the end. \code{INT<p>} and \code{SUP<p>}
+hold the internal and superficial residues (area below, or at least, p\% of
+the unfolded area), each tag with its own threshold, and the water indices
+\code{W(F)}, \code{Gw(F)}, \code{DGw} use the distance \code{dHSG}.
+Modifiers act on each chain of
 a structure separately. A modifier that cannot be applied
 to a residue (no neighbour at the distance, a chain shorter than the
 operator, a zero denominator) returns the residue's unmodified value. Corrections still awaiting a

@@ -167,7 +167,7 @@ and its IDL give identical values (tested), which the JAR does not guarantee
 | D032 | applied | Structures whose chain is not A: every residue counted twice in PRT, residue and property groups |
 | D033 | applied | Structures with a blank chain identifier lose their secondary structure |
 | D034 | applied | A residue listed in several HELIX, SHEET or TURN records counts several times in its group |
-| D040 | applied | SUP<p> holds the internal residues (the same set as INT<p>) |
+| D040 | applied | IDL runs: SUP<p> holds the internal residues; INT<p> the superficial ones when no residue is internal (project runs correct) |
 | D044 | applied | Gc(F) is not calculated |
 | D050 | applied | wCLQ divides by the weights of connected pairs only |
 | D052 | applied | wRWCO is not calculated |
@@ -179,6 +179,8 @@ and its IDL give identical values (tested), which the JAR does not guarantee
 | D058 | applied | Modifiers lose structures with several chains in IDL runs (R: each chain modified separately) |
 | D024 | applied | G takes the sign of the product (R: the sign of the majority of the non-zero values) |
 | D030 | applied | A custom range that ends after the last residue is ignored instead of truncated |
+| D041 | applied | IDL runs: all INT tags share one group and all SUP tags another, whatever their thresholds (R: each tag its own threshold) |
+| D061 | applied | dHSG has no effect: W(F), Gw(F) and DGw always use 9.4 A (R: the distance dHSG) |
 | D039 | open | DA and DAnp are A - A(unfolded); the help describes A(unfolded) - A |
 | D036 | open | wCO ignores the sequence separation of the contact order |
 
@@ -186,7 +188,8 @@ D002 (options field 2 for `G`, field 3 for `M`), D004 (AC and GR keep the
 value of residues without a neighbour), D005 (KH: square root of the
 geometric mean of each segment), D006 (IB factor (N - 1)/2, the per-residue
 form of SM-10), D011 (`Ar` arithmetic, `M` harmonic), D015 (signed `N1`,
-`N3`), D047 (lnFD divides by N - 1 - x, as in
+`N3`), D035 (torsion classes: irregular is the complement of helix and sheet,
+weights over the two residues of the angle), D047 (lnFD divides by N - 1 - x, as in
 SI Table SM-3) and D060 (I50 of one residue is its value) were decided as
 intended: the R engine keeps ProtDCal's behaviour without a switch, and
 asking for one is an error that says so. Two general rules decided by the author apply to all
@@ -196,7 +199,7 @@ author").
 Applied corrections cannot be switched off (`pdc_engine_r(c(D018 = FALSE))` is
 an error that points to the JAR engine). The decided corrections are
 documented table by table in `docs/tables/` (R Markdown counterparts of the
-SI tables, with notes on the legacy engine); SM-4, SM-6 to SM-11 are written. Open corrections are switched on with
+SI tables, with notes on the legacy engine); SM-4, SM-6 to SM-11 are written, and SM-3 for the torsion classes. Open corrections are switched on with
 `pdc_engine_r(corrections = c(D039 = TRUE))`.
 
 D022 (decided): the R engine calculates every combination of index,
@@ -308,21 +311,26 @@ Summary of `ARCHITECTURE.md`:
 
 ## 6. Decisions for the author
 
-**Decided so far (2026-12-22)**: D001, D002, D003, D004, D005, D006, D007,
+**Decided so far (2026-12-23)**: D001, D002, D003, D004, D005, D006, D007,
 D011, D013, D015, D016, D017, D018 (with `ECI` and `Pt`), D022, D024 (sign
-of the majority), D027, D028, D029, D030, D032, D033, D034, D047, D058, D060,
+of the majority), D027, D028, D029, D030, D032, D033, D034, D035, D040, D041,
+D047, D058, D060,
 and the two general rules (register header);
 documented in `docs/tables/`.
 
-**Confirm the applied corrections**: D026 (`NA` for undefined), D040
-(`SUP`), D044 (`Gc(F)`), D050 (`wCLQ`), D052 (`wRWCO`). D032-D034 (chain and
-secondary-structure handling) are confirmed.
+**Confirm the applied corrections**: D026 (`NA` for undefined), D044
+(`Gc(F)`), D050 (`wCLQ`), D052 (`wRWCO`), D061 (`dHSG` used for the water
+indices; the JAR ignores it). D032-D034, D040 and D041 (chain,
+secondary-structure and surface-group handling) are confirmed.
 
 **Decide the open corrections**: D036 (`wCO` without sequence separation),
 D039 (sign of `DA`, `DAnp`).
 
 **Constants and formulas** where the help and the JAR disagree: D042 (kw),
-D045 (kel and the radius), D046 (kLJ), D043 (W(F) gate on residue i), D051
+D045 (kel and the radius), D046 (kLJ), D043 (W(F) gate on residue i, and
+the surface threshold of the water indices: the help says area other than
+zero, the JAR uses a fixed 5 % whatever `area` is; the R engine follows the
+JAR since 2026-12-23), D051
 (local contacts), D049 (the intended formulas of `DGpack`, `DGHBd`, `ln(kf)`,
 and therefore `DGscr` and `DGfold`).
 
@@ -371,6 +379,6 @@ should be fixed in a 4.5.x release.
 | `test-jar-*.R` | `dev`'s tests of the JAR wrapper, unchanged | partly |
 
 Full suite (`bash .local/suite.sh`, JAR engine ProtDCal 4.5 required): 29 files,
-217 blocks, 6,266 expectations passed, none failed or skipped (after D024 revised, D030 and D032-D034, 2026-12-22).
+218 blocks, 6,286 expectations passed, none failed or skipped (after D035, D040, D041, D043 and D061, 2026-12-23).
 `R CMD check`: one NOTE about the License field, inherited from `dev` (tests inside
 the check: 6,095 passed, 2 skipped where the JAR or the example data are needed).

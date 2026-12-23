@@ -1,7 +1,7 @@
 ---
 title: "Table SM-11 (R engine). Groups of residues"
 subtitle: "Counterpart of Table SM-11 of the supporting information of Ruiz-Blanco et al. (2015)"
-date: "Draft, 2026-12-22"
+date: "Draft, 2026-12-23"
 output:
   html_document:
     css: tables.css
@@ -55,7 +55,7 @@ document is rendered).
 | `ALA`, `ARG`, ..., `VAL` | the residues of one type (three-letter code) | sequences and structures |
 | `HEX`, `SHT`, `TRN` | residues in helices, sheets and turns, from the `HELIX`, `SHEET` and `TURN` records of the PDB file | structures |
 | `RCL` | residues in none of these records (random coil) | structures |
-| `INT<p>`, `SUP<p>` | interior and superficial residues: relative solvent-accessible area below or above $p$ % | structures |
+| `INT<p>`, `SUP<p>` | internal and superficial residues: solvent-accessible area below, or at least, $p$ % of the unfolded area (D040, D041 below) | structures |
 | custom | ranges of sequence positions (`groups = list(name = rbind(c(from, to), ...))`) | sequences and structures |
 
 ## Every combination is calculated; trivial columns can be removed (D022)
@@ -225,12 +225,76 @@ column, so a digit identifier is a chain like any other.
   number in `HELIX` records, which are then rejected.
 :::
 
-## Still to agree
+## Internal and superficial residues (D040, D041)
 
-::: {.pending}
-D040 (`SUP<p>` holds the interior residues in the legacy engine) and D041
-(several `INT`/`SUP` thresholds in one run). The R engine's current behaviour
-is described in the register.
+::: {.decision}
+**Decision (2026-12-23).** The R engine keeps its corrections: `SUP<p>` holds
+the superficial residues and `INT<p>` the internal ones (D040), and every tag
+uses its own threshold $p$, also when several thresholds appear in one
+calculation (D041).
+:::
+
+A residue is superficial at threshold $p$ when its solvent-accessible area in
+the structure is at least $p$ % of its area in the unfolded state (the residue
+areas of Table SM-4, `pdc_area_unfolded`), and internal otherwise. `SUP<p>`
+holds the superficial residues, the same ones that `wSp` counts with
+`percent_area = p`, and `INT<p>` the others. The two groups of one threshold
+are therefore complementary. A residue exactly at $p$ % is superficial, as in
+the legacy engine, so with $p = 0$ every residue is superficial and `INT0` is
+empty (undefined invariants, `NA`). In a tag, the threshold is part of the
+group (`INT25`, `SUP12.5`). In a project, the groups `INT` and `SUP` take
+the parameter `area` (`percent_area`, default 5). The water indices `W(F)`,
+`Gw(F)` and `DGw` use a fixed rule of their own (5 %, D043; Table SM-1).
+
+```{r surface-groups}
+f1ubq <- normalizePath(file.path("..", "..", "tests", "testthat", "fixtures", "1UBQ.pdb"))
+one <- list(one = stats::setNames(rep(1, 20), pdc_aa1))
+thresholds <- c(0, 5, 25, 95)
+tags <- as.vector(rbind(paste0("one_NO_INT", thresholds, "_N1"), paste0("one_NO_SUP", thresholds, "_N1")))
+r <- unlist(pdc_calculate(f1ubq, tags, properties = one)[1, tags])
+alone <- vapply(tags, function(t) pdc_calculate(f1ubq, t, properties = one)[[t]], numeric(1))
+stopifnot(identical(r, alone))
+count <- function(x) ifelse(is.na(x), "empty (NA)", format(x))
+# Legacy engine (ProtDCal 4.5), 1UBQ: project runs with area = p; IDL files
+# with the single tag one_NO_INT<p>.0_N1 or one_NO_SUP<p>.0_N1 (after
+# A_NO_PRT_N1); and the IDL file with INT5.0, SUP5.0, INT25.0, SUP25.0.
+jar_project <- c("empty (-9999)", "76", "15", "61", "24", "52", "65", "11")
+jar_idl_alone <- c("76", "76", "15", "15", "24", "24", "65", "65")
+jar_idl_together <- c("", "", "24", "24", "24", "24", "", "")
+md_table(data.frame(
+  Group = paste0("`", rep(c("INT", "SUP"), length(thresholds)), rep(thresholds, each = 2), "`"),
+  `R engine` = count(r), `Legacy, project` = jar_project, `Legacy, IDL, one tag` = jar_idl_alone,
+  `Legacy, IDL, four tags` = jar_idl_together, check.names = FALSE))
+```
+
+Members of the groups of 1UBQ (76 residues), counted as the `N1` of a
+property equal to 1 for every residue. The R engine gives the same counts
+when each tag is calculated on its own. The legacy engine's areas are 6-10 %
+larger (D038), so even where its rule is right, as in project runs, the counts
+can differ by a few residues (24 against 25 internal residues at 25 %).
+
+::: {.legacy}
+**Legacy engine.**
+
+- *`SUP<p>` holds the internal residues in IDL runs (D040).* For each `INT`
+  or `SUP` tag of an IDL file, the JAR's group builder stores the superficial
+  residues under the tag's group and then the internal ones under the same
+  name, replacing them. `INT<p>` and `SUP<p>` therefore both hold the
+  internal residues. If no residue is internal, both hold the superficial ones
+  instead: `INT0.0` of 1UBQ gives all 76 residues. Project runs use another
+  builder that files the two sets correctly under `INT` and `SUP`.
+- *One group for all thresholds in IDL runs (D041).* When the IDL file is
+  read, the threshold is cut from the group name (`SUP25.0` becomes `SUP`).
+  All `INT` tags of the file therefore share one group, and all `SUP` tags
+  another; every column of a group gets the same residues, those of one of the
+  thresholds. With `INT5.0`, `SUP5.0`, `INT25.0` and `SUP25.0` in one file, all
+  four columns give the 24 internal residues at 25 %. `INT25.0` together with
+  `INT5.0` gives 15 twice. A project has a single threshold and is not
+  affected.
+- *Other restrictions (D037).* In IDL runs, `INT` and `SUP` fail ("Error
+  creating the groups", empty row) unless a tag with an area index or a
+  secondary-structure group comes before them. A threshold is required and is
+  written with one decimal (`INT5` becomes `INT5.0`).
 :::
 
 ## Reference

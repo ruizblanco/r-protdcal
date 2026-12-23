@@ -59,15 +59,15 @@
 | D032 | Chains other than `A` counted twice | implementation bug | every descriptor of `PRT`, residue and property groups of such structures | confirmed, R correction decided |
 | D033 | Blank chain identifiers lose the secondary structure | implementation bug | `HEX`, `SHT`, `TRN`, `RCL` | confirmed, R correction decided |
 | D034 | Residues counted once per secondary-structure record | implementation bug | `SHT`, `TRN`, `HEX` with repeated or overlapping records | confirmed, R correction decided |
-| D035 | Torsion-angle classes and their weights | documentation differs | `wPhiH`...`wPsiI` | confirmed |
+| D035 | Torsion-angle classes and their weights | documentation differs (help pages; the SI agrees with the engine) | `wPhiH`...`wPsiI` | confirmed; decided: the engine is intended |
 | D036 | `wCO` without sequence separation; project and IDL disagree | implementation bug or documentation error | `wCO` | confirmed |
 | D037 | Weights and modifiers of 3D indices | undocumented restrictions, failures | weighted 3D indices | confirmed |
 | D038 | Accessible areas 6-10 % too large: the neighbour list drops the first atom of every grid box | implementation bug | `A`, `DA`, `DAnp`, `INT`, `SUP`, `wSp`, `wDHBd`, `W(F)`, `Gw(F)`, `DGw` and the functions built on areas | confirmed, reproduced exactly |
 | D039 | Sign of `DA` and `DAnp`; hydrogens in the non-polar area | documentation differs | `DA`, `DAnp` | confirmed |
-| D040 | `SUP<p>` holds the internal residues | implementation bug | `SUP` | confirmed |
-| D041 | Several `INT`/`SUP` tags in one IDL run share one group | implementation bug | `INT`, `SUP` in IDL | confirmed |
+| D040 | `SUP<p>` holds the internal residues (IDL runs) | implementation bug | `SUP`; `INT` when no residue is internal | confirmed, corrected in the R engine |
+| D041 | Several `INT`/`SUP` tags in one IDL run share one group | implementation bug | `INT`, `SUP` in IDL | confirmed, corrected in the R engine |
 | D042 | `kw` of `DGw` is 0.295857, not 0.459179 | documentation differs | `DGw` | confirmed |
-| D043 | `W(F)` and `Gw(F)` are 0 for internal residues | undocumented | `W(F)`, `Gw(F)`, `DGw` | confirmed |
+| D043 | `W(F)` and `Gw(F)` are 0 for internal residues; superficial = above a fixed 5 % | undocumented; documentation differs (help: area other than zero) | `W(F)`, `Gw(F)`, `DGw` | confirmed; threshold corrected 2026-12-23 |
 | D044 | `Gc(F)` is not calculated; the catalog's `DGc(F)` is a residue `DGconf` | implementation gap | `Gc(F)` | confirmed |
 | D045 | `DGel`: kel = 7.607573 and the radius of gyration | documentation differs | `DGel` (its `ECI` values also D018) | confirmed |
 | D046 | `DGLJ`: kLJ = 63.9809 | documentation differs | `DGLJ` | confirmed |
@@ -85,10 +85,11 @@
 | D058 | Modifiers lose structures with more than one chain in IDL runs | implementation bug | `AC`, `GR`, `IB`, `ES` (lost), `KH` (0) on multi-chain structures | confirmed; decided: each chain separately |
 | D059 | Per-residue weights shifted from `NumAtoms` on; pair weight `Ap` mixes two formulas | implementation bug | weighted 3D indices with `NumAtoms`, `DHf`, `Ap`, `TopDist`, `Psi`, `Phi` | confirmed |
 | D060 | `I50` of a one-residue group is the value itself | documentation differs | `I50` of groups with one residue | confirmed, decided: the engine is intended |
+| D061 | `dHSG` has no effect: the water indices always use 9.4 A | implementation bug | `W(F)`, `Gw(F)`, `DGw` with `dHSG` other than 9.4 | confirmed, corrected in the R engine |
 
 ## Causes in the source code
 
-Read in the decompiled 4.5 source `[D]` (class names of package `uclv.camdbir.protdcal`; the development build has the same code). "As measured" means that the source does what the entry already describes. Entries not listed (D009-D014, D019, D021-D025, D030, D031, D035, D037, D039, D043, D054) were not looked up in the source, or concern the documentation only.
+Read in the decompiled 4.5 source `[D]` (class names of package `uclv.camdbir.protdcal`; the development build has the same code). "As measured" means that the source does what the entry already describes. Entries not listed (D009-D014, D019, D021-D025, D030, D031, D037, D039, D054) were not looked up in the source, or concern the documentation only.
 
 | ID | Where | Cause |
 |---|---|---|
@@ -114,8 +115,10 @@ Read in the decompiled 4.5 source `[D]` (class names of package `uclv.camdbir.pr
 | D034 | `HelixRanges`, `SheetRanges`, `TurnRanges` | each record's residues are appended (`addAll`) without removing repeats. |
 | D036 | `IndexTools.CO`, `denominador` | numerator: sum of the contact weights, without abs(i - j); denominator: number of ordered contact pairs times N. Why projects give 0 was not located. |
 | D038 | `io.utils.NeighborList` | the first atom of every grid box is never registered (see D038). |
-| D040 | `SpecificGroupBuilder.Group_Sup` (IDL) | each `INT`/`SUP` tag stores the superficial residues under its name and then, under the same name, the internal ones. The project builder `GroupBuilder.Group_Sup` files them under `SUP` and `INT` correctly. |
+| D035 | `topographic.wPhiH` ... `wPsiI`, `HiedralAngles.torsionAngleDegree`, `WeightsFunctions.weightTwoResidues` | as measured: H and S with included bounds, I the complement (`value < -159.0 || value > -27.0 || value > -99.0 && value < -87.0` for phi); the weight is that of the pair (i - 1, i) for phi and (i, i + 1) for psi; per chain, the residue without the angle gets 0. |
+| D040 | `SpecificGroupBuilder.Group_Sup` (IDL) | for each `INT`/`SUP` tag, the superficial residues are stored under the tag's group and then, under the same name, the internal ones, which replace them if there are any. Both groups therefore hold the internal residues, or the superficial ones when no residue is internal. The project builder `GroupBuilder.Group_Sup` files them under `SUP` and `INT` correctly. The rule is `ResidueUtility.SuperficialByCutoff`: area >= p % of the unfolded area. |
 | D041 | `SpecificTask.checkGRP`, `SpecificGroupBuilder.Group_Sup` | the threshold is cut from the group name (`SUP25.0` becomes `SUP`), so all `SUP` tags share one group and all `INT` tags another. The threshold is looked up in the parameter table with the position of the group in the group list, whereas the table is keyed by tag number. |
+| D043 | `thermodynamic.Gwf`, `Wf`, `DescriptorTools.NumberOfNearWaterMoleculesFolded`, `NumbNearSupHydroResidues`, `ResidueUtility.Superficial` | superficial = area truncated to two decimals above 0.05 times the unfolded area; the threshold is a constant, not the parameter `area`. |
 | D042, D045, D046 | `IndicesParameters` | the constants are fields: WF1 = 0.078953 (knp), WF2 = 0.295857 (kw), WF3 = -0.080165, WF4 = 63.9809 (kLJ), WF5 = 7.607573 (kel), WF6 = 1.219202 (torsion), WF7 = 0.010238. Nothing changes them at run time. |
 | D044 | `thermodynamic.DGcf`, `FunctionsTools.DGc_formula` | see D044. |
 | D047 | `IndexTools.lnFD_formula` | divides by N - 2 for the terminal residues and N - 3 for the others. |
@@ -131,6 +134,7 @@ Read in the decompiled 4.5 source `[D]` (class names of package `uclv.camdbir.pr
 | D058 | `WindexFunctions` with `includeWindexID = true` (IDL worker) | see D058. |
 | D059 | `WeightsFunctions.weightResidue`, `weightTwoResidues` | see D059. |
 | D060 | `Statistics.I50` | `if (array.size() == 1) return array.get(0);` before Q3 - Q1. The percentile methods return the single value too, so Q3 - Q1 would give 0. |
+| D061 | `DescriptorTools.NumbNearSupHydroResidues`, `IndicesParameters.getdHSG` | the C-alpha distance is compared with the literal 9.4; `getdHSG()` is called nowhere. |
 
 ## Entries that change numbers
 
@@ -410,7 +414,9 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 ### D035 - Torsion-angle classes and their weights
 - **Source:** help *Torsion angles*: helix phi -87 to -27, psi -77 to -17; sheet phi -159 to -99, psi 94 to 154; irregular phi below -159 or over -27, psi 15 to 94 or below -77. Each class index is delta_i * w_i.
 - **Engine:** the irregular class is every angle that is neither helix nor sheet, including the gaps the help leaves (phi -99 to -87; psi -17 to 15 and above 154). The residue without the angle (first residue for phi, last for psi; value 0) is in no class. The weight is the product over the two residues that define the angle: w_{i-1} w_i for phi, w_i w_{i+1} for psi. 1BNI: `wPsiS(Mw)` 519,418 and `wPhiH(HP)` -45.27 are reproduced exactly by these rules. `[S]` = test-r-structure.R
-- **Type:** documentation differs from the engine. **R engine:** follows the engine; the author decides which definition is intended.
+- **SI:** Table SM-3 gives the same classes as the engine: irregular phi in [-180, -159), (-99, -87), (-27, 180], irregular psi in [-180, -77), (-17, 94), (154, 180]. Only the help pages leave the gaps. The help's formula images weight residue i alone (delta_i * omega_i).
+- **Source code `[D]`:** `wPhiH` ... `wPsiI` as described; see "Causes in the source code". A residue with a missing backbone atom has no angle: removing N of residue 10 and C of residue 30 from 1UBQ gives the same class counts in both engines (phi 29, 27, 16; psi 16, 33, 23: three residues per angle in no class). `[E]` (test-r-structure.R)
+- **Type:** documentation differs from the engine (help pages). **Decision (2026-12-23):** the engine's definitions are intended. **R engine:** follows 4.0, without a switch; documented in `docs/tables/sm03-topographic.Rmd`, with a note on the help pages.
 
 ### D036 - `wCO` without sequence separation; project and IDL disagree
 - **Source:** help *wCO*: the image formula is w_ij delta_ij summed over j, divided by N times the number of contacts; the text and the original definition (Plaxco 1998) weight each contact with its sequence separation.
@@ -438,12 +444,16 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 
 ### D040 - `SUP<p>` holds the internal residues
 - **Source:** help *Topographic groups*: `INT` "all internal residues", `SUP` "all superficial residues"; parameter `area` "cutoff of surface area percent".
-- **Engine:** `INT<p>` holds the residues whose area is at most p % of their unfolded area (1UBQ: 15 residues at 5 %, 24 at 25 %, 45 at 50 %, 61 at 75 %). `SUP<p>`, run alone, gives the same counts. `wSp(None)` counts the residues above `area` % (61 for 1UBQ), the complement of `INT`. `[S]`
-- **Type:** implementation bug. **R engine:** `SUP<p>` = the residues above p %, consistent with `wSp` (D040 applied).
+- **Engine:** `INT<p>` holds the residues whose area is below p % of their unfolded area (1UBQ: 15 residues at 5 %, 24 at 25 %, 45 at 50 %, 61 at 75 %). `SUP<p>`, run alone, gives the same counts. `wSp(None)` counts the residues at or above `area` % (61 for 1UBQ), the complement of `INT`. `[S]`
+- **Refined (2026-12-23):** IDL runs only. When no residue is internal both groups hold the superficial residues: `INT0.0` of 1UBQ gives 76. Project runs are correct (`area` 5: `INT` 15, `SUP` 61; 25: 24, 52; 95: 65, 11; 0: `INT` -9999, `SUP` 76). The bound is superficial (area >= p %). `[E]` (test-r-surface.R, JAR gated)
+- **Type:** implementation bug. **R engine:** `SUP<p>` = the residues with area at least p % of the unfolded area, consistent with `wSp`; `INT<p>` the others (D040 applied). Until 2026-12-23 the R engine put the bound in `INT` (area > p % for `SUP`); it now follows the JAR's rule.
+- **Decision (2026-12-23):** the R engine keeps the correction; documented in `docs/tables/sm11-groups.Rmd`, with a note on the legacy engine.
 
 ### D041 - Several `INT`/`SUP` tags in one IDL run share one group
 - **Engine:** an IDL with `one_NO_SUP5.0_N1`, `one_NO_SUP25.0_N1`, ... `one_NO_INT95.0_N1` gives one and the same value in every column (65 for 1UBQ, a count that none of the tags gives alone). Each tag alone gives the counts in D040. `[S]`
-- **Type:** implementation bug (group cache keyed without the parameter, presumably). **R engine:** each tag is computed on its own; runs with several thresholds therefore differ from 4.0.
+- **Refined (2026-12-23):** `INT5.0`, `SUP5.0`, `INT25.0`, `SUP25.0` in one IDL file give 24 in all four columns (the internal residues at 25 %, D040); `INT25.0` with `INT5.0` gives 15 twice; `SUP25.0` with `INT5.0` gives 24 and 15 (different group names). A project has one threshold and is not affected. `[E]` (test-r-surface.R, JAR gated)
+- **Type:** implementation bug (the threshold is cut from the group name; see "Causes in the source code"). **R engine:** each tag is computed on its own (D041 applied); runs with several thresholds therefore differ from 4.0.
+- **Decision (2026-12-23):** the R engine keeps the correction; documented in `docs/tables/sm11-groups.Rmd`, with a note on the legacy engine.
 
 ### D042 - `kw` of `DGw` is 0.295857, not 0.459179
 - **Source:** help *Table of parameters of thermodynamics indices*: kw = 0.459179 for the index `DGw`.
@@ -452,8 +462,9 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 
 ### D043 - `W(F)` and `Gw(F)` are 0 for internal residues
 - **Source:** help *W(F)*: W(F)_i = Σ_j δ^ng_ij δ^s_j N^w_j, with δ^ng_ij = 1 if residue j lies within 9.4 A of residue i and δ^s_j = 1 if j is superficial, "its accessible surface area is different than cero".
-- **Engine:** the distance is between C-alpha atoms, at most `dHSG` (between 9.3 and 9.5 A for the default 9.4), the residue itself included; "superficial" means an area above `area` % of the unfolded area (the complement of `INT`), and the factor applies to i as well: an internal residue gets W(F) = 0 and Gw(F) = 0. These rules reproduce `W(F)` (`N1`, `N2`, `MX`, `MN`, `V`) of 1UBQ, 1CSP and 1SHG exactly; synthetic two-residue structures fix the distance and the atom. `[S]`
-- **Type:** undocumented (δ^s_i, the threshold, the atom). **R engine:** the 4.0 rules.
+- **Engine:** the distance is between C-alpha atoms, at most 9.4 A (between 9.3 and 9.5 A in the synthetic tests; the source compares with the literal 9.4 and ignores `dHSG`, D061), the residue itself included; "superficial" means an area above `area` % of the unfolded area (the complement of `INT`), and the factor applies to i as well: an internal residue gets W(F) = 0 and Gw(F) = 0. These rules reproduce `W(F)` (`N1`, `N2`, `MX`, `MN`, `V`) of 1UBQ, 1CSP and 1SHG exactly; synthetic two-residue structures fix the distance and the atom. `[S]`
+- **Corrected 2026-12-23:** the threshold is not `area`: it is a fixed 5 % (`ResidueUtility.Superficial`: area truncated to two decimals, above 0.05 times the unfolded area). The tests above ran at the default `area` 5. With `area` 25 or 75, the JAR's `W(F)` of 1UBQ stays 1479 while `wSp` and `INT`/`SUP` change. The distance is fixed too (D061). `[E]` (test-r-surface.R)
+- **Type:** undocumented (δ^s_i, the atom); documentation differs (the threshold: help "area different than zero", engine 5 %). **R engine:** the 4.0 rules, including the fixed 5 % since 2026-12-23 (it used `percent_area` before, which agreed with 4.0 only at the default). Which threshold is intended is for the author to decide.
 
 ### D044 - `Gc(F)` is not calculated
 - **Source:** help *Gc(F)*: Gc(F)_i = RT (N − 1) p_i ln p_i with the random-walk probability p_i of the C-alpha of residue i around the N-terminal one; 0 for the first residue.
@@ -571,6 +582,12 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Source code `[D]`:** `Statistics.I50` returns `array.get(0)` when the group has one element, before computing Q3 - Q1.
 - **Type:** documentation differs (a deliberate special case in the code, not described anywhere). **Impact:** `I50` of every group with exactly one residue: residue-type groups of a rare residue, short custom ranges, one-residue proteins.
 - **Decision (2026-12-22):** the value itself is intended. **R engine:** follows 4.0, without a switch; documented in `docs/tables/sm08-statistical-invariants.Rmd`.
+
+### D061 - `dHSG` has no effect: the water indices always use 9.4 A
+- **Source:** help *Projects*: parameter `dHSG`, "Distance cutoff for HSG (d) [7.6 - 10.6]"; help *W(F)*: the neighbours of a residue lie within 9.4 A.
+- **Engine:** `W(F)`, `Gw(F)` and `DGw` of 1UBQ are 1479, -1152.881 and -88.65619 for `dHSG` 7.6, 9.4 and 10.6. `[E]` (test-r-surface.R, JAR gated)
+- **Source code `[D]`:** `DescriptorTools.NumbNearSupHydroResidues` compares the C-alpha distance with the literal 9.4; `IndicesParameters.getdHSG()` is never called.
+- **Type:** implementation bug (a documented parameter without effect). **R engine:** uses `dHSG` (D061 applied): 1UBQ gives `W(F)` 999 at 7.6 and 1889 at 10.6. The two engines agree at the default 9.4.
 ### D022 - Residue-type groups accept few operators
 - **Source:** any index, group and operator can be combined (Paper pp. 5-6).
 - **Engine:** for an unmodified built-in index, residue-type groups give only `N1`-`N3`; other requests vanish without a message. Exceptions: `W(U)`, custom properties and `ES` accept every operator. `Gw(U)` additionally gives nothing for ALA, CYS, GLY, ILE, LEU, MET, PHE, PRO, VAL, `ALR` and `UFR`. `[X]` and test-jar-native-plan.R, which checks all 26,496 combinations of 18 indices.
