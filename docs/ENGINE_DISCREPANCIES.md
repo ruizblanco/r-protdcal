@@ -67,7 +67,7 @@
 | D040 | `SUP<p>` holds the internal residues (IDL runs) | implementation bug | `SUP`; `INT` when no residue is internal | confirmed, corrected in the R engine |
 | D041 | Several `INT`/`SUP` tags in one IDL run share one group | implementation bug | `INT`, `SUP` in IDL | confirmed, corrected in the R engine |
 | D042 | `kw` of `DGw` is 0.295857, not 0.459179 | documentation differs | `DGw` | confirmed |
-| D043 | `W(F)` and `Gw(F)` are 0 for internal residues; superficial = above a fixed 5 % | undocumented; documentation differs (help: area other than zero) | `W(F)`, `Gw(F)`, `DGw` | confirmed; threshold corrected 2026-12-23 |
+| D043 | `W(F)` and `Gw(F)` are 0 for internal residues; superficial = above a fixed 5 % | undocumented; documentation differs (help: area other than zero) | `W(F)`, `Gw(F)`, `DGw` | confirmed; decided: the engine is intended |
 | D044 | `Gc(F)` is not calculated; the catalog's `DGc(F)` is a residue `DGconf` | implementation gap | `Gc(F)` | confirmed |
 | D045 | `DGel`: kel = 7.607573 and the radius of gyration | documentation differs | `DGel` (its `ECI` values also D018) | confirmed |
 | D046 | `DGLJ`: kLJ = 63.9809 | documentation differs | `DGLJ` | confirmed |
@@ -85,7 +85,7 @@
 | D058 | Modifiers lose structures with more than one chain in IDL runs | implementation bug | `AC`, `GR`, `IB`, `ES` (lost), `KH` (0) on multi-chain structures | confirmed; decided: each chain separately |
 | D059 | Per-residue weights shifted from `NumAtoms` on; pair weight `Ap` mixes two formulas | implementation bug | weighted 3D indices with `NumAtoms`, `DHf`, `Ap`, `TopDist`, `Psi`, `Phi` | confirmed |
 | D060 | `I50` of a one-residue group is the value itself | documentation differs | `I50` of groups with one residue | confirmed, decided: the engine is intended |
-| D061 | `dHSG` has no effect: the water indices always use 9.4 A | implementation bug | `W(F)`, `Gw(F)`, `DGw` with `dHSG` other than 9.4 | confirmed, corrected in the R engine |
+| D061 | `dHSG` has no effect: the water indices always use 9.4 A | implementation bug | `W(F)`, `Gw(F)`, `DGw` with `dHSG` other than 9.4 | confirmed, corrected in the R engine (decided) |
 | D062 | Contacts between chains are ignored | undocumented (decided: allowed) | contact indices of multi-chain structures | from the source; corrected in the R engine |
 | D063 | Topological distance = difference of residue numbers | undocumented | contact indices of structures with missing residues or numbering gaps | confirmed |
 
@@ -470,7 +470,8 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Source:** help *W(F)*: W(F)_i = Σ_j δ^ng_ij δ^s_j N^w_j, with δ^ng_ij = 1 if residue j lies within 9.4 A of residue i and δ^s_j = 1 if j is superficial, "its accessible surface area is different than cero".
 - **Engine:** the distance is between C-alpha atoms, at most 9.4 A (between 9.3 and 9.5 A in the synthetic tests; the source compares with the literal 9.4 and ignores `dHSG`, D061), the residue itself included; "superficial" means an area above `area` % of the unfolded area (the complement of `INT`), and the factor applies to i as well: an internal residue gets W(F) = 0 and Gw(F) = 0. These rules reproduce `W(F)` (`N1`, `N2`, `MX`, `MN`, `V`) of 1UBQ, 1CSP and 1SHG exactly; synthetic two-residue structures fix the distance and the atom. `[S]`
 - **Corrected 2026-12-23:** the threshold is not `area`: it is a fixed 5 % (`ResidueUtility.Superficial`: area truncated to two decimals, above 0.05 times the unfolded area). The tests above ran at the default `area` 5. With `area` 25 or 75, the JAR's `W(F)` of 1UBQ stays 1479 while `wSp` and `INT`/`SUP` change. The distance is fixed too (D061). `[E]` (test-r-surface.R)
-- **Type:** undocumented (δ^s_i, the atom); documentation differs (the threshold: help "area different than zero", engine 5 %). **R engine:** the 4.0 rules, including the fixed 5 % since 2026-12-23 (it used `percent_area` before, which agreed with 4.0 only at the default). Which threshold is intended is for the author to decide.
+- **Type:** undocumented (δ^s_i, the atom); documentation differs (the threshold: help "area different than zero", engine 5 %). **R engine:** the 4.0 rules, including the fixed 5 % since 2026-12-23 (it used `percent_area` before, which agreed with 4.0 only at the default).
+- **Decision (2026-12-23):** the fixed 5 % threshold is intended (not `area`, not "area other than zero"), with the gate on residue i as in the engine. **R engine:** follows 4.0, without a switch; documented in `docs/tables/sm01-thermodynamic.Rmd`, with a note on the help.
 
 ### D044 - `Gc(F)` is not calculated
 - **Source:** help *Gc(F)*: Gc(F)_i = RT (N − 1) p_i ln p_i with the random-walk probability p_i of the C-alpha of residue i around the N-terminal one; 0 for the first residue.
@@ -594,6 +595,7 @@ K(engine) = (n - 1) / [(n - 2)(n - 3)] * [ n(n + 1) * sum(A_i^2) / A_n^2 - 3 (n 
 - **Engine:** `W(F)`, `Gw(F)` and `DGw` of 1UBQ are 1479, -1152.881 and -88.65619 for `dHSG` 7.6, 9.4 and 10.6. `[E]` (test-r-surface.R, JAR gated)
 - **Source code `[D]`:** `DescriptorTools.NumbNearSupHydroResidues` compares the C-alpha distance with the literal 9.4; `IndicesParameters.getdHSG()` is never called.
 - **Type:** implementation bug (a documented parameter without effect). **R engine:** uses `dHSG` (D061 applied): 1UBQ gives `W(F)` 999 at 7.6 and 1889 at 10.6. The two engines agree at the default 9.4.
+- **Decision (2026-12-23):** `dHSG` is used, as documented. Documented in `docs/tables/sm01-thermodynamic.Rmd`, with a note on the legacy engine.
 
 ### D062 - Contacts between chains are ignored
 - **Source:** help pages of the contact indices: contacts between residues i and j of the protein; chains are not mentioned.

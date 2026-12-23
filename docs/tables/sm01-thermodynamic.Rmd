@@ -1,0 +1,115 @@
+---
+title: "Table SM-1 (R engine). 3D thermodynamic indices"
+subtitle: "Counterpart of Table SM-1 of the supporting information of Ruiz-Blanco et al. (2015)"
+date: "Draft, 2026-12-23"
+output:
+  html_document:
+    css: tables.css
+    toc: true
+    mathjax: default
+---
+
+```{r setup, include = FALSE}
+source("_setup.R")
+ubq <- normalizePath(file.path("..", "..", "tests", "testthat", "fixtures", "1UBQ.pdb"))
+```
+
+The 3D thermodynamic indices estimate free-energy contributions of each
+residue in the folded structure. They need a structure (PDB input). This
+draft covers the water indices `W(F)`, `Gw(F)` and `DGw`; the other indices
+of Table SM-1 follow as their register entries are agreed (see the end of the
+page).
+
+All definitions are those of the R engine (`pdc_engine_r()`). Where the
+legacy engine (the ProtDCal JAR, versions 4.0 and 4.5) or its help pages say
+something else, a note says so. The identifiers (D043, ...) refer to the
+register `docs/ENGINE_DISCREPANCIES.md`.
+
+## Water molecules of the folded state: `W(F)`, `Gw(F)`, `DGw` (D043, D061)
+
+::: {.decision}
+**Decision (2026-12-23).** A residue counts as superficial for the water
+indices when its solvent-accessible area is above a fixed 5 % of its unfolded
+area, as in the legacy engine; the project parameter `area` does not apply.
+Neighbours are the residues within `dHSG` (default 9.4 Å), the documented
+parameter, which the legacy engine ignores.
+:::
+
+$N^w_j$ is the number of water molecules associated with a residue of type
+$j$ (zero for non-polar residues):
+
+```{r waters}
+md_table(data.frame(t(stats::setNames(pdc_water_count, pdc_aa3)), check.names = FALSE))
+```
+
+The waters near residue $i$ in the folded state sum $N^w_j$ over the
+superficial residues $j$ whose C$\alpha$ atom lies within `dHSG` of the
+C$\alpha$ of $i$, residue $i$ included:
+
+$$
+W(F)_i = \delta^s_i \sum_{j=1}^{N} \delta^{ng}_{ij} \, \delta^s_j \, N^w_j,
+\qquad
+G_w(F)_i = -RT \ln \frac{W(F)_i!}{\left(W(F)_i - N^w_i\right)!},
+\qquad
+\Delta G_{w,i} = k_w \left(G_w(F)_i - G_w(U)_i\right),
+$$
+
+with $\delta^{ng}_{ij} = 1$ if the C$\alpha$ atoms of $i$ and $j$ are at most
+`dHSG` apart, and $\delta^s_j = 1$ if residue $j$ is superficial: its area,
+truncated to two decimals, is above 5 % of its unfolded area (the residue
+areas of Table SM-4). An internal residue has $W(F)_i = 0$ and
+$G_w(F)_i = 0$. $RT$ = `r num(pdc_rt)` kJ/mol and $k_w$ = `r num(pdc_kw)`
+(D042, still to agree). $G_w(U)$ is the unfolded-state index of Table SM-2.
+
+The threshold of 5 % is not the parameter `area` (`percent_area`), which
+defines the groups `INT` and `SUP` and the index `wSp` (Table SM-11): the
+same structure can have residues in `INT5` that are superficial for the water
+indices only if `area` differs from 5.
+
+```{r example}
+tags <- c("W(F)_NO_PRT_N1", "Gw(F)_NO_PRT_N1", "DGw_NO_PRT_N1", "wSp(None)_NO_PRT_N1")
+run <- function(...) unlist(pdc_calculate(ubq, tags, settings = list(...))[1, tags])
+cases <- list(list(), list(percent_area = 25), list(percent_area = 75), list(dHSG = 7.6), list(dHSG = 10.6))
+x <- do.call(rbind, lapply(cases, function(s) do.call(run, s)))
+stopifnot(length(unique(x[1:3, 1])) == 1L, x[4, 1] < x[1, 1], x[5, 1] > x[1, 1])
+md_table(data.frame(
+  Settings = c("defaults (area 5, dHSG 9.4)", "area 25", "area 75", "dHSG 7.6", "dHSG 10.6"),
+  `W(F)` = x[, 1], `Gw(F)` = num(signif(x[, 2], 7)), DGw = num(signif(x[, 3], 7)), `wSp(None)` = x[, 4],
+  `Legacy W(F)` = rep("1479", 5), check.names = FALSE))
+```
+
+`N1` of 1UBQ. The water indices do not follow `area` (`wSp` does); they
+follow `dHSG`. The legacy engine gives 1479, −1152.881 and −88.65619 for
+`W(F)`, `Gw(F)` and `DGw` in every row. Its `wSp` is 61, 52 and 15 for
+`area` 5, 25 and 75: its residue areas are larger (D038), which moves
+residues across the higher thresholds.
+
+::: {.legacy}
+**Legacy engine.**
+
+- *Superficial residues (D043).* The help defines a superficial residue as
+  one whose "accessible surface area is different than zero" and applies the
+  condition to the neighbours $j$ only. The engine uses the fixed 5 % rule
+  above (`ResidueUtility.Superficial`, which truncates the area to two
+  decimals), and also requires residue $i$ to be superficial. The help does
+  not say that the distance is measured between C$\alpha$ atoms, nor that
+  residue $i$ is its own neighbour.
+- *`dHSG` (D061).* The help documents `dHSG` as the "distance cutoff for
+  HSG" (7.6-10.6 Å), but the engine compares the C$\alpha$ distance with the
+  literal 9.4 and never reads the parameter: `W(F)`, `Gw(F)` and `DGw` are
+  the same for any `dHSG`. The two engines agree at the default 9.4 Å.
+:::
+
+## Still to agree
+
+::: {.pending}
+$k_w$ of `DGw` (D042: 0.295857 in the engine, 0.459179 in the help);
+accessible areas (D038, D056) and the sign of `DA`, `DAnp` (D039);
+`Gc(F)` (D044, calculated by the R engine, to be documented); the constants of `DGel` and `DGLJ` (D045, D046).
+:::
+
+## Reference
+
+Ruiz-Blanco, Y.B., Paz, W., Green, J. and Marrero-Ponce, Y. (2015) ProtDCal:
+a program to compute general-purpose-numerical descriptors for sequences and
+3D-structures of proteins. *BMC Bioinformatics*, 16, 162.

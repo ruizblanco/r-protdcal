@@ -190,7 +190,8 @@ value of residues without a neighbour), D005 (KH: square root of the
 geometric mean of each segment), D006 (IB factor (N - 1)/2, the per-residue
 form of SM-10), D011 (`Ar` arithmetic, `M` harmonic), D015 (signed `N1`,
 `N3`), D035 (torsion classes: irregular is the complement of helix and sheet,
-weights over the two residues of the angle), D047 (lnFD divides by N - 1 - x, as in
+weights over the two residues of the angle), D043 (water indices: fixed 5 %
+surface threshold, gate on residue i), D047 (lnFD divides by N - 1 - x, as in
 SI Table SM-3) and D060 (I50 of one residue is its value) were decided as
 intended: the R engine keeps ProtDCal's behaviour without a switch, and
 asking for one is an error that says so. Two general rules decided by the author apply to all
@@ -200,7 +201,7 @@ author").
 Applied corrections cannot be switched off (`pdc_engine_r(c(D018 = FALSE))` is
 an error that points to the JAR engine). The decided corrections are
 documented table by table in `docs/tables/` (R Markdown counterparts of the
-SI tables, with notes on the legacy engine); SM-4, SM-6 to SM-11 are written, and SM-3 for the torsion classes. Open corrections are switched on with
+SI tables, with notes on the legacy engine); SM-4, SM-6 to SM-11 are written, SM-3 for contacts, `wCO` and the torsion classes, and SM-1 for the water indices. Open corrections are switched on with
 `pdc_engine_r(corrections = c(D039 = TRUE))`.
 
 D022 (decided): the R engine calculates every combination of index,
@@ -314,24 +315,21 @@ Summary of `ARCHITECTURE.md`:
 
 **Decided so far (2026-12-23)**: D001, D002, D003, D004, D005, D006, D007,
 D011, D013, D015, D016, D017, D018 (with `ECI` and `Pt`), D022, D024 (sign
-of the majority), D027, D028, D029, D030, D032, D033, D034, D035, D036, D040, D041,
-D047, D058, D060, D062,
+of the majority), D027, D028, D029, D030, D032, D033, D034, D035, D036, D040, D041, D043,
+D047, D058, D060, D061, D062,
 and the two general rules (register header);
 documented in `docs/tables/`.
 
 **Confirm the applied corrections**: D026 (`NA` for undefined), D044
-(`Gc(F)`), D050 (`wCLQ`), D052 (`wRWCO`), D061 (`dHSG` used for the water
-indices; the JAR ignores it). D032-D034, D040 and D041 (chain,
-secondary-structure and surface-group handling) are confirmed.
+(`Gc(F)`), D050 (`wCLQ`), D052 (`wRWCO`). D032-D034, D040, D041 and D061
+(chain, secondary-structure and surface-group handling; `dHSG`) are
+confirmed.
 
 **Decide the open correction**: D039 (sign of `DA`, `DAnp`). D063 (topological
 distance from residue numbers, as the JAR) is followed by the R engine.
 
 **Constants and formulas** where the help and the JAR disagree: D042 (kw),
-D045 (kel and the radius), D046 (kLJ), D043 (W(F) gate on residue i, and
-the surface threshold of the water indices: the help says area other than
-zero, the JAR uses a fixed 5 % whatever `area` is; the R engine follows the
-JAR since 2026-12-23), D051
+D045 (kel and the radius), D046 (kLJ), D051
 (local contacts), D049 (the intended formulas of `DGpack`, `DGHBd`, `ln(kf)`,
 and therefore `DGscr` and `DGfold`).
 

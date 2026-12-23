@@ -52,7 +52,7 @@ rendered (`Rscript docs/tables/render.R`, output in `docs/tables/_html`).
 
 | SI table | Subject | Document | Register entries to agree on |
 |---|---|---|---|
-| SM-1 | 3D thermodynamic indices (`HBd`, `W(F)`, `Gw(F)`, `Gs(F)`, `DGw`, `DGs`, `DGel`, `DGLJ`, `DGtor`, `Gc(F)`) | to do | D038, D039, D042-D046, D056, D061 |
+| SM-1 | 3D thermodynamic indices (`HBd`, `W(F)`, `Gw(F)`, `Gs(F)`, `DGw`, `DGs`, `DGel`, `DGLJ`, `DGtor`, `Gc(F)`) | [sm01-thermodynamic](sm01-thermodynamic.html) (water indices so far) | D043 decided (the legacy engine is intended); D061 decided (corrected); D038, D039, D042, D044-D046, D056 to do |
 | SM-2 | Thermodynamic indices of sequences | to do | none known; `W(U)`, `Gw(U)`, `Gs(U)` agree with the legacy engine |
 | SM-3 | Topographic indices (areas `A`, `Anp`; contact indices; torsion classes; `lnFD`; `wSp`, `wDHBd`) | [sm03-topographic](sm03-topographic.html) (contacts, `wCO`, torsion classes so far) | D035 decided (the legacy engine is intended); D036 decided (formula as the legacy engine, project runs corrected); D062 decided (corrected); D063 documented; D047 decided (the engine and the SI); D037-D039, D048, D050-D053, D059 to do |
 | SM-4 | Residue properties | [sm04-residue-properties](sm04-residue-properties.html) | D018, D013 decided |
