@@ -32,24 +32,22 @@ pdc_plan_strings <- function(value, name) {
   as.vector(value)
 }
 
+# A check shared with the R engine (R/core-input.R, R/core-request.R), its
+# refusal raised as a refusal of the plan.
+pdc_plan_shared <- function(expr) {
+  tryCatch(expr, protdcal_error = function(e) {
+    fields <- unclass(e)[setdiff(names(unclass(e)), c("message", "call"))]
+    do.call(pdc_plan_error, c(list(conditionMessage(e), class = setdiff(class(e), c("protdcal_error", "error", "condition"))),
+                              fields))
+  })
+}
+
+# Sequences are checked as for the R engine. Unique identifiers matter here
+# too: the engine would repeat the first record's numbers for each duplicate.
 pdc_plan_sequences <- function(sequences) {
-  ids <- names(sequences)
+  pdc_plan_shared(pdc_check_sequences(sequences))
   values <- pdc_plan_strings(sequences, "sequences")
-  if (is.null(ids) || anyNA(ids) || any(!grepl("^[!-~]([ -~]*[!-~])?\\z", ids, perl = TRUE, useBytes = TRUE))) {
-    pdc_plan_error("Protein identifiers must be nonblank printable ASCII without tabs or padding.",
-                   class = "protdcal_invalid_sequences")
-  }
-  if (anyDuplicated(ids)) {
-    # The engine would repeat the first record's numbers for each duplicate.
-    pdc_plan_error("Protein identifiers must be unique.", class = "protdcal_invalid_sequences",
-                   ids = unique(ids[duplicated(ids)]))
-  }
-  bad <- !grepl("^[ACDEFGHIKLMNPQRSTVWY]+\\z", values, perl = TRUE, useBytes = TRUE)
-  if (any(bad)) {
-    pdc_plan_error("Sequences may contain only the 20 standard uppercase residue letters.",
-                   class = "protdcal_invalid_sequences", ids = ids[bad])
-  }
-  stats::setNames(values, ids)
+  stats::setNames(values, names(sequences))
 }
 
 pdc_plan_custom_names <- function(resources) {
@@ -57,39 +55,44 @@ pdc_plan_custom_names <- function(resources) {
   sizes <- lengths(resources)
   if (length(names) != sum(sizes)) pdc_plan_error("Custom properties and groups must be named.")
   known <- tolower(c(pdc_registry()$id, names))
-  if (any(!grepl("^[A-Za-z0-9]{1,32}\\z", names, perl = TRUE)) ||
+  # The shared rule (R/core-request.R), then the JAR's own: names unique and
+  # different from every name it knows in any case, and no property name the
+  # engine would misread.
+  if (anyNA(names) || any(!pdc_custom_name_ok(names)) ||
       # An IDL run takes any index starting with a lowercase w for a weighted 3D
       # contact index and aborts at the first protein.
-      any(grepl("^[0-9w]", base::names(resources$properties))) ||
+      any(grepl("^w", base::names(resources$properties))) ||
       anyDuplicated(known[known %in% tolower(names)]) || any(grepl(pdc_reserved_names, tolower(names)))) {
-    pdc_plan_error(paste("Custom names must be unique, contain only ASCII letters and digits, and differ from",
-                         "every built-in name; property names cannot start with a digit or a lowercase w."),
+    pdc_plan_error(paste("Custom names must start with a letter, contain only ASCII letters and digits, be unique",
+                         "and differ from every name the JAR knows, in any case; property names cannot start",
+                         "with a lowercase w."),
                    class = "protdcal_invalid_resource", names = names)
   }
   invisible(NULL)
 }
 
-pdc_plan_property <- function(value) {
-  if (!is.numeric(value) || length(value) != 20L || any(!is.finite(value)) ||
-      !setequal(names(value), pdc_property_order)) {
-    pdc_plan_error("A custom property needs 20 finite values named by three-letter residue code.",
-                   class = "protdcal_invalid_resource")
-  }
+# Values are checked as for the R engine and stored in the engine's
+# positional order of three-letter codes.
+pdc_plan_property <- function(value, name) {
+  value <- pdc_plan_shared(pdc_check_property_values(value, name))
   # The engine drops residues with this value from every calculation.
   if (any(value == -9999)) {
     pdc_plan_error("A custom property cannot contain -9999, the engine's code for an undefined value.",
                    class = "protdcal_invalid_resource")
   }
-  value <- value[pdc_property_order]
-  stats::setNames(as.double(value), pdc_property_order)
+  stats::setNames(unname(value), pdc_aa3)[pdc_property_order]
 }
 
-pdc_plan_group <- function(value) {
-  if (is.data.frame(value)) value <- as.matrix(value)
-  if (!is.numeric(value) || !is.matrix(value) || ncol(value) != 2L || nrow(value) < 1L ||
-      any(!is.finite(value)) || any(value %% 1 != 0) || any(value < 1) || any(value > 1e6) ||
-      any(value[, 1L] > value[, 2L])) {
-    pdc_plan_error("A custom group needs a two-column matrix of sequence positions with from <= to.",
+# Ranges are checked as for the R engine; a plan takes them as a matrix only.
+# The engine needs them below a million and without overlaps.
+pdc_plan_group <- function(value, name) {
+  if (!is.matrix(value) && !is.data.frame(value)) {
+    pdc_plan_error(sprintf("Custom group `%s` needs a two-column matrix of sequence positions.", name),
+                   class = "protdcal_invalid_resource")
+  }
+  value <- pdc_plan_shared(pdc_check_group_ranges(value, name))
+  if (any(value > 1e6)) {
+    pdc_plan_error(sprintf("The positions of custom group `%s` must be below 1,000,000.", name),
                    class = "protdcal_invalid_resource")
   }
   value <- value[order(value[, 1L]), , drop = FALSE]
@@ -106,8 +109,9 @@ pdc_plan_resources <- function(properties, groups) {
   resources <- list(properties = properties, groups = groups)
   pdc_plan_custom_names(resources)
   # Rebuild from names and values so that no other attribute is carried along.
-  list(properties = stats::setNames(lapply(unname(properties), pdc_plan_property), as.character(names(properties))),
-       groups = stats::setNames(lapply(unname(groups), pdc_plan_group), as.character(names(groups))))
+  list(properties = stats::setNames(Map(pdc_plan_property, unname(properties), as.character(names(properties))),
+                                    as.character(names(properties))),
+       groups = stats::setNames(Map(pdc_plan_group, unname(groups), as.character(names(groups))), as.character(names(groups))))
 }
 
 # Raise the most specific error for a tag that is not on the allowlist.

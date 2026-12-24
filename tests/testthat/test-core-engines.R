@@ -241,3 +241,47 @@ test_that("the parser says which tags the JAR engine calculates, as its plan dec
     expect_identical(planned, parsed$jar[[i]], info = tags[[i]])
   }
 })
+
+test_that("both engines check sequences, property values and group ranges with the same rules", {
+  ns <- asNamespace("protdcal")
+  hyd <- stats::setNames(seq(0.5, 10, by = 0.5), pdc_aa1)
+  same_refusal <- function(shared, plan) {
+    a <- tryCatch(shared, protdcal_error = identity)
+    b <- tryCatch(plan, protdcal_error = identity)
+    expect_s3_class(a, "protdcal_error")
+    expect_s3_class(b, "protdcal_invalid_plan")
+    expect_identical(conditionMessage(b), conditionMessage(a))
+    expect_true(all(setdiff(class(a), "protdcal_error") %in% class(b)))
+    expect_identical(b$ids, a$ids)
+  }
+  for (bad in list(c(a = "MKX"), c(a = "mk"), c(a = "MK", a = "GG"), c("MK"), c(a = NA_character_),
+                   stats::setNames("MK", " a"))) {
+    same_refusal(ns$pdc_check_sequences(bad), ns$pdc_plan_sequences(bad))
+  }
+  for (bad in list(hyd[-1L], replace(hyd, 3L, NA), replace(hyd, 3L, Inf), unname(hyd),
+                   stats::setNames(hyd, c(pdc_aa1[-1L], "C")), as.character(hyd))) {
+    same_refusal(ns$pdc_check_property_values(bad, "Hyd"), ns$pdc_plan_property(bad, "Hyd"))
+  }
+  for (bad in list(cbind(3, 2), cbind(0, 2), cbind(1.5, 3), cbind(NA, 2), cbind(1, 2, 3),
+                   matrix(numeric(), ncol = 2L), data.frame(from = 4, to = 1))) {
+    same_refusal(ns$pdc_check_group_ranges(bad, "head"), ns$pdc_plan_group(bad, "head"))
+  }
+  # Good values give the same content; the plan stores properties in the
+  # engine's order of three-letter codes.
+  expect_identical(ns$pdc_check_sequences(c(a = "MKV")), c(a = "MKV"))
+  expect_identical(ns$pdc_plan_sequences(c(a = "MKV")), c(a = "MKV"))
+  three <- stats::setNames(rev(hyd), rev(ns$pdc_aa3))
+  r <- ns$pdc_check_property_values(three, "Hyd")
+  expect_identical(r, hyd)
+  p <- ns$pdc_plan_property(three, "Hyd")
+  expect_identical(unname(p), unname(hyd[match(names(p), ns$pdc_aa3)]))
+  ranges <- rbind(c(5, 6), c(1, 3))
+  expect_identical(ns$pdc_plan_group(ranges, "head"), ns$pdc_check_group_ranges(ranges, "head")[2:1, ])
+  # The JAR adds its own rules on top of the shared ones.
+  expect_error(ns$pdc_plan_property(replace(hyd, 1L, -9999), "Hyd"), "-9999", class = "protdcal_invalid_resource")
+  expect_identical(ns$pdc_check_property_values(replace(hyd, 1L, -9999), "Hyd")[[1L]], -9999)
+  expect_error(ns$pdc_plan_group(rbind(c(1, 5), c(5, 9)), "head"), "overlap", class = "protdcal_invalid_resource")
+  expect_error(ns$pdc_plan_group(cbind(1, 2e6), "head"), "1,000,000", class = "protdcal_invalid_resource")
+  expect_error(ns$pdc_plan_group(c(1, 3), "head"), "matrix", class = "protdcal_invalid_resource")
+  expect_identical(ns$pdc_check_group_ranges(c(1, 3), "head"), ns$pdc_check_group_ranges(cbind(1, 3), "head"))
+})

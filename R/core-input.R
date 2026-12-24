@@ -16,7 +16,7 @@ pdc_sequence_error <- function(message, ids = NULL) {
 }
 
 pdc_check_ids <- function(ids) {
-  if (is.null(ids) || anyNA(ids) || any(!grepl("^[!-~]([ -~]*[!-~])?\\z", ids, perl = TRUE))) {
+  if (is.null(ids) || anyNA(ids) || any(!grepl("^[!-~]([ -~]*[!-~])?\\z", ids, perl = TRUE, useBytes = TRUE))) {
     pdc_sequence_error("Protein identifiers must be non-empty printable ASCII text without tabs or surrounding spaces.")
   }
   if (anyDuplicated(ids)) {
@@ -25,17 +25,24 @@ pdc_check_ids <- function(ids) {
   invisible(ids)
 }
 
-# Named character vector of sequences -> list of proteins.
-pdc_proteins_from_sequences <- function(sequences) {
+# A named character vector of sequences, checked for both engines: unique
+# printable identifiers and the 20 standard residues in upper case.
+pdc_check_sequences <- function(sequences) {
   if (!is.character(sequences) || !length(sequences) || anyNA(sequences)) {
     pdc_sequence_error("Sequences must be a non-empty named character vector.")
   }
   pdc_check_ids(names(sequences))
-  bad <- !grepl("^[ACDEFGHIKLMNPQRSTVWY]+\\z", sequences, perl = TRUE)
+  bad <- !grepl("^[ACDEFGHIKLMNPQRSTVWY]+\\z", sequences, perl = TRUE, useBytes = TRUE)
   if (any(bad)) {
     pdc_sequence_error(paste("Sequences may contain only the 20 standard residues in upper case",
                              "(X, B, Z, U and lower case are not accepted)."), ids = names(sequences)[bad])
   }
+  invisible(sequences)
+}
+
+# Named character vector of sequences -> list of proteins.
+pdc_proteins_from_sequences <- function(sequences) {
+  pdc_check_sequences(sequences)
   proteins <- lapply(seq_along(sequences), function(i) {
     pdc_protein(names(sequences)[[i]], strsplit(sequences[[i]], "", fixed = TRUE)[[1L]])
   })

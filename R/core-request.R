@@ -15,23 +15,43 @@ pdc_check_custom_properties <- function(properties) {
   builtin <- c(pdc_index_catalog()$id, "None")
   out <- list()
   for (name in names(properties)) {
-    value <- properties[[name]]
     if (!pdc_custom_name_ok(name) || name %in% builtin) {
       pdc_abort(sprintf("Custom property name `%s` must start with a letter, contain only letters and digits, and differ from built-in names.", name),
                 class = "protdcal_invalid_resource", name = name)
     }
-    if (!is.numeric(value) || length(value) != 20L || any(!is.finite(value)) || is.null(names(value))) {
-      pdc_abort(sprintf("Custom property `%s` needs 20 finite values named by residue (one- or three-letter codes).", name),
-                class = "protdcal_invalid_resource", name = name)
-    }
-    key <- names(value)
-    if (all(key %in% pdc_aa3)) key <- pdc_aa1[match(key, pdc_aa3)]
-    if (!setequal(key, pdc_aa1)) {
-      pdc_abort(sprintf("Custom property `%s` must name each of the 20 residues once.", name), class = "protdcal_invalid_resource")
-    }
-    out[[name]] <- stats::setNames(as.double(value), key)[pdc_aa1]
+    out[[name]] <- pdc_check_property_values(properties[[name]], name)
   }
   out
+}
+
+# The values of one custom property, checked for both engines: 20 finite
+# numbers named by one- or three-letter residue codes, each residue once.
+# Returned in the order of pdc_aa1, named by one-letter codes.
+pdc_check_property_values <- function(value, name) {
+  if (!is.numeric(value) || length(value) != 20L || any(!is.finite(value)) || is.null(names(value))) {
+    pdc_abort(sprintf("Custom property `%s` needs 20 finite values named by residue (one- or three-letter codes).", name),
+              class = "protdcal_invalid_resource", name = name)
+  }
+  key <- names(value)
+  if (all(key %in% pdc_aa3)) key <- pdc_aa1[match(key, pdc_aa3)]
+  if (!setequal(key, pdc_aa1)) {
+    pdc_abort(sprintf("Custom property `%s` must name each of the 20 residues once.", name),
+              class = "protdcal_invalid_resource", name = name)
+  }
+  stats::setNames(as.double(value), key)[pdc_aa1]
+}
+
+# The ranges of one custom group, checked for both engines: (from, to)
+# positions with 1 <= from <= to, as a matrix, a data frame or c(from, to).
+pdc_check_group_ranges <- function(value, name) {
+  if (is.numeric(value) && is.null(dim(value)) && length(value) %% 2L == 0L) value <- matrix(value, ncol = 2L, byrow = TRUE)
+  if (is.data.frame(value)) value <- as.matrix(value)
+  if (!is.numeric(value) || !is.matrix(value) || ncol(value) != 2L || !nrow(value) || any(!is.finite(value)) ||
+      any(value %% 1 != 0) || any(value < 1) || any(value[, 1L] > value[, 2L])) {
+    pdc_abort(sprintf("Custom group `%s` needs ranges of positions (from, to), with 1 <= from <= to.", name),
+              class = "protdcal_invalid_resource", name = name)
+  }
+  matrix(as.integer(value), ncol = 2L, dimnames = list(NULL, c("from", "to")))
 }
 
 #' Read custom residue properties from a file
@@ -120,19 +140,11 @@ pdc_check_custom_groups <- function(groups) {
   reserved <- c(pdc_builtin_groups(), "INT", "SUP")
   out <- list()
   for (name in names(groups)) {
-    value <- groups[[name]]
     if (!pdc_custom_name_ok(name) || name %in% reserved) {
       pdc_abort(sprintf("Custom group name `%s` must start with a letter, contain only letters and digits, and differ from built-in groups.", name),
                 class = "protdcal_invalid_resource", name = name)
     }
-    if (is.numeric(value) && is.null(dim(value))) value <- matrix(value, ncol = 2L, byrow = TRUE)
-    if (is.data.frame(value)) value <- as.matrix(value)
-    if (!is.numeric(value) || ncol(value) != 2L || !nrow(value) || any(!is.finite(value)) ||
-        any(value %% 1 != 0) || any(value < 1) || any(value[, 1L] > value[, 2L])) {
-      pdc_abort(sprintf("Custom group `%s` needs ranges of positions (from, to), with 1 <= from <= to.", name),
-                class = "protdcal_invalid_resource", name = name)
-    }
-    out[[name]] <- matrix(as.integer(value), ncol = 2L, dimnames = list(NULL, c("from", "to")))
+    out[[name]] <- pdc_check_group_ranges(groups[[name]], name)
   }
   out
 }
