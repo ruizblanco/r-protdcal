@@ -1,4 +1,4 @@
-# Public sequence-only runner (checkpoint C04): a table is returned only after
+# Public sequence-only runner: a table is returned only after
 # the output has been reconciled with the plan (NATIVE_CONTRACT.md section 12).
 
 pdc_run_table <- "request/request_Prot.txt"

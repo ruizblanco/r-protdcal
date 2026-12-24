@@ -29,21 +29,11 @@
 .vscode/tasks.json
 
 # Local upstream/support material
-# The Java distribution and article PDFs are development references, not
-# R-package source or package build inputs.
-/ProtDCal_v4_Cluster/
+# The full ProtDCal 4.5 distribution (used by the tests) and article PDFs are
+# development references, not R-package source or package build inputs.
+# ProtDCal itself is distributed in the companion package protdcaljar.
 /ProtDCal_v4.5/
 /article/
-
-# ProtDCal generated calculations and temporary split workspaces
-ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Outputs/*
-!ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Outputs/.gitkeep
-ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Datasets/SPLIT/
-ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Projects/0/
-ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Projects/1/
-ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Projects/2/
-ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Projects/3/
-ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Projects/*_split/
 
 # Generated ProtDCal results and logs wherever they are written
 **/*_Prot.txt
@@ -60,8 +50,6 @@ ProtDCal_v4_Cluster/ProtDCal_v4_Cluster/Projects/*_split/
 /.local/
 /.tmp/
 /benchmarks/results/
-/artifacts/
-/workspaces/
 
 # Python tooling occasionally used for PDF/document analysis
 __pycache__/
@@ -73,6 +61,8 @@ venv/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Failure reports of testthat
 tests/testthat/_problems/
 
 # Rendered R engine tables (docs/tables/render.R)

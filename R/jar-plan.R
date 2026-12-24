@@ -1,4 +1,4 @@
-# Internal execution plan (checkpoint C03). A plan holds only validated, typed
+# Internal execution plan. A plan holds only validated, typed
 # values; every byte the engine reads is generated from it (R/jar-workspace.R).
 # Rules come from NATIVE_CONTRACT.md and apply to the characterized JAR only.
 

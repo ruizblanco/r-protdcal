@@ -1,4 +1,4 @@
-# Real-engine runs through the public runner (checkpoint C04).
+# Real-engine runs through the public runner.
 
 run_native <- function(sequences = c(alpha = "ACDE", "b|2 x" = "WWYK", one = "A"), ...) {
   env <- native_contract_environment()

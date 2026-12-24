@@ -1,9 +1,9 @@
 # ProtDCal in R: the R engine and the two-engine package
 
-Branch `feature/native-r-engine`. This report describes the R engine of the
-package as it stands, how it was validated against the original ProtDCal
-program, and how the two engines share the package. It is meant for the
-maintainers, to review the branch before it joins `dev`. User documentation
+This report describes the R engine of the package, how it was validated
+against the original ProtDCal program, and how the two engines share the
+package. It is meant for the maintainers; it was the basis of the review
+before the R engine joined `dev` (2026-12-24). User documentation
 is the descriptor reference in `docs/tables` (start at `index.Rmd`; every
 difference from ProtDCal 4 is on `legacy.Rmd`, "Moving from the legacy
 engine"). Questions still open with the ProtDCal author are in

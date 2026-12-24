@@ -1,4 +1,4 @@
-# Real-engine runs of internal execution plans (checkpoint C03).
+# Real-engine runs of internal execution plans.
 
 plan_fasta <- c(alpha = "ACDEFGHIKLMNPQRSTVWY", "b|2 x" = "AAAAAGGGGGWWYKRRMMMMLLLVVILNNQSTAA", one = "A", two = "AC",
                 three = "GPG")

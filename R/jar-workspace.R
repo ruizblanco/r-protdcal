@@ -1,4 +1,4 @@
-# Isolated workspace and bounded launch for a validated plan (checkpoint C03).
+# Isolated workspace and bounded launch for a validated plan.
 
 # Shortest decimal text that reads back as the same double.
 pdc_number_text <- function(x) {
@@ -138,7 +138,7 @@ pdc_remove_workspace <- function(root) {
 }
 
 # Run a plan and return the raw result. Nothing here says the numbers are
-# usable: the engine exits 0 on failure, and output reconciliation is C04.
+# usable: the engine exits 0 on failure, and output reconciliation follows in jar-run.R.
 pdc_execute_plan <- function(plan, launch = pdc_launch, parent = tempdir()) {
   plan <- pdc_validate_plan(plan)
   root <- tempfile("pdc-run-", tmpdir = parent)

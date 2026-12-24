@@ -1,8 +1,8 @@
 # Two engines, one wrapper: architecture and efficiency analysis
 
-Branch `feature/native-r-engine`. Written for the maintainers of the
-package. The author approved this layout and the migration of section 6 on
-2026-12-24.
+Written for the maintainers of the package. The author approved this layout
+and the migration of section 6 on 2026-12-24; the R engine joined `dev` the
+same day (step M1).
 
 The package maintains two engines for the long term: the R wrapper of the
 ProtDCal 4.5 JAR (the legacy engine, giving the values of ProtDCal 4) and the
@@ -36,9 +36,9 @@ steps to unify the two code paths.
   custom resources, sequence checks, tag parsing, catalogs, project and IDL
   files, project expansion and settings. The front end, chunking, parallel
   workers, request validation and result assembly are already shared.
-- **Recommendation:** merge the branch with this layout, then remove the
-  remaining duplicates in stages (section 6), each a small, separately tested
-  change, keeping `dev`'s fail-closed rules inside the JAR plugin.
+- **Migration:** after the merge, the remaining duplicates are removed in
+  stages (section 6), each a small, separately tested change, keeping `dev`'s
+  fail-closed rules inside the JAR plugin.
 
 ## 2. Layout
 
@@ -181,9 +181,9 @@ reserve 4 GB of heap. R engine workers hold only their chunk and the job.
 
 ## 4. Code sharing
 
-### 4.1 Already shared on the branch
+### 4.1 Shared since the merge
 
-| Part | On `dev` | On the branch |
+| Part | Before the merge | Since the merge |
 |---|---|---|
 | Front end, chunks, parallel workers | R engine only (`pdc_calculate()`), JAR none (`pdc_run()` single process) | `R/core-calculate.R` for both |
 | Request: tags or project, custom resources, settings | inside the R engine | `R/core-request.R`, validated once for both |
@@ -228,32 +228,26 @@ wrapper characterizes those tags.
    fail-closed: a tag runs on the JAR only if its output has been
    characterized. A shared catalog must keep the JAR's validation status per
    identifier; the shared grammar accepting a tag never means the JAR may run
-   it. The proof of concept keeps this: the plugin calls `dev`'s plan builder,
+   it. The JAR plugin keeps this: the plugin calls `dev`'s plan builder,
    so the allowlist is applied unchanged (tested: `Mw_AC2_PRT_N1` and residue
    groups with invariants other than `N1`-`N3` are refused before Java starts).
 3. **API churn.** `dev` has public functions with overlapping jobs
    (`pdc_run()`, `read_pdc_project()`, `read_pdc_idl()`, `pdc_catalog()`,
    `pdc_parse_tag()`). Unifying them changes a public interface; it should
    happen once, before the first release, not piecemeal.
-4. **Merge conflicts.** `dev`'s files were renamed on the branch. `dev` has no
-   commits since the branch point, so a merge is clean today. Later commits on
-   `dev` will follow the renames automatically, except `TESTING.md`
-   (moved to `docs/` and rewritten, 40 % similar): merge with
-   `git merge -X find-renames=30%` or apply `dev`'s changes to
-   `docs/TESTING.md` by hand.
-5. **Worker memory.** JAR workers multiply the JVM heap; the front end does
+4. **Worker memory.** JAR workers multiply the JVM heap; the front end does
    not yet limit `workers × memory_mb` against available memory (planned in
    step M8).
 
 ## 6. Approved migration
 
-Approved by the author on 2026-12-24. M1 is the merge of this branch into
-`dev`; M2-M8 follow on `dev`, before any fitting work. Each step is one
-commit with its tests; none changes a value.
+Approved by the author on 2026-12-24. M1, the merge of the R engine into
+`dev`, was done the same day; M2-M8 follow on `dev`, before any fitting
+work. Each step is one commit with its tests; none changes a value.
 
 | Step | Change | Saves |
 |---|---|---|
-| M1 | Merge the branch into `dev` with this layout (both engines, shared front end) | — |
+| M1 | Merge the R engine into `dev` with this layout (both engines, shared front end). Done 2026-12-24 | — |
 | M2 | One catalog: the R engine's grammar plus, per identifier, the JAR's evidence and validation status; `pdc_catalog()` gains a column per engine; `pdc_catalog_r()` removed | ~70 lines, one source of truth for identifiers |
 | M3 | One tag parser (`pdc_parse_descriptors()`), the JAR's IDL-form rules kept as a check inside the JAR plugin; `pdc_parse_tag()` becomes a thin alias or is removed | ~70 lines |
 | M4 | One project/IDL reader and writer (`pdc_project_read()` etc.), with `dev`'s strictness (the 4.0 dialect, unknown sections refused); `read_pdc_project()`/`read_pdc_idl()`/`write_pdc_idl()` removed or aliased | ~160 lines, one set of format tests |

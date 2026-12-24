@@ -1,4 +1,4 @@
-# C02: which parameters, tag suffixes and resource files determine sequence results.
+# Which parameters, tag suffixes and resource files determine sequence results.
 #
 # Observations of ONE characterized JAR on small FASTA fixtures (see
 # NATIVE_CONTRACT.md section 7). The numeric models below are written from the

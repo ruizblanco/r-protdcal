@@ -1,4 +1,4 @@
-# Output reconciliation without a real engine (checkpoint C04). Each case takes
+# Output reconciliation without a real engine. Each case takes
 # one complete, valid raw run and introduces a single defect.
 
 run_tags <- c("Mw_NO_PRT_N1", "HP_NO_PRT_N1", "Mw_NO_PRT_V")

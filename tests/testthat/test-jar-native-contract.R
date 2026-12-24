@@ -1,4 +1,4 @@
-# C01: native sequence execution contract.
+# The native sequence execution contract of the JAR.
 #
 # Every expectation below records an observation of ONE characterized JAR
 # (native_characterized_jar_sha256) on small FASTA fixtures. They are the

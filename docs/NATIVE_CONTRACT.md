@@ -1,4 +1,4 @@
-# Native sequence execution contract (checkpoints C01-C04)
+# Native sequence execution contract of the ProtDCal JAR
 
 **Scope.** Observed behavior of the ProtDCal 4.5 JAR (SHA-256 `ac3bb20911deeb4cce6b57026300e516cd4bed1e7526ed831a568c4e188e6a3c`), characterized first on ProtDCal 4.0 (SHA-256 `3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446`) and re-run in full on 4.5 (section 13), on Windows, OpenJDK 8, running **sequence-only FASTA** fixtures in `.proj` and `.idl` modes. Nothing here is a guarantee about other builds, platforms, structure (PDB) input, or scientific correctness. Statements in sections 1-5 are pinned by assertions in [tests/testthat/test-jar-native-contract.R](../tests/testthat/test-jar-native-contract.R) and those in sections 7-8 by [tests/testthat/test-jar-native-parameters.R](../tests/testthat/test-jar-native-parameters.R), except where marked untested or unknown; both files refuse to run (or are skipped if native integration is not *required*) when the JAR fingerprint differs. Re-characterize after any engine change.
 
@@ -61,7 +61,7 @@ Their *absence* does mean failure (section 12). Every scenario below exits **0**
 
 `-9999` (bare, no decimals) marks an undefined statistic (e.g. variance of one residue). `-0.000` and thousands separators (`280,925.953`) occur. Residue-type groups emit only `N1–N3` (earlier characterization). `decimals=0` yields integers such as `2,375` and `-0`. `NaN`, `Infinity`, empty and `NA` tokens were **not** observed in a 253-column × 4-protein probe; the reader keeps rejecting them.
 
-## 6. Requirements this places on the C03/C04 runner
+## 6. Requirements this places on the runner
 
 1. Validate and **pre-normalize** all inputs: ASCII identifiers without tab/leading/trailing space, **globally unique**, uppercase `ACDEFGHIKLMNPQRSTVWY` (plus the verified `X/U/B` decision), `.fasta` extension, no subdirectories, at least one record.
 2. Run in a **fresh isolated working directory** with the three resources and a **fresh output directory**; write IDL/project files itself (LF, no BOM, index-first tags with explicit bin suffixes, ES tags never adjacent to engine-undefined tags).
@@ -70,7 +70,7 @@ Their *absence* does mean failure (section 12). Every scenario below exits **0**
 4. Always pass `-Djava.awt.headless=true`, explicit `-p/-o` (or `-f/-i/-x/-o`), a bounded timeout and process-tree cleanup.
 5. Do not infer equivalence between project-order and IDL labels (`__` forms are not IDL tags).
 
-## 7. Parameters, modifiers and resources (checkpoint C02)
+## 7. Parameters, modifiers and resources
 
 Pinned by [tests/testthat/test-jar-native-parameters.R](../tests/testthat/test-jar-native-parameters.R). Same scope as above: sequence-only, one JAR, Windows.
 
@@ -84,7 +84,7 @@ Pinned by [tests/testthat/test-jar-native-parameters.R](../tests/testthat/test-j
 | `intervals` | only for a bare `MI`/`SI`/`TI` (refused by the package) | ignored; the project's `bins` value |
 | `k`, `subGraphNumber`, `windexID` | ignored: the tag carries them | ignored; the project's `K`, `SubG`, `windexID` |
 | `outputOrder` | ignored | ignored; options field 6 |
-| `t_cont`, `s_cont`, `n`, `percentArea`, `dHSG` | no effect on sequence tags (3D use untested, C07) | `parameter.cfg` ignored; effect of the project values untested |
+| `t_cont`, `s_cont`, `n`, `percentArea`, `dHSG` | no effect on sequence tags (3D use untested, section 10) | `parameter.cfg` ignored; effect of the project values untested |
 
 - The project header calls options fields 2 and 3 `harmonicMeanType,geometricMeanType`, but the engine applies field 2 to the **geometric** and field 3 to the **harmonic** mean. The engine does not read the names; the package writes the header in the corrected order (`geometricMeanType,harmonicMeanType`) and reads either (D002).
 - Zero policies: `0` skips zeros but still counts them; `1` gives `G = 0` and leaves `M` as in option 0 (the help says `-9999`); `2` removes zeros. An all-zero group gives `G = 0`, `M = -9999`. Out-of-range options are accepted silently and give 0.
@@ -94,7 +94,7 @@ Pinned by [tests/testthat/test-jar-native-parameters.R](../tests/testthat/test-j
 
 `MI<k>`, `SI<k>`, `TI<k>` really set the binning. With width `w = (max - min) / k`, values fall into left-closed bins `[min + i*w, min + (i+1)*w)`, so the **maximum occupies an extra bin (k + 1 bins)**, unlike the published k-bin formula. `TI = N * MI`, `SI = MI / log2(N)`.
 
-**Bin edges (resolved in C03):** the lower and upper edges both advance by repeated addition of `w` until the lower edge exceeds the maximum, so accumulated rounding decides edge cases. This rule was read in the class file and reproduces 11 built-in properties x 15 bin counts x 4 sequences ([test-jar-native-formulas.R](../tests/testthat/test-jar-native-formulas.R)).
+**Bin edges:** the lower and upper edges both advance by repeated addition of `w` until the lower edge exceeds the maximum, so accumulated rounding decides edge cases. This rule was read in the class file and reproduces 11 built-in properties x 15 bin counts x 4 sequences ([test-jar-native-formulas.R](../tests/testthat/test-jar-native-formulas.R)).
 
 Large counts: `MI1000000` works, `MI3000000000` becomes `MI300000000050` with zeros; the package accepts 1 to 10,000. Malformed counts: `MI050` becomes `MI50`; `MIx` becomes `MIx50` with zeros; `MI0` is accepted; **`MI-5` never terminates**. The package rejects all of them.
 
@@ -109,7 +109,7 @@ Large counts: `MI1000000` works, `MI3000000000` becomes `MI300000000050` with ze
 | 3 | `IB` | (N-1)/2 * sum over adjacent j of (S_i S_j)^(-1/2), with S_i = x_i + adjacent values |
 | 4 | `ES` | x_i + sum over j of (x_i - x_j) / (\|i-j\| + 1)^2; no parameter |
 
-The models were checked against `Mw` (all values positive). How `KH` and `IB` treat zero or negative values was **not** established (C05).
+The models were checked against `Mw` (all values positive). How `KH` and `IB` treat zero or negative values was **not** established (section 10).
 
 - `AC`, `GR`, `KH` without a parameter and `GV2` are dropped. `ES2`, `IB2`, `NO3`, `AC05`, `KH0` keep their label and return **zeros**; `GR0` returns `-9999`.
 - **Modifier overwrite.** An *undefined index* gives its modifier to the tag before it, whatever that tag was: `Mw_AC2_ALA_N1` then `Vm_NO_...` returns `Mw_NO_ALA_N1`; `Mw_NO_ALA_N1` then `Vm_ES_...` returns `Mw_ES_ALA_N1`. This generalizes the ES to NO case of section 3. Unknown groups, invariants and modifiers do not cause it. Why the engine does this is unknown.
@@ -145,17 +145,15 @@ For the sequence descriptors tested, a project's column labels (`outputOrder=tru
 - `IB` on two-residue proteins, and any modifier parameter of 0 or with leading zeros.
 - Labels from `outputOrder=false`, which are not IDL tags.
 - Any engine, Java or platform other than the recorded one, until compared.
-- All 3D descriptors: `t_cont`, `s_cont`, `n`, `percentArea` and `dHSG` do not appear in tags and are uncharacterized there (C07).
+- All 3D descriptors: `t_cont`, `s_cont`, `n`, `percentArea` and `dHSG` do not appear in tags and are uncharacterized there (section 10).
 
-### Additional runner requirements from C02
+### Additional runner requirements from the parameters and resources
 
 Enforce a hard timeout; generate `parameter.cfg`, `PropertyIndices.idx` and `groups.gdm` rather than copying user text; reject custom names that contain `_`, duplicate each other or match a built-in; check that every protein and every cell is present; and reject engine-undefined indices **before** launch, because they corrupt their neighbour.
 
-## 9. Package changes made in C01 and C02
+## 9. How the package's readers follow the contract
 
-`read_pdc_idl()`/`write_pdc_idl()` now reject group-first tags and bare `MI`/`SI`/`TI` (`protdcal_unsupported_tag_form`), and both configuration readers reject a leading UTF-8 BOM. The semantic helpers `pdc_parse_tag()`/`pdc_validate_idl_tags()` are unchanged and still parse those forms. The semantic parser also still accepts engine-undefined indices such as `Vm`; catching them is a runner responsibility.
-
-C02: `pdc_doctor(timeout = )` is documented in milliseconds but was passed to a library expecting seconds; it is now converted. `read_pdc_project()` maps options fields 2 and 3 to the geometric and harmonic settings the engine actually uses. The tag parser still accepts only `NO` and `ES`; adding `AC<k>`, `GR<k>`, `KH<m>` and `IB` is C05 work.
+`read_pdc_idl()`/`write_pdc_idl()` reject group-first tags and bare `MI`/`SI`/`TI` (`protdcal_unsupported_tag_form`), and both configuration readers reject a leading UTF-8 BOM. The semantic helpers `pdc_parse_tag()`/`pdc_validate_idl_tags()` parse those forms. The semantic parser accepts engine-undefined indices such as `Vm`; the plan refuses them (section 11). `pdc_doctor(timeout = )` is in milliseconds. `read_pdc_project()` maps options fields 2 and 3 to the geometric and harmonic settings the engine actually uses. The JAR runner accepts the modifiers `NO` and `ES`; the others (`AC<k>`, `GR<k>`, `KH<m>`, `IB`) are characterized in section 7.3 but not yet allowed.
 
 ## 10. Open questions about the JAR
 
@@ -164,7 +162,7 @@ C02: `pdc_doctor(timeout = )` is documented in milliseconds but was passed to a 
 - **Scale and platforms:** large inputs; whether the engine ever emits `NaN/Infinity`; non-Windows identifier encoding and file-listing order; `-v`.
 - **Structures:** meaning of boolean `datasetType` for PDB, structural input rules, 3D tags (all still blocked).
 
-## 11. Internal plan and workspace (checkpoint C03)
+## 11. Internal plan and workspace
 
 Implemented in [R/jar-plan.R](../R/jar-plan.R) and [R/jar-workspace.R](../R/jar-workspace.R); internal, not exported. Tested by [test-jar-plan.R](../tests/testthat/test-jar-plan.R) (no engine needed) and [test-jar-native-plan.R](../tests/testthat/test-jar-native-plan.R).
 
@@ -178,7 +176,7 @@ Implemented in [R/jar-plan.R](../R/jar-plan.R) and [R/jar-workspace.R](../R/jar-
 
 Further engine facts used: a header-only `PropertyIndices.idx` and a `groups.gdm` with only `FINISH` are valid; projects list built-in indices first, then custom ones, and keep the given order of indices, groups and invariants; custom values may use exponents; up to 15 decimals are accepted by the package.
 
-## 12. Output reconciliation (checkpoint C04)
+## 12. Output reconciliation
 
 Implemented in [R/jar-run.R](../R/jar-run.R), exported as `pdc_run()`. Tested by [test-jar-run.R](../tests/testthat/test-jar-run.R) (no engine needed) and [test-jar-native-run.R](../tests/testthat/test-jar-native-run.R).
 
@@ -189,7 +187,7 @@ New engine facts:
 - **In both cases the table keeps a clean beginning.** Rows are written one at a time, so the table alone looks valid.
 - **JVM that cannot start:** nonzero status, no output files.
 - **A successful run** writes exactly `<name>.log` (0 bytes) and `<name>_Prot.txt` (4.5: and `<name>_AA.txt`, section 13), nothing on stderr, and on stdout the configuration line, `N proteins will be processed....` and the banner. The table ends with `\r\n`.
-- Custom property names starting with a lowercase `w` abort IDL runs, and `-9999` as a property value is left out of the sums (D025, D026 in tables/legacy.Rmd). The plan of C03 accepted both; it now refuses them.
+- Custom property names starting with a lowercase `w` abort IDL runs, and `-9999` as a property value is left out of the sums (D025, D026 in tables/legacy.Rmd). The plan refuses both.
 - A calculated result of exactly -9999 cannot be told from an undefined value.
 
 Checks, in order; the first failure raises an error that carries the raw run and never a table:
