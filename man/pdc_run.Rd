@@ -7,7 +7,7 @@ Runs one isolated ProtDCal calculation on protein sequences and returns the
 table only if it is complete and exactly the one requested.
 }
 \usage{
-pdc_run(sequences, tags = NULL, project = NULL, engine, java = NULL,
+pdc_run(sequences, tags = NULL, project = NULL, engine = pdc_engine(), java = NULL,
         decimals = 3, geometric_zero = 0, harmonic_zero = 0,
         properties = list(), groups = list(), sentinel = "preserve",
         timeout = 600, memory_mb = 1024)
@@ -23,7 +23,8 @@ pdc_run(sequences, tags = NULL, project = NULL, engine, java = NULL,
   \code{modifier} (\code{"NO"} or \code{"ES"}; default \code{"NO"}) and
   \code{bins}, the bin count of \code{MI}, \code{SI} and \code{TI} (default
   50). Custom properties are listed after built-in indices.}
-\item{engine}{A \code{\link{pdc_engine}} object.}
+\item{engine}{A \code{\link{pdc_engine}} object; by default ProtDCal 4.5 from
+  the companion package \pkg{protdcaljar}.}
 \item{java}{Optional Java executable; by default \code{java} on the
   \code{PATH}.}
 \item{decimals}{Decimals of the output, 0 to 15, or -1 for unrounded values.}
@@ -32,7 +33,8 @@ pdc_run(sequences, tags = NULL, project = NULL, engine, java = NULL,
   0, zeros are skipped but counted; with 2, they are removed. With 1,
   \code{G} is 0 and \code{M} is as with 0.}
 \item{properties}{Named list of custom residue properties, each 20 finite
-  values named by three-letter residue code. Names cannot start with a digit
+  values named by three-letter residue code, or the paths of property files
+  (\code{\link{pdc_read_properties}}). Names cannot start with a digit
   or a lowercase w, and values cannot be -9999.}
 \item{groups}{Named list of custom groups, each a two-column matrix of
   sequence positions (from, to).}
@@ -43,8 +45,8 @@ pdc_run(sequences, tags = NULL, project = NULL, engine, java = NULL,
 }
 \details{
 \strong{Scope.} This first runner is deliberately limited: protein sequences
-only, one engine process, the characterized ProtDCal 4.0 JAR only (other files
-are refused by fingerprint), and the modifiers \code{NO} and \code{ES}. It was
+only, one engine process, the characterized ProtDCal 4.5 JAR only (other files,
+4.0 included, are refused by fingerprint), and the modifiers \code{NO} and \code{ES}. It was
 tested on Windows with OpenJDK 8. Structures, 3D descriptors, other modifiers,
 parallel execution and saved feature sets are not available. Weighting 3D
 topographic indices with residue properties is forbidden and always refused.
@@ -52,8 +54,11 @@ topographic indices with residue properties is forbidden and always refused.
 \strong{Checks.} ProtDCal can report success after it dropped, renamed or
 truncated results. A table is therefore returned only if the engine ended
 normally without any message on its error stream or in its log, wrote exactly
-the expected files, and the table has exactly the requested columns, proteins
-and order, with a valid number in every cell. Harmless Java warnings also
+the expected files (the protein table, the log and the residue table that
+ProtDCal 4.5 always writes, which must hold one row per residue), and the
+table has exactly the requested columns, proteins and order, with a valid
+number in every cell. The residue table must also have exactly the columns
+the request gives (see \code{residues} below). Harmless Java warnings also
 cause a refusal.
 
 \strong{Values are the engine's own.} Known defects are reproduced, not
@@ -64,11 +69,14 @@ sample excess kurtosis G2; the engine's value hardly reflects the shape of the
 distribution and changes with the order of residue types. The skewness
 \code{S} is (n - 1)/n times the published value, the standard sample skewness
 G1; it is still a valid measure of asymmetry. In addition, glutamine and glutamate values are
-exchanged in at least six properties (\code{IP}, \code{Pa}, \code{Pb},
-\code{Z1}, \code{Z2}, \code{Z3}); corrected values can be supplied as custom
+exchanged in seven properties (\code{IP}, \code{Pa}, \code{Pb},
+\code{Z1}, \code{Z2}, \code{Z3}, \code{ECI}; \code{DGel} uses \code{ECI}),
+and \code{Pt} matches none of the turn scales of its cited source;
+corrected values can be supplied as custom
 \code{properties}. The
-file \file{ENGINE_DISCREPANCIES.md} in the source repository gives the formulas
-actually implemented and all other known differences from the publication.
+page \file{docs/tables/legacy.Rmd} of the source repository ("Moving from the
+legacy engine") lists these and all other known differences from the
+publication and from the R engine.
 
 \strong{Undefined values.} The engine prints a calculated result of exactly
 -9999 in the same way as an undefined value; the two cannot be distinguished.
@@ -80,9 +88,17 @@ An object of class \code{protdcal_result}, a list with
 \item{raw_tokens}{Character matrix with the numbers as printed by the engine.}
 \item{sentinel_mask}{Logical matrix marking the cells with -9999.}
 \item{sentinel}{The policy used.}
+\item{residues}{Data frame of the residue values that ProtDCal 4.5 writes
+  beside the protein table: columns \code{id}, \code{position} and
+  \code{residue} (one-letter code), then one numeric column per index. With
+  \code{tags} (an IDL run) the values are unmodified and the columns are
+  named \code{<index>_NO}, whatever the modifier of the tags; with a
+  \code{project} they carry the project's modifier and are named
+  \code{<index>_<modifier>}. Each index appears once. -9999 follows
+  \code{sentinel}.}
 \item{provenance}{Package version, engine and Java fingerprints, request,
-  settings, custom resources, limits, SHA-256 of every generated input file and
-  of the output table, start time and duration. Sequences are not included,
+  settings, custom resources, limits, SHA-256 of every generated input file,
+  of the output table and of the residue table, start time and duration. Sequences are not included,
   only the hash of their file.}
 }
 \section{Warnings}{
@@ -112,7 +128,7 @@ and messages in its field \code{run}, together with one of:
 \code{\link{pdc_catalog}}}
 \examples{
 \dontrun{
-engine <- pdc_engine("path/to/ProtDCal.jar")
+engine <- pdc_engine()   # or pdc_engine("path/to/ProtDCal.jar")
 sequences <- c(protein1 = "ACDEFGHIK", protein2 = "MKWVTF")
 
 # Exact descriptors

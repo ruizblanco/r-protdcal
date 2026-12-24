@@ -32,6 +32,7 @@
 # The Java distribution and article PDFs are development references, not
 # R-package source or package build inputs.
 /ProtDCal_v4_Cluster/
+/ProtDCal_v4.5/
 /article/
 
 # ProtDCal generated calculations and temporary split workspaces
@@ -72,3 +73,7 @@ venv/
 .DS_Store
 Thumbs.db
 desktop.ini
+tests/testthat/_problems/
+
+# Rendered R engine tables (docs/tables/render.R)
+/docs/tables/_html/

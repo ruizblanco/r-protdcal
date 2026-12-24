@@ -8,12 +8,11 @@
 ^\.tmp$
 ^article$
 ^ProtDCal_v4_Cluster$
+^ProtDCal_v4\.5$
 ^environment\.yml$
-^R_PACKAGE_IMPLEMENTATION_PLAN\.md$
-^IMPLEMENTATION_STATUS\.md$
-^TESTING\.md$
+^docs$
 ^benchmarks$
 ^artifacts$
 ^workspaces$
-^NATIVE_CONTRACT\.md$
-^ENGINE_DISCREPANCIES\.md$
+^data-raw$
+^LICENSE\.md$

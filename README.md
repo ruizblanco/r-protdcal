@@ -1,78 +1,160 @@
 # r-protdcal
 
-Experimental R interface to ProtDCal. Development is in progress. A first,
-deliberately limited runner calculates sequence descriptors; 3D descriptors, a
-complete capability catalog, and inference-ready replay are not yet
-implemented.
+R interface to ProtDCal: numerical descriptors of protein sequences and 3D
+structures, ready to use as features in machine learning and QSAR models.
+Development is in progress.
 
 ```r
-engine <- pdc_engine("path/to/ProtDCal.jar")
+seqs <- c(protein1 = "ACDEFGHIK", protein2 = "MKTAYIAKQR")
+pdc_calculate(seqs, c("Mw_NO_PRT_N1", "HP_AC2_NPR_Ar"))            # R engine
+pdc_calculate("structures/", project = "exploration.proj", workers = 4)
+pdc_calculate(seqs, "Mw_NO_PRT_N1", engine = pdc_engine_jar())    # legacy engine
+x <- pdc_calculate(seqs, "HP_AC2_PRT_N1", residues = TRUE)            # with residue values
+pdc_residues(x)
+```
+
+## Installation
+
+protdcal installs from GitHub. Choose one of two installations.
+
+**R engine only.** The package alone computes every descriptor with the R
+engine. It needs neither Java nor the ProtDCal program, and does not
+install them.
+
+```r
+install.packages("remotes")
+remotes::install_github("ruizblanco/r-protdcal")
+```
+
+**Both engines.** To also reproduce feature sets computed with ProtDCal 4,
+add the legacy engine: install the companion package
+[protdcaljar](https://github.com/ruizblanco/protdcaljar), which contains
+ProtDCal 4.5, and Java 8 or later.
+
+```r
+install.packages("remotes")
+remotes::install_github("ruizblanco/r-protdcal")
+remotes::install_github("ruizblanco/protdcaljar")
+```
+
+protdcal finds Java on the system path; otherwise give its location with
+`pdc_engine_jar(java = "path/to/java")`. `pdc_doctor(pdc_engine())` checks
+the legacy engine: the program, its libraries and the Java version.
+protdcaljar can be added to an R-only installation at any time, and
+removed again; the R engine does not change.
+
+`pak::pak()` takes the same names (`pak::pak("ruizblanco/r-protdcal")`,
+`pak::pak("ruizblanco/protdcaljar")`) on macOS and Linux, and on Windows
+with [Rtools](https://cran.r-project.org/bin/windows/Rtools/) installed.
+Without Rtools, pak refuses on Windows to install packages from GitHub,
+even packages without compiled code such as these two; use remotes.
+
+## Two engines, one interface
+
+- **R engine** (`pdc_engine_r()`, the default): ProtDCal re-implemented in R.
+  No Java; sequences and structures, weighted 3D contact indices and the
+  project functions; proteins in parallel. It aims at performance,
+  consistency, reproducibility (every constant in one versioned file,
+  recorded with each result) and complete documentation. Where ProtDCal 4
+  computes something other than its documentation, the R engine computes
+  the documented quantity, so some values differ from ProtDCal 4 by design.
+  Undefined values are `NA`.
+- **JAR engine** (`pdc_engine_jar()`, the legacy engine): the original
+  ProtDCal 4.5 program, distributed in the companion package
+  [protdcaljar](https://github.com/ruizblanco/protdcaljar), run through the
+  package's JAR wrapper, to reproduce
+  feature sets computed with ProtDCal 4. Sequences only, and only
+  descriptors whose JAR output has been characterized; values are never
+  changed.
+
+Both engines take the same request (descriptor tags or a project, custom
+properties and groups, settings) and return the same kind of table. On
+request (`residues = TRUE`) they also return the residue values behind the
+descriptors: the R engine after the modifier, the JAR engine as ProtDCal 4.5
+writes them (unmodified). Projects
+(`.proj`) are built with `pdc_project()` or `pdc_project_template()` and
+read, written and converted to `.idl` with `pdc_project_read()`,
+`pdc_project_write()` and `pdc_project_to_idl()`.
+
+## Documentation
+
+- `?pdc_calculate`, `?pdc_engine_r`, `?pdc_project`: the functions.
+- `docs/tables/`: the descriptor reference, one page per table of the
+  ProtDCal supporting information, with the formula and meaning of every
+  descriptor and advice for building feature sets. Start at
+  `docs/tables/index.Rmd`; `docs/tables/legacy.Rmd` lists what changes when
+  moving from ProtDCal 4. Render with `Rscript docs/tables/render.R`.
+- `docs/R_ENGINE_REPORT.md`: the R engine and its validation against
+  ProtDCal; `docs/ARCHITECTURE.md`: the two-engine layout and its costs;
+  `docs/TESTING.md`: the test suite and its baseline;
+  `docs/NATIVE_CONTRACT.md`: the observed behaviour of the ProtDCal JAR that
+  the JAR wrapper relies on; `docs/ENGINE_DISCREPANCIES.md`: questions still
+  open with the ProtDCal author.
+
+## JAR engine and wrapper
+
+The JAR wrapper can also be used directly:
+
+```r
+engine <- pdc_engine()      # ProtDCal 4.5 from protdcaljar; or pdc_engine("path/to/ProtDCal.jar")
 result <- pdc_run(c(protein1 = "ACDEFGHIK"), tags = "Mw_NO_PRT_N1", engine = engine)
 result$data
+result$residues
 ```
 
 `pdc_run()` accepts exact tags or a combination of indices, groups and
-invariants. It works with the characterized ProtDCal 4.0 JAR only, was tested
-on Windows only, and returns a table only if it is complete and exactly the one
-requested. See `?pdc_run` for its scope, checks and errors.
-
-The current catalog and native configuration readers cover a limited set of
-documented identifiers. They retain unverified status and reject unknown or
-ambiguous inputs. Residue-property weighting of 3D topographic indices is
-forbidden; 3D topographic tags are not yet accepted because the engine's unit
-weight syntax has not been verified. This is a temporary validation limitation,
-not an intended exclusion of unweighted 3D indices.
-
-The isolated development dependencies are listed in `environment.yml`.
-ProtDCal and the reference articles are not bundled in the R package. See
-`R_PACKAGE_IMPLEMENTATION_PLAN.md` for the staged implementation plan and
-the required scientific and engine verification work.
-
-For the current checkpoint, blockers and exact next action, start with
-`IMPLEMENTATION_STATUS.md`; consult `TESTING.md` for the test baseline.
-`ENGINE_DISCREPANCIES.md` lists where the engine differs from its paper and
-help, including defects in some published descriptors.
+invariants. It works with the characterized ProtDCal 4.5 JAR only (4.0 gives
+the same values), was tested on Windows only, and returns a table only if it
+is complete and exactly the one requested. See `?pdc_run` for its scope,
+checks and errors. Its catalog covers the documented identifiers whose JAR
+output has been characterized and rejects unknown or ambiguous inputs; 3D
+indices are not run through the JAR.
 
 `pdc_engine()` records an external JAR location; `pdc_doctor()` checks the
-JAR manifest, its declared class-path files, configuration resources, SHA-256
-fingerprints, and the Java version. It does not execute the JAR. A successful
-diagnostic does not establish engine compatibility or numerical correctness.
+JAR manifest, its declared class-path files, configuration resources,
+SHA-256 fingerprints and the Java version. It does not execute the JAR, and
+a successful diagnostic does not establish numerical correctness.
 
-## Native integration tests
+The JAR engine needs only these files of the ProtDCal 4.5 distribution, in
+its layout: `ProtDCal.jar`, the two libraries that command-line runs load
+(`lib/cdk-1-5-10.jar` and `lib/Jama-1.0.2.jar`), and `parameter.cfg`,
+`groups.gdm` and `PropertyIndices.idx`, which `pdc_doctor()` checks (each run
+generates its own copies). The other eight libraries named in the JAR's
+manifest serve only the graphical interface; the results are byte-identical
+without them, and they are fingerprinted when present. The companion package
+protdcaljar ships exactly these six files. For development, the full
+distribution in `ProtDCal_v4.5/` (git-ignored) also provides the example
+structures of `Datasets/Pdb_Protein_Format`, used by tests and benchmarks,
+and `Help/pages`, used by the documentation.
 
-The test suite includes small, synthetic FASTA calculations using both native
-project and IDL modes. Each test copies the external engine and its declared
-dependencies into a disposable workspace; the original installation is not
-used as a working directory. Expected values include hand-calculated sequence
-properties, and the same descriptor is compared between the two native modes.
+## Development
 
-Set `PROTDCAL_TEST_JAR` to an external installation's JAR and
-`PROTDCAL_TEST_JAVA` to a Java executable to enable these tests. Set
-`PROTDCAL_TEST_REQUIRED=true` in engine-enabled CI to fail instead of skipping
-when either variable is missing. This validates only the exercised build and
-fixtures, not every descriptor or platform. The native output observed for a
-large value contains a thousands separator (for example `2,375.000`); a future
-reader must explicitly handle locale and ambiguity. `read_pdc_protein_output()`
-now supports explicit `us` and `plain` numeric styles, exact ordered schema
-checks, and raw-token preservation. It preserves `-9999` by default; optional
-conversion to `NA` also retains a sentinel mask. Parsing an output file is not
-approval to execute its descriptors.
+The isolated development dependencies are listed in `environment.yml`.
 
-Runtime testing of the locally supplied v4.0 JAR found that `Vm`, `Anp`, and
-`At` are listed in help material but are reported by that JAR as undefined;
-they remain visible in the catalog with that observation attached; support in
-other builds and configurations has not been resolved. The same tests found that
-residue-type groups produce only `N1`, `N2`, and `N3` columns for
-unmodified built-in properties, while property
-and whole-protein groups produced the full cataloged invariant set in the test
-fixture. This observed group/invariant boundary is covered by regression tests;
-do not assume it applies to other ProtDCal builds without retesting.
+The test suite includes synthetic FASTA calculations with the real JAR in
+both project and IDL modes. Each test copies the engine and its declared
+dependencies into a disposable workspace; the original installation is never
+used as a working directory. Set `PROTDCAL_TEST_JAR` to the JAR and
+`PROTDCAL_TEST_JAVA` to a Java executable to enable these tests (without
+`PROTDCAL_TEST_JAR` the JAR of protdcaljar is used, if installed), and
+`PROTDCAL_TEST_REQUIRED=true` in engine-enabled CI to fail instead of
+skipping when either is missing. These tests validate the exercised build
+and fixtures, not every descriptor or platform; `docs/TESTING.md` gives the
+details and the current baseline.
 
-The tested FASTA matrix also omitted `Gw(U)` columns for `ALA`, `CYS`, `GLY`,
-`ILE`, `LEU`, `MET`, `PHE`, `PRO`, `VAL`, `ALR`, and `UFR`. These 11 pairs are
-listed as observed omissions in the compatibility catalog. Their general cause
-and behavior for other inputs remain unverified, so they are not globally rejected.
-The test suite separately executes all remaining sequence-index/group pairs at
-`N1`, the tested group/invariant availability matrix for `Mw`, and exercises 73,416 semantic
-tag combinations (both tag orders) from the current catalog. These results are
-specific to the tested JAR fingerprint and fixtures.
+`read_pdc_protein_output()` reads the JAR's output tables with explicit `us`
+and `plain` numeric styles, exact ordered schema checks and raw-token
+preservation; it keeps `-9999` by default, and optional conversion to `NA`
+retains a sentinel mask.
+
+## License
+
+The package is released under the MIT license (`LICENSE.md`), copyright
+Bruno Ruiz-Blanco, with the agreement of all authors of ProtDCal. The MIT
+license covers the whole package: the R engine, the JAR wrapper, the
+residue tables and the documentation. The package's R dependencies are
+distributed under licenses compatible with it (MIT, BSD, GPL). ProtDCal 4.5,
+used by the JAR engine, is distributed in the companion package protdcaljar,
+also under the MIT license; the two Java libraries it ships keep their own
+licenses (CDK under the LGPL, with the libraries it bundles; JAMA in the
+public domain).

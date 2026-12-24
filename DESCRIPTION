@@ -1,28 +1,45 @@
 Package: protdcal
 Type: Package
-Title: Safe R Interface to ProtDCal Protein Descriptors
+Title: Protein Descriptors from Sequences and Structures with ProtDCal
 Version: 0.0.0.9000
-Authors@R: person("Bruno", "Ruiz-Blanco", email = "ybruizblanco@gmail.com", role = c("aut", "cre"))
-Description: Provides a validated, reproducible R interface to ProtDCal protein
-    descriptor calculations. The package is designed to support combinatorial
-    exploration and inference-ready exact descriptor specifications while
-    excluding residue-property weighting of three-dimensional topographic
-    indices.
+Authors@R: person("Bruno", "Ruiz-Blanco", email = "ybruizblanco@gmail.com",
+    role = c("aut", "cre", "cph"))
+Description: Calculates the protein descriptors of ProtDCal (Ruiz-Blanco et
+    al. 2015) <doi:10.1186/s12859-015-0586-0> from sequences (FASTA) and
+    three-dimensional structures (PDB): residue properties, thermodynamic
+    indices, topographic indices and weighted contact indices, modified along
+    the chain, summed over residue groups and aggregated into protein-level
+    invariants. Two engines share one interface. The R engine needs no Java,
+    applies the documented corrections to the original program, calculates
+    weighted three-dimensional indices, accepts custom residue properties and
+    groups, returns residue-level values on request and runs samples in
+    parallel. The legacy engine runs the original ProtDCal 4.5 Java program,
+    distributed in the companion package 'protdcaljar', and reproduces the
+    values of ProtDCal 4. Project
+    files (.proj) describe combinatorial explorations of descriptors and
+    descriptor lists (.idl) fix an exact feature set for inference.
 License: MIT + file LICENSE
+Depends:
+    R (>= 4.1.0)
 Encoding: UTF-8
-Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.2
 Imports:
     digest,
-    processx
+    parallel,
+    processx,
+    stats,
+    utils,
+    yaml
 Suggests:
-    covr,
-    devtools,
+    pkgload,
+    protdcaljar,
     testthat (>= 3.0.0),
-    yaml,
+    withr,
     zip
 Config/testthat/edition: 3
 Config/testthat/parallel: true
-SystemRequirements: Java (ProtDCal-compatible runtime), Perl (optional legacy parallel runner)
+SystemRequirements: Java 8 or later, only for the legacy engine
+    (pdc_engine_jar()), which runs ProtDCal 4.5 from the companion package
+    'protdcaljar'; the R engine needs neither.
+Remotes: ruizblanco/protdcaljar
 URL: https://github.com/ruizblanco/r-protdcal
 BugReports: https://github.com/ruizblanco/r-protdcal/issues

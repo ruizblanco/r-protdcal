@@ -1,0 +1,165 @@
+\name{pdc_calculate}
+\alias{pdc_calculate}
+\alias{pdc_residues}
+\alias{pdc_catalog_r}
+\alias{pdc_parse_descriptors}
+\alias{pdc_read_fasta}
+\alias{pdc_read_pdb}
+\title{Calculate ProtDCal descriptors}
+\description{
+\code{pdc_calculate()} calculates ProtDCal descriptors of protein sequences
+and structures, ready to use as a feature table: one row per protein, one
+column per descriptor. By default it uses the package's own R engine (see
+\code{\link{pdc_engine_r}}), which needs no Java; the original ProtDCal 4.5
+program can be used instead to reproduce feature sets computed with it. Both
+engines take the same request and give the same kind of result. Proteins can
+be calculated in parallel; each worker calculates all descriptors of its
+share of the proteins. On request, the residue values behind the
+descriptors are returned as well.
+}
+\usage{
+pdc_calculate(x, descriptors = NULL, project = NULL, engine = pdc_engine_r(),
+              properties = list(), groups = list(), settings = list(),
+              workers = 1L, cluster = NULL, drop_trivial = FALSE,
+              residues = FALSE)
+
+pdc_residues(x)
+
+pdc_catalog_r(type = c("index", "modifier", "group", "invariant", "weight"))
+
+pdc_parse_descriptors(tags, properties = character(), groups = character())
+
+pdc_read_fasta(paths)
+
+pdc_read_pdb(paths)
+}
+\arguments{
+\item{x}{Proteins: a named character vector of sequences (the 20 standard
+  uppercase residue letters), paths of FASTA or PDB files, or directories
+  containing them. For \code{pdc_residues()}: a result of
+  \code{pdc_calculate()} calculated with \code{residues = TRUE}.}
+\item{descriptors}{Character vector of descriptor tags
+  \code{INDEX_MODIFIER_GROUP_INVARIANT}, for example
+  \code{"Mw_AC2_NPR_MI50"} or \code{"wNc(HP)_NO_PRT_Ar"}. Supply either
+  \code{descriptors} or \code{project}.}
+\item{project}{A project (see \code{\link{pdc_project}}) or the path of a
+  \code{.proj} file. Its descriptors, custom properties, groups and settings
+  are used; explicit arguments take precedence. Its functions (\code{DGfold},
+  \code{DGwat}, \code{DGconf}, \code{DGpack}, \code{ln(kf)}, \code{DGscr},
+  \code{DGHBd}), free-energy and folding-rate models built from the energy
+  indices, are calculated for structures and appended as columns after the
+  descriptors; they are undefined for sequences. Their fitted weights are 1
+  (and added constants 0) until refitted, so they are sums of their terms
+  (\code{\link{pdc_constants}}).}
+\item{engine}{The calculation engine: \code{pdc_engine_r()} (the default,
+  or \code{"r"}) or \code{pdc_engine_jar()} (or \code{"jar"}: ProtDCal 4.5
+  from the companion package \pkg{protdcaljar}); an engine description from
+  \code{\link{pdc_engine}} is taken as the JAR engine. See
+  \code{\link{pdc_engine_r}}.}
+\item{properties}{Custom residue properties: a named list of 20 finite
+  values each, named by one- or three-letter residue codes, or the paths of
+  property files (\code{\link{pdc_read_properties}}). Names start with a
+  letter and contain only letters and digits.}
+\item{groups}{Named list of custom groups: two-column matrices (or vectors
+  \code{c(from, to)}) of sequence positions.}
+\item{settings}{Named list of settings: \code{geometric_zero} and
+  \code{harmonic_zero} (0, 1 or 2: treatment of zeros in \code{G} and
+  \code{M}; with the R engine zeros are skipped and, with 0 and 1, counted
+  in the group size, with 2 not counted; 1 is an alias of 0 there), and for structures \code{t_cont}, \code{s_cont},
+  \code{percent_area} (\code{wSp}; \code{INT} and \code{SUP} carry their own
+  threshold in tags), \code{dHSG} (water indices; their surface rule is a fixed
+  5\%) and \code{n}.}
+\item{workers}{Number of parallel worker processes. The R engine splits the
+  proteins into four chunks per worker; the JAR engine into one per worker,
+  since each chunk starts Java.}
+\item{cluster}{Optional cluster from \code{parallel::makeCluster()}, used
+  instead of \code{workers}.}
+\item{drop_trivial}{\code{TRUE} removes the columns that carry no
+  information about these proteins: without any defined value, or with all
+  defined values equal (see \code{\link{pdc_trivial_columns}}, which also
+  explains why this depends on the proteins calculated together). Their
+  names are kept in the attribute \code{trivial}.}
+\item{residues}{\code{TRUE} also returns the residue values, in the
+  attribute \code{residues}; read them with \code{pdc_residues()}.}
+\item{type}{Catalog part to list.}
+\item{tags}{Descriptor tags to parse.}
+\item{paths}{File or directory paths.}
+}
+\details{
+\strong{Descriptors.} A tag \code{INDEX_MODIFIER_GROUP_INVARIANT} names a
+residue-level index (a property such as \code{HP}, or a structural index such
+as \code{wNc} or \code{DGel}), an optional modifier that mixes each residue's
+value with those of its neighbours in the sequence (\code{AC}, \code{GR},
+\code{KH}, \code{ES}, \code{IB}; \code{NO} for none), the group of residues
+it is aggregated over (the whole protein \code{PRT}, a residue type, a
+property class, a secondary-structure class, the surface or core
+\code{SUP<p>}, \code{INT<p>}, or a custom group) and the invariant that
+aggregates it (norms, means, statistics, information content).
+\code{pdc_catalog_r()} lists every part. Every combination is calculated; a
+column without information for the proteins at hand can be removed with
+\code{drop_trivial = TRUE}.
+
+\strong{Structures.} The R engine calculates every structure index and
+group, and allows weighted contact indices such as \code{wNc(HP)}. Accessible
+areas are computed from the atoms of the file (hydrogens of the file left
+out, one amide hydrogen per residue placed with ProtDCal's template). The unfolded state used by
+\code{DA}, \code{DAnp}, the surface groups and the water indices is the
+state of maximum exposure of each residue in an extended chain, so the
+folded minus unfolded area is never positive. Modifiers act on each chain of
+a structure separately. A modifier that cannot be applied to a residue (no
+neighbour at the distance, a chain shorter than the operator, a zero
+denominator) returns the residue's unmodified value.
+
+\strong{Residue values.} Every descriptor aggregates residue values over a
+group. With \code{residues = TRUE} the values themselves are returned, one
+row per residue of every protein, in input order: the columns \code{id},
+\code{chain}, \code{position} (1 to the number of residues of the
+protein), \code{number} and \code{icode} (residue number and insertion code
+of a PDB file; \code{NA} and empty for sequences) and \code{residue}
+(one-letter code), then one column per index and modifier of the request,
+named \code{INDEX_MODIFIER} as in the tags (for example \code{HP_AC2} or
+\code{wNc(HP)_NO}). The R engine gives the values after the modifier, so
+that the sum of \code{HP_AC2} over the residues of a protein is its
+\code{HP_AC2_PRT_N1}. They serve to inspect a descriptor residue by
+residue, to map it on a structure, or as features of residue-level models.
+Project functions have no residue values. The JAR engine returns the residue
+table of ProtDCal 4.5: unmodified values, one column \code{INDEX_NO} per
+index.
+
+\strong{Relation to ProtDCal 4.} The definitions are those documented in the
+descriptor reference of the package sources (\file{docs/tables}), which also
+lists where the original program computes something else: for example the
+exchanged GLN/GLU values of several property scales, the skewness and
+kurtosis, the doubled residues of chains not named A, and the accessible
+areas. Most descriptors agree with the legacy engine to a relative
+difference of 1e-9. The JAR engine calculates sequences only, and only the
+descriptors of the JAR wrapper's allowlist (\code{\link{pdc_run}}); it
+refuses anything else before starting Java.
+}
+\value{
+\code{pdc_calculate()}: a data frame with column \code{id} and one column per
+descriptor in the requested order (then one per project function), and the
+attribute \code{engine}: a list naming the engine (\code{"r"} or
+\code{"jar"}) with its provenance: for the R engine the package version and
+the version and SHA-256 of its constants file, for the JAR engine the fingerprints of the JAR and of Java and of each run's input
+and output. Undefined values are \code{NA} with either engine. With
+\code{drop_trivial = TRUE}, the attribute \code{trivial} names the columns
+removed. With \code{residues = TRUE}, the attribute \code{residues} holds
+the residue values (see Details), which \code{pdc_residues()} returns.
+\code{pdc_catalog_r()}: a data frame of
+identifiers. \code{pdc_parse_descriptors()}: a data frame with one row per tag
+and its parts. \code{pdc_read_fasta()}: a named character vector.
+}
+\examples{
+seqs <- c(p1 = "MKTAYIAKQRQISFVKSHFSRQ", p2 = "GSHMLEDPV")
+pdc_calculate(seqs, c("Mw_NO_PRT_N1", "HP_AC2_NPR_Ar", "Z1_NO_PRT_K"))
+# A range past the last residue keeps the residues up to the end.
+pdc_calculate(seqs, "Mw_NO_tail_N1", groups = list(tail = c(18, 25)))
+# The residue values behind the descriptors, after the modifier.
+x <- pdc_calculate(seqs, c("HP_NO_PRT_N1", "HP_AC2_PRT_N1"), residues = TRUE)
+head(pdc_residues(x))
+\dontrun{
+pdc_calculate(seqs, "Mw_NO_PRT_N1", engine = pdc_engine_jar(),
+              workers = 2)
+}
+}

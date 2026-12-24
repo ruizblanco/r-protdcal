@@ -1,0 +1,231 @@
+# Engines as plugins of pdc_calculate(): the shared front end, the R engine
+# and the JAR engine through the same interface.
+
+engine_seqs <- c(alpha = "MKTAYIAKQRQISFVKSHFSRQ", beta = "ACDEFGHIKLMNPQRSTVWY", gamma = "GSHMLEDPV",
+                 delta = "WWYKAC", epsilon = "PPGLLKVHHEEDA")
+
+# A test engine: each value is the protein's number of residues times the
+# column number. Its methods are registered for this file only.
+register_test_engine <- function(run = NULL) {
+  ns <- asNamespace("protdcal")
+  registerS3method("pdc_plugin_prepare", "pdc_engine_test", function(engine, request, proteins) {
+    list(columns = length(request$tags) + length(request$functions))
+  }, envir = ns)
+  registerS3method("pdc_plugin_run", "pdc_engine_test", if (is.null(run)) function(engine, job, proteins) {
+    sizes <- vapply(proteins, function(p) length(p$residues), numeric(1))
+    structure(outer(sizes, seq_len(job$columns)), provenance = list(n = length(proteins)))
+  } else run, envir = ns)
+  registerS3method("pdc_plugin_chunks", "pdc_engine_test", function(engine, workers, proteins) 3L, envir = ns)
+  structure(list(), class = c("pdc_engine_test", "pdc_engine"))
+}
+
+test_that("the front end resolves engines and keeps the order of proteins and columns", {
+  expect_s3_class(pdc_as_engine("r"), "pdc_engine_r")
+  expect_s3_class(pdc_as_engine("R"), "pdc_engine_r")
+  local({
+    local_mocked_bindings(pdc_bundled_jar = function(...) "/opt/protdcaljar/java/ProtDCal.jar")
+    jar <- pdc_as_engine("jar")
+    expect_s3_class(jar, "pdc_engine_jar")
+    expect_match(jar$jar, "protdcaljar/java/ProtDCal.jar$")
+    expect_match(pdc_engine()$jar, "protdcaljar/java/ProtDCal.jar$")
+    expect_match(pdc_engine_jar(timeout = 5L)$jar, "protdcaljar/java/ProtDCal.jar$")
+  })
+  expect_error(pdc_bundled_jar(""), "remotes::install_github\\(\"ruizblanco/protdcaljar\"\\)", class = "protdcal_missing_engine")
+  expect_error(pdc_bundled_jar(""), "pak::pak\\(\"ruizblanco/protdcaljar\"\\)", class = "protdcal_missing_engine")
+  expect_error(pdc_as_engine(42), "must be", class = "protdcal_invalid_argument")
+  expect_s3_class(pdc_as_engine(pdc_engine("ProtDCal.jar")), "pdc_engine_jar")
+  expect_output(print(pdc_engine_r()), "constants from r-engine.yml")
+
+  engine <- register_test_engine()
+  tags <- c("Mw_NO_PRT_N1", "HP_NO_PRT_Ar", "Mw_NO_NPR_V")
+  # Chunks are made only for parallel runs, and workers cannot see methods
+  # registered in a test; the order of chunks is checked here directly.
+  chunks <- pdc_chunks(pdc_as_proteins(engine_seqs), 3L)
+  expect_identical(unlist(chunks), seq_along(engine_seqs))
+  expect_length(chunks, 3L)
+  got <- pdc_calculate(engine_seqs, tags, engine = engine)
+  expect_identical(names(got), c("id", tags))
+  expect_identical(got$id, names(engine_seqs))
+  expect_equal(unname(as.matrix(got[, -1L])), outer(nchar(engine_seqs, "chars"), 1:3), ignore_attr = TRUE)
+  # Default description, and the chunks' provenance reaches describe().
+  expect_identical(attr(got, "engine"), list(engine = "pdc_engine_test"))
+
+  bad <- register_test_engine(function(engine, job, proteins) matrix(1, length(proteins), 1L))
+  expect_error(pdc_calculate(engine_seqs, tags, engine = bad), "wrong shape", class = "protdcal_engine_error")
+  inf <- register_test_engine(function(engine, job, proteins) matrix(c(Inf, NaN, -Inf), length(proteins), job$columns))
+  expect_true(all(is.na(unlist(pdc_calculate(engine_seqs, tags, engine = inf)[, -1L]))))
+  expect_error(pdc_calculate(engine_seqs, tags, workers = 0), class = "protdcal_invalid_argument")
+  expect_error(pdc_calculate(engine_seqs, tags, workers = 1.5), class = "protdcal_invalid_argument")
+})
+
+test_that("the R engine records its version and constants", {
+  got <- pdc_calculate(engine_seqs, "Mw_AC12_PRT_N1", engine = pdc_engine_r())
+  info <- attr(got, "engine")
+  expect_identical(info$engine, "r")
+  expect_identical(info$constants, pdc_constants_provenance())
+  expect_identical(pdc_calculate(engine_seqs, "Mw_NO_PRT_N1", engine = "r")[, 2L],
+                   pdc_calculate(engine_seqs, "Mw_NO_PRT_N1")[, 2L])
+})
+
+# Descriptors on the JAR wrapper's allowlist that no correction changes.
+engine_shared_tags <- c("Mw_NO_PRT_N1", "Mw_NO_PRT_Ar", "HP_NO_NPR_Ar", "HP_ES_PRT_N1", "Gw(U)_NO_PLR_V",
+                        "Mw_NO_AHR_G", "HP_ES_BSR_N2", "Mw_NO_ALA_N1", "HP_NO_PRT_RA", "Mw_ES_NPR_Q2")
+
+test_that("the JAR engine runs through the shared front end without changing the wrapper's values", {
+  env <- native_contract_environment()
+  jar <- pdc_engine_jar(env$jar, java = env$java)
+  expect_output(print(jar), "ProtDCal 4.5")
+  got <- pdc_calculate(engine_seqs, engine_shared_tags, engine = jar)
+  # The adapter returns exactly what the wrapper returns, -9999 as NA.
+  direct <- pdc_run(engine_seqs, engine_shared_tags, engine = pdc_engine(env$jar), java = env$java, decimals = -1,
+                    sentinel = "na")
+  expect_identical(got$id, direct$data$FASTA_NAME)
+  expect_identical(unname(as.list(got[, -1L])), unname(as.list(direct$data[, -1L])))
+  info <- attr(got, "engine")
+  expect_identical(info$engine, "jar")
+  expect_identical(unname(info$fingerprint$files[["ProtDCal.jar"]]), native_characterized_jar_sha256)
+  expect_length(info$runs, 1L)
+  # The same request, with the R engine: where no correction applies, values agree.
+  r <- pdc_calculate(engine_seqs, engine_shared_tags)
+  for (tag in engine_shared_tags) expect_equal(r[[tag]], got[[tag]], tolerance = 1e-9, info = tag)
+  # Parallel workers: one Java run per worker, the values of the serial run.
+  parallel <- pdc_calculate(engine_seqs, engine_shared_tags, engine = jar, workers = 2)
+  expect_identical(parallel[, -1L], got[, -1L])
+  expect_length(attr(parallel, "engine")$runs, 2L)
+})
+
+test_that("residue values come with their modifier from the R engine, in input order, also with workers", {
+  tags <- c("HP_NO_PRT_N1", "HP_AC2_PRT_N1", "Mw_ES_NPR_MX", "HP_NO_NPR_N1")
+  got <- pdc_calculate(engine_seqs, tags, residues = TRUE)
+  res <- pdc_residues(got)
+  expect_identical(names(res), c("id", "chain", "position", "number", "icode", "residue", "HP_NO", "HP_AC2", "Mw_ES"))
+  expect_identical(res$id, rep(names(engine_seqs), nchar(engine_seqs)))
+  expect_identical(res$residue, unlist(strsplit(engine_seqs, ""), use.names = FALSE))
+  expect_identical(res$position, unlist(lapply(nchar(engine_seqs), seq_len), use.names = FALSE))
+  expect_true(all(is.na(res$number)))
+  # The group sums of the protein table are sums of the residue columns.
+  expect_equal(as.vector(tapply(res$HP_AC2, factor(res$id, names(engine_seqs)), sum)), got$HP_AC2_PRT_N1, tolerance = 1e-12)
+  expect_equal(res$HP_NO, pdc_residue_properties$HP[match(res$residue, pdc_aa1)])
+  # The protein table is unchanged; workers give the same residue table.
+  expect_identical(got[, -1L], pdc_calculate(engine_seqs, tags)[, -1L], ignore_attr = TRUE)
+  expect_identical(pdc_residues(pdc_calculate(engine_seqs, tags, residues = TRUE, workers = 2)), res)
+  expect_error(pdc_residues(pdc_calculate(engine_seqs, tags)), "residues = TRUE", class = "protdcal_invalid_argument")
+  expect_error(pdc_calculate(engine_seqs, tags, residues = NA), class = "protdcal_invalid_argument")
+  # Structures: PDB numbers, and the residue share of DGconf sums to DGconf.
+  ubq <- testthat::test_path("fixtures", "1UBQ.pdb")
+  s <- pdc_calculate(ubq, project = pdc_project(c("DGc(F)", "A"), functions = "DGconf", input = "pdb"), residues = TRUE)
+  sr <- pdc_residues(s)
+  expect_identical(sr$number, 1:76)
+  expect_identical(sr$chain, rep("A", 76L))
+  expect_equal(sum(sr[["DGc(F)_NO"]]), s$DGconf, tolerance = 1e-12)
+  expect_false("DGconf" %in% names(sr))
+})
+
+test_that("the JAR engine returns its residue table: unmodified values, one column per index", {
+  env <- native_contract_environment()
+  jar <- pdc_engine_jar(env$jar, java = env$java)
+  tags <- c("HP_NO_PRT_N1", "HP_ES_PRT_N1", "Mw_NO_NPR_MX", "Z1_ES_PRT_N2")
+  got <- pdc_calculate(engine_seqs, tags, engine = jar, residues = TRUE)
+  res <- pdc_residues(got)
+  expect_identical(names(res), c("id", "chain", "position", "number", "icode", "residue", "HP_NO", "Mw_NO", "Z1_NO"))
+  expect_identical(res$id, rep(names(engine_seqs), nchar(engine_seqs)))
+  r <- pdc_residues(pdc_calculate(engine_seqs, c("HP_NO_PRT_N1", "Mw_NO_PRT_N1", "Z1_NO_PRT_N1"), residues = TRUE))
+  for (column in c("HP_NO", "Mw_NO")) expect_equal(res[[column]], r[[column]], tolerance = 1e-9, info = column)
+  # Z1 of Gln is corrected in the R engine (the JAR gives it the value of Glu).
+  qe <- res$residue %in% c("Q", "E")
+  expect_equal(res$Z1_NO[!qe], r$Z1_NO[!qe], tolerance = 1e-9)
+  expect_identical(unique(res$Z1_NO[res$residue == "Q"]), 3.08)
+  expect_identical(pdc_residues(pdc_calculate(engine_seqs, tags, engine = jar, residues = TRUE, workers = 2)), res)
+  # pdc_run() returns the table as the engine writes it.
+  direct <- pdc_run(engine_seqs, tags, engine = pdc_engine(env$jar), java = env$java)
+  expect_identical(names(direct$residues), c("id", "position", "residue", "HP_NO", "Mw_NO", "Z1_NO"))
+})
+
+test_that("the JAR engine takes custom resources and settings from the shared request", {
+  env <- native_contract_environment()
+  jar <- pdc_engine_jar(env$jar, java = env$java)
+  hyd <- stats::setNames(seq(0.5, 10, by = 0.5), pdc_aa1)
+  groups <- list(head = rbind(c(1, 3), c(5, 6)))
+  tags <- c("Hyd_NO_PRT_N1", "Hyd_NO_head_Ar", "Mw_NO_head_N1", "HP_NO_PRT_G", "HP_NO_PRT_M")
+  for (settings in list(list(), list(geometric_zero = 1L, harmonic_zero = 2L))) {
+    a <- pdc_calculate(engine_seqs, tags, engine = jar, properties = list(Hyd = hyd), groups = groups, settings = settings)
+    b <- pdc_calculate(engine_seqs, tags, properties = list(Hyd = hyd), groups = groups, settings = settings)
+    for (tag in setdiff(tags, "HP_NO_PRT_G")) expect_equal(a[[tag]], b[[tag]], tolerance = 1e-9, info = paste(tag, length(settings)))
+    # D024: the same magnitude; the R engine's sign is that of the majority of the values.
+    expect_equal(abs(a$HP_NO_PRT_G), abs(b$HP_NO_PRT_G), tolerance = 1e-9)
+    majority <- vapply(engine_seqs, function(x) {
+      v <- pdc_residue_properties$HP[match(strsplit(x, "")[[1L]], pdc_aa1)]
+      if (sum(v < 0) > sum(v > 0)) -1 else 1
+    }, numeric(1))
+    expect_identical(unname(sign(b$HP_NO_PRT_G)), unname(majority))
+  }
+  # A project gives the same request.
+  project <- pdc_project(indices = c("Mw", "HP"), groups = c("PRT", "NPR"), invariants = c("N1", "Ar"))
+  p <- pdc_calculate(engine_seqs, project = project, engine = jar)
+  expect_identical(names(p)[-1L], pdc_project_descriptors(project))
+})
+
+test_that("the JAR engine refuses what it cannot calculate, before starting Java", {
+  env <- native_contract_environment()
+  jar <- pdc_engine_jar(env$jar, java = env$java)
+  structure_path <- testthat::test_path("fixtures", "1UBQ.pdb")
+  expect_error(pdc_calculate(structure_path, "Mw_NO_PRT_N1", engine = jar), "sequences only",
+               class = "protdcal_engine_unsupported")
+  expect_error(pdc_calculate(engine_seqs, "wNc(HP)_NO_PRT_N1", engine = jar), "sequences only",
+               class = "protdcal_engine_unsupported")
+  expect_error(pdc_calculate(engine_seqs, "Mw_NO_HEX_N1", engine = jar), class = "protdcal_engine_unsupported")
+  project <- pdc_project(indices = "Mw", groups = "PRT", invariants = "N1", functions = "DGfold")
+  expect_error(pdc_calculate(engine_seqs, project = project, engine = jar), "project functions",
+               class = "protdcal_engine_unsupported")
+  # The wrapper's allowlist stays in force: descriptors whose JAR output is not
+  # characterized are refused.
+  expect_error(pdc_calculate(engine_seqs, "Mw_AC2_PRT_N1", engine = jar), class = "protdcal_error")
+  expect_error(pdc_calculate(engine_seqs, "Mw_NO_ALA_Ar", engine = jar), class = "protdcal_unsupported_descriptor")
+  expect_error(pdc_calculate(engine_seqs, "Mw_NO_PRT_N1", engine = jar, properties = list(w1 = stats::setNames(rep(1, 20), pdc_aa1))),
+               class = "protdcal_invalid_resource")
+  # Names the JAR defines for itself stay refused by the JAR engine (D023).
+  expect_error(pdc_calculate(engine_seqs, "Mw_NO_PRT_N1", engine = jar, properties = list(Fuk = stats::setNames(rep(1, 20), pdc_aa1))),
+               class = "protdcal_invalid_resource")
+})
+
+test_that("the JAR engine warns once about its kurtosis, also with workers", {
+  env <- native_contract_environment()
+  jar <- pdc_engine_jar(env$jar, java = env$java)
+  warnings <- 0L
+  withCallingHandlers(pdc_calculate(engine_seqs, c("Mw_NO_PRT_K", "HP_NO_PRT_K"), engine = jar, workers = 2),
+                      protdcal_kurtosis_warning = function(w) {
+                        warnings <<- warnings + 1L
+                        invokeRestart("muffleWarning")
+                      })
+  expect_identical(warnings, 1L)
+  expect_silent(pdc_calculate(engine_seqs, "Mw_NO_PRT_K"))
+})
+
+test_that("trivial columns are found and dropped on request (D022 in the R engine)", {
+  x <- data.frame(id = c("a", "b", "c"), none = NA_real_, constant = 71, near = 0.31 * c(1, 1 + 1e-15, 1),
+                  partly = c(5, NA, 5), single = c(NA, 2, NA), varies = c(1, 2, NA), zero = 0)
+  expect_identical(pdc_trivial_columns(x), c("none", "constant", "near", "partly", "single", "zero"))
+  expect_identical(pdc_trivial_columns(x, tolerance = 0), c("none", "constant", "partly", "single", "zero"))
+  # One protein: only columns without any defined value.
+  expect_warning(one <- pdc_trivial_columns(x[1, ]), class = "protdcal_trivial_warning")
+  expect_identical(one, c("none", "single"))
+  # pdc_run(): -9999 marks undefined values.
+  legacy <- structure(list(data = data.frame(FASTA_NAME = c("a", "b"), u = c(-9999, -9999), v = c(1, 2), w = c(-9999, 3)),
+                           sentinel_mask = cbind(u = c(TRUE, TRUE), v = c(FALSE, FALSE), w = c(TRUE, FALSE))),
+                      class = "protdcal_result")
+  expect_identical(pdc_trivial_columns(legacy), c("u", "w"))
+  expect_error(pdc_trivial_columns(list()), class = "protdcal_invalid_argument")
+  expect_error(pdc_trivial_columns(x, tolerance = -1), class = "protdcal_invalid_argument")
+
+  # Every combination is calculated; drop_trivial removes the constant and empty ones.
+  seqs <- c(a = "AAC", b = "AACC", c = "ACCC")
+  tags <- c("Mw_NO_PRT_N1", "Mw_NO_ALA_N1", "Mw_NO_ALA_Ar", "Mw_NO_ALA_V", "Mw_NO_TRP_N1", "Mw_NO_ALA_I50")
+  all <- pdc_calculate(seqs, tags)
+  expect_identical(names(all), c("id", tags))
+  got <- pdc_calculate(seqs, tags, drop_trivial = TRUE)
+  expect_identical(names(got), c("id", "Mw_NO_PRT_N1", "Mw_NO_ALA_N1", "Mw_NO_ALA_I50"))
+  expect_identical(attr(got, "trivial"), c("Mw_NO_ALA_Ar", "Mw_NO_ALA_V", "Mw_NO_TRP_N1"))
+  expect_identical(attr(got, "engine"), attr(all, "engine"))
+  expect_identical(got[, -1L], all[, names(got)[-1L]])
+  expect_error(pdc_calculate(seqs, tags, drop_trivial = NA), class = "protdcal_invalid_argument")
+})

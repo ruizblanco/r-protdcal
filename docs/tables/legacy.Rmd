@@ -1,0 +1,219 @@
+---
+title: "Moving from the legacy engine"
+subtitle: "How the R engine relates to ProtDCal 4, and what changes in a feature set"
+output:
+  html_document:
+    css: tables.css
+    toc: true
+    mathjax: default
+---
+
+```{r setup, include = FALSE}
+source("_setup.R")
+```
+
+The protdcal package offers two engines behind one function,
+`pdc_calculate()`:
+
+- the **R engine** (`pdc_engine_r()`, the default), written in R;
+- the **legacy engine** (`pdc_engine_jar()`), the original ProtDCal 4
+  program (the Java JAR, versions 4.0 and 4.5, which give identical values),
+  run through the package's JAR wrapper. ProtDCal 4.5 is distributed in the
+  companion package protdcaljar (`remotes::install_github("ruizblanco/protdcaljar")`); the
+  legacy engine also needs Java.
+
+The R engine is more than a port of the Java code. It was written to be
+fast (no Java, proteins in parallel), consistent (one definition per
+descriptor, the same for sequences, structures and projects), reproducible
+(values that do not depend on the order of the residues or on where a
+structure lies in space; every constant in one versioned file) and fully
+documented (the pages of this reference). Re-implementing ProtDCal from its
+publications and checking every value against the original program brought
+to light places where the program computes something other than its
+documentation, or something that is not physically meaningful. In those
+places the R engine computes the documented, physically consistent
+quantity, so **differences from ProtDCal 4 are expected and intended**.
+Everywhere else the two engines agree.
+
+This page lists the differences, so that you can judge their effect on a
+feature set and on models trained with ProtDCal 4 descriptors. The
+identifiers in the column *Ref.* are stable reference keys, used in the
+comments, tests and benchmarks of the package.
+
+## How much changes
+
+- **Most descriptors are unchanged.** In the package's parity benchmark
+  (`benchmarks/parity-r-engine.R`: 172,368 values of sequences and six
+  example structures of ProtDCal), 99.91 % of the 97,253 values to which no
+  difference below applies agree to a relative $10^{-9}$ or better; the rest
+  are dispersions (`CV`, `DE`) of groups whose values are all equal, where
+  ProtDCal returns rounding noise instead of 0. Where no row below applies,
+  the residue properties, norms, means, the modifiers `AC`, `ES` and `KH`,
+  the contact indices, `wCO`, the torsion classes, `HBd`, `lnFD` and
+  `DGconf` agree.
+- **Some descriptors change by a known factor** and can be converted: the
+  skewness `S` (factor $N/(N-1)$), and `DGLJ`, `DGel`, `DGtor` and `DGw`
+  (the legacy fitted constants, see the table).
+- **Some change in meaning** and must be recalculated: the kurtosis `K`, the
+  areas and everything built on them (`A`, `DA`, `DAnp`, `INT`, `SUP`,
+  `wSp`, `Gs(F)`, `DGs`, `Gs(U)`, the project functions), the property scales
+  with GLN and GLU values, and structures with chains not named A.
+
+Models trained on legacy descriptors are best retrained on R engine
+descriptors. To reproduce a legacy feature set exactly, compute it with
+`pdc_engine_jar()` (sequences), or, for a property scale, pass the legacy
+column as a custom property to the R engine. Custom properties kept in
+ProtDCal's own file, `PropertyIndices.idx`, are read as they are by
+`pdc_read_properties()` ([custom properties](sm04-residue-properties.html#custom-properties)).
+
+## Values that differ
+
+### Residue properties
+
+| Descriptors | R engine | Legacy engine | Ref. |
+|---|---|---|---|
+| `IP`, `Pa`, `Pb`, `Z1`-`Z3`, `ECI`, and `DGel` through `ECI` | GLN and GLU values as in the original sources | GLN and GLU values exchanged (also in the SI and help) | D018 |
+| `Pt` | Levitt's scale LEVM780103 | a column of unknown source (13 residues differ by 0.01-0.02) | D018 |
+
+### Invariants
+
+| Descriptors | R engine | Legacy engine | Ref. |
+|---|---|---|---|
+| `S` | standard sample skewness $G_1$ | $G_1 (N-1)/N$; convert with $N/(N-1)$ | D016 |
+| `K` | standard sample excess kurtosis $G_2$ | not a kurtosis: sums squared running totals, grows as about $N^2/3$ and depends on the order of the residues | D017 |
+| `K`, `S` of very large groups | exact | 32-bit overflow from 1,293 (`K`) and 46,342 (`S`) residues | D027 |
+| `MI`, `TI`, `SI` | exactly $K$ bins, maximum in the last | the maximum gets a bin $K + 1$ of its own | D001 |
+| `G`, `M` with zeros | undefined (`NA`) only for an empty or all-zero group; option 1 is an alias of option 0 | `G` = 0 for an all-zero group, and with option 1 for any group with a zero | D003 |
+| `G` of signed values | sign of the majority of the non-zero values | sign of the product (parity of the number of negative values) | D024 |
+| every invariant | undefined results are `NA` | -9999, which a real result can also take | D026 |
+
+### Modifiers
+
+| Descriptors | R engine | Legacy engine | Ref. |
+|---|---|---|---|
+| `GR` | applied whenever a residue has neighbours | not applied when the neighbours sum to exactly 1 | D028 |
+| `IB` next to zero values | a residue with a zero sum keeps its value (0) | a zero sum counts as 1; asymmetric at the chain ends | D029 |
+| `KH<m>`, `IB` on short chains | `KH` keeps the unmodified values below $m$ residues; `IB` follows its formula from two residues | `KH` gives 0 in IDL runs; `IB` loses proteins of two or three residues | D007 |
+| every modifier on multi-chain structures | each chain modified separately | IDL runs lose the structure (`KH` gives 0) | D058 |
+
+### Groups
+
+| Descriptors | R engine | Legacy engine | Ref. |
+|---|---|---|---|
+| custom groups with a range past the last residue | the range keeps its residues up to the end | the whole range is ignored | D030 |
+| `PRT`, residue-type and property groups of chains not named A | every residue counted once | every residue counted twice | D032 |
+| `HEX`, `SHT`, `TRN`, `RCL` of chains with a blank identifier | records read | every record rejected; all residues in `RCL` | D033 |
+| `HEX`, `SHT`, `TRN` with overlapping records | each residue once | once per record | D034 |
+| `SUP<p>` in IDL runs | the superficial residues | the internal residues | D040 |
+| several `INT<p>`/`SUP<p>` thresholds in one run | each tag its own threshold | all tags of a kind share one group | D041 |
+| residue-type groups with unmodified properties | every invariant calculated; trivial columns removed on request | only `N1`-`N3` written | D022 |
+
+### Surface and hydrogen bonds
+
+| Descriptors | R engine | Legacy engine | Ref. |
+|---|---|---|---|
+| `A`, and everything built on areas | every atom buries its neighbours | the first atom of every 9.4 Å grid box buries nothing: areas 6-10 % too large, changing when the structure is moved | D038 |
+| `DA`, `DAnp`, `INT`, `SUP`, `wSp`, `W(F)`, `Gw(F)`, `DGw`, `Gs(U)`, `DGs` and the functions | unfolded areas of maximum exposure (the residue between its flanking peptide units), never exceeded by a folded residue | a table of undocumented origin, 57-84 % of the R engine's, exceeded by folded residues | D066 |
+| areas, `HBd`, `wDHBd` | ProtDCal's amide-hydrogen template fitted to each residue: none for proline or for a residue without the atoms of the fit, which leaves the others unchanged; after a gap, a virtual previous C at the backbone angle $\phi = `r num(pdc_constant("hydrogen_bond", "gap_phi"))`$° (`hydrogen_bond/gap_phi`); hydrogens of the file left out | the same template, but for prolines too and across gaps (on the C before the gap, however far); hydrogens of the file kept; no hydrogen at all if any residue lacks a backbone atom | D056 |
+| `wDHBd`, `DGHBd` | every hydrogen bond of a residue searched | the search stops at the first bond of either kind | D048 |
+| `W(F)`, `Gw(F)`, `DGw` | neighbours within `dHSG` | `dHSG` ignored, always 9.4 Å | D061 |
+
+For 1UBQ the two tables of unfolded areas select the same 61 superficial
+residues at 5 %, so `W(F)` (1479) and `Gw(F)` agree; at 25 % the R engine
+counts 44 superficial residues against 52.
+
+### Contacts
+
+| Descriptors | R engine | Legacy engine | Ref. |
+|---|---|---|---|
+| every contact index of multi-chain structures | contacts between chains count | contacts searched within each chain only | D062 |
+| `wCO` in projects | calculated | no values | D036 |
+| `wCLQ` | divides by all pairs of contacts (the published coefficient) | divides by the connected pairs: 1 for every residue with a triangle | D050 |
+| `wRWCO` | calculated | no values | D052 |
+| contact weights | every property and custom property; `TopDist`; `Ap`, `NumAtoms`, `Psi` and `Phi` are not weights | `Pa`, `Pb`, `Pt` and custom properties refused; `Ap`, `NumAtoms`, `Psi`, `Phi` offered with undocumented meanings | D037, D053, D059 |
+
+### Energies and project functions
+
+| Descriptors | R engine | Legacy engine | Ref. |
+|---|---|---|---|
+| `DGLJ`, `DGel`, `DGtor`, `DGw` | fitted factors set to 1 | times 63.9809, 7.607573, 1.219202, 0.295857 | D067 |
+| `DGwat`, `DGscr`, `DGfold`, `ln(kf)` | sums of their terms (fitted weights 1, intercepts 0) | weighted with the legacy fitted constants | D067, D049 |
+| `DGpack`, `DGscr`, `DGfold` | built from the indices `DGLJ`, `DGel`, `DGtor` and `DGHBd` | torsion constant applied twice; electrostatics with $r_i^2$ instead of $r_i r_j$ | D057 |
+| `ln(kf)` | the help's model | a reduced contact model of its own | D049 |
+| `DGc(F)` | the residue share of `DGconf`; the sum over the protein is `DGconf` | 0 for the first residue of each chain, so the sum falls short of `DGconf` (1UBQ: 350.97 against 356.03) | D044 |
+
+The fitted constants of ProtDCal were fitted to its own versions of the
+terms. Since the R engine computes the terms more consistently, it sets them
+to 1 (factors) and 0 (intercepts) rather than reuse values fitted to other
+quantities; the [project functions](sm05-functions.html) page explains how
+to refit them.
+
+## Documentation of ProtDCal 4 that the package corrects
+
+In these places both engines compute the same values, but the article's
+supporting information (SI), the help pages or the tutorial of ProtDCal 4
+describe something else. The pages of this reference describe what is
+computed.
+
+| Subject | ProtDCal 4 documentation | Both engines | Ref. |
+|---|---|---|---|
+| Mean options in projects | header names field 2 the harmonic and field 3 the geometric mean option | field 2 geometric, field 3 harmonic; the package writes the header in that order and reads either | D002 |
+| `AC`, `GR` without a neighbour at distance $k$ | 0 | the unmodified value | D004 |
+| `KH` | square root of the product of a segment | square root of the geometric mean of its non-zero values | D005 |
+| `IB` | $(N-1)$ times the sum over adjacent pairs | per residue $(N-1)/2$, which sums to the published index | D006 |
+| Labels of the means | SI: `M` arithmetic, `A` harmonic | `Ar` arithmetic, `M` harmonic | D011 |
+| `Vm`, `At`, `Anp` | listed | not defined by any version | D013 |
+| `N1`, `N3` | SI: absolute values | signed values (totals) | D015 |
+| Variance, `DE` | help images divide by $N$; SM-8 prints the square outside the sum | $N - 1$; the standard formula | D019 |
+| Percentiles | position $[pN + 1/2]$, rounding unspecified | rounded half up, no interpolation | D020 |
+| Torsion classes | help leaves gaps between the classes; weight of residue $i$ alone | irregular = every other angle (as in the SI); weight of the two residues that define the angle | D035 |
+| `DA`, `DAnp` | unfolded minus folded area; non-polar includes hydrogens | folded minus unfolded (never positive); non-polar = C and S | D039 |
+| `W(F)`, `Gw(F)` | superficial = area other than zero, applied to the neighbours | area above 5 % of the unfolded area, applied to residue $i$ too; C$\alpha$ distances | D043 |
+| `DGw`, `DGel`, `DGLJ` constants | help table: $k_w$ 0.459179, $k_{el}$ 0.167777, $k_{LJ}$ 23.043617 | other fitted values in the legacy engine; 1 in the R engine | D042, D045, D046 |
+| `DGel` normalization | the averaged radius of the protein | the mean of $r_i^2$ (squared radius of gyration of the C$\alpha$ atoms) | D045 |
+| `Gc(F)` | a chain-entropy formula, $RT(N-1)\,p_i \ln p_i$ | not computed by either engine: the configurational free energy is `DGconf` (Ruiz-Blanco et al. 2013), per residue `DGc(F)` | D044 |
+| `lnFD` | help: divide by $N - x$ | the number of terms, $N - 1 - x$ (as in the SI) | D047 |
+| `wFLC`, `wNLC` | local contacts from a separation of 1 | from 2 (the consecutive residue is always within reach) | D051 |
+| Weight `TopDist` | undocumented | the sequence separation of the pair | D053 |
+| `I50` of one residue | $Q3 - Q1 = 0$ | the value itself | D060 |
+| Topological distance | unspecified | the difference of residue numbers (missing residues count) | D063 |
+| Proline in `wDHBd`, `DGHBd` | every buried backbone N | the proline N, which has no hydrogen, is never counted | D064 |
+| `DGHBd` energies | 9.21 and 19.05 kJ/mol | 2.929 and 11.715 kJ/mol (0.7 and 2.8 kcal/mol, Dixon et al. 1994) | D065 |
+| Residue table of 4.5 (`<name>_AA.txt`) | all the descriptors of each residue | one column per index: in IDL runs the unmodified values, labelled `<index>_NO`, consecutive tags of one index sharing a column; in projects the values with the project's modifier. The R engine gives every index with its modifier | D054 |
+
+## Behaviour of ProtDCal 4 that the JAR wrapper guards against
+
+The legacy engine runs the original program unchanged. Its JAR wrapper
+(`pdc_run()`, used by `pdc_engine_jar()`) never alters a value, but it
+checks every input and output so that a silent failure of the program cannot
+reach a feature table:
+
+| Behaviour of ProtDCal 4 | What the wrapper does | Ref. |
+|---|---|---|
+| Every failure exits with status 0 and a success message; an invalid residue removes that protein and all later ones | checks that the output is complete and exactly the table requested | D009 |
+| An undefined index changes the modifier of the tag before it | refuses undefined indices | D008 |
+| A dropped tag mislabels later information-content columns | refuses tags the program drops | D010, D022 |
+| `parameter.cfg` is read by position, not by key | writes the file itself | D012 |
+| Project options `datasetType`, `outputOrder`, `-v` behave other than documented | sets them itself | D014 |
+| The help's description of `t_cont` and `s_cont` is reversed on one page | names the settings explicitly | D021 |
+| A custom property named like one of the program's own indices silently replaces it or is silently ignored, depending on the index and on the other custom properties (a custom `HP` replaces `HP`, but not when a custom property named like another of these indices is defined too; a custom `Mw` is ignored) | refuses the names of built-in indices; with `pdc_engine_jar()` also every other name the program defines for itself | D023 |
+| Custom property names starting with `w` abort IDL runs | refuses such names | D025 |
+| -9999 as a property value is skipped but counted | refuses -9999 as a value | D026 |
+| Contact indices with a modifier lose the protein; `Gc(F)` in an IDL stops the 4.5 residue table | calculates sequences only | D037, D055 |
+| The residue table labels columns by index and modifier only | checks its columns against the request and returns each index once (`pdc_residues()`, `$residues` of `pdc_run()`) | D054 |
+| `KH<m>` fails on proteins shorter than $m$, `IB` on two or three residues | offers the modifiers `NO` and `ES` only | D007 |
+| Its `K` is not a kurtosis | returns the values with a warning | D017 |
+
+## References
+
+Ruiz-Blanco, Y.B., Marrero-Ponce, Y., Paz, W., García, Y. and Salgado, J.
+(2013) Global Stability of Protein Folding from an Empirical Free Energy
+Function. *Journal of Theoretical Biology*, 321, 44-53.
+
+Ruiz-Blanco, Y.B., Paz, W., Green, J. and Marrero-Ponce, Y. (2015) ProtDCal:
+a program to compute general-purpose-numerical descriptors for sequences and
+3D-structures of proteins. *BMC Bioinformatics*, 16, 162.
+
+Dixon, D.A., Dobbs, K.D. and Valentini, J.J. (1994) Amide-water and
+amide-amide hydrogen bond strengths. *The Journal of Physical Chemistry*, 98,
+13435-13439.
