@@ -4,12 +4,13 @@
 
 On the isolated Windows environment (R 4.4.3, the Conda OpenJDK 8 runtime, and the locally supplied ProtDCal 4.5 JAR), the complete suite of branch `feature/native-r-engine` (both engines) last reported:
 
-- **30 files, 232 test blocks**
-- **6,673 passing expectations**
+- **30 files, 233 test blocks**
+- **6,676 passing expectations**
 - **0 failures, warnings, or skips** (native integration required)
 - Native test files run in parts, the others in one batch (`bash .local/suite.sh`)
 - With the JAR of the companion package protdcaljar instead of the full distribution (`PROTDCAL_TEST_JAR` unset) the same suite passes; only the test that compares the two layouts is skipped
-- `R CMD check --no-manual`: Status OK (0 errors, 0 warnings, 0 notes); inside the check 6,652 expectations pass and 2 are skipped (the example structures are not part of the built package)
+- R-only installation (no protdcaljar, no Java on the path, `PROTDCAL_TEST_*` unset): all 233 blocks run, 4,692 expectations pass, 0 failures; the 79 blocks that need ProtDCal and Java (the JAR engine and the comparisons of the R engine with it) are skipped
+- `R CMD check --no-manual`: Status OK (0 errors, 0 warnings, 0 notes); inside the check 6,655 expectations pass and 2 are skipped (the example structures are not part of the built package)
 
 `dev` alone (checkpoint C04) reported 157 blocks and 5,691 expectations.
 
