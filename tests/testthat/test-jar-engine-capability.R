@@ -5,7 +5,6 @@ test_that("documented IDs remain visible with observed engine limitations", {
   expect_true(all(nzchar(observed$limitations)))
   for (index in observed$id) {
     expect_identical(pdc_parse_tag(paste(index, "NO", "PRT", "N1", sep = "_"))$index, index)
-    expect_s3_class(pdc_spec(indices = index), "protdcal_spec")
   }
 })
 
@@ -15,9 +14,8 @@ test_that("observed FASTA index/group gaps are documented, not generic prohibiti
   expect_true(all(compatibility$validation_status == "engine_unavailable"))
   expect_true(all(compatibility$evidence_jar_sha256 == "ac3bb20911deeb4cce6b57026300e516cd4bed1e7526ed831a568c4e188e6a3c"))
   for (group in pdc_fasta_unavailable_index_group$group) {
-    expect_s3_class(pdc_spec(indices = "Gw(U)", groups = group), "protdcal_spec")
+    expect_identical(pdc_parse_tag(paste("Gw(U)", "NO", group, "N1", sep = "_"))$group, group)
   }
-  expect_s3_class(pdc_spec(input_type = "pdb", indices = "Gw(U)", groups = "ALA"), "protdcal_spec")
 })
 
 test_that("residue-type group aggregation observations are visible", {

@@ -111,12 +111,7 @@ pdc_project <- function(indices, groups = "PRT", invariants = "N1", modifier = "
 }
 
 pdc_check_project_settings <- function(s) {
-  number <- function(x, lower = -Inf, upper = Inf) is.numeric(x) && length(x) == 1L && is.finite(x) && x >= lower && x <= upper
-  whole <- function(x, lower, upper) number(x, lower, upper) && x == round(x)
-  ok <- number(s$t_cont, 0) && number(s$s_cont, 0) && number(s$percent_area, 0, 100) && number(s$dHSG, 0) &&
-    number(s$n, 0) && whole(s$bins, 1, 10000) && whole(s$decimals, -1, 15) && whole(s$geometric_zero, 0, 2) &&
-    whole(s$harmonic_zero, 0, 2) && is.logical(s$output_order) && length(s$output_order) == 1L && !is.na(s$output_order)
-  if (!ok) {
+  if (!all(vapply(names(s), function(name) pdc_setting_valid(name, s[[name]]), logical(1)))) {
     pdc_project_error("Invalid project settings: t_cont, s_cont, dHSG, n >= 0; percent_area 0-100; bins 1-10000; decimals -1 (all digits) to 15; geometric_zero and harmonic_zero 0, 1 or 2; output_order TRUE or FALSE.")
   }
   invisible(s)

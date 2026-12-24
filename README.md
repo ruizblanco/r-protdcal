@@ -92,8 +92,7 @@ read, written and converted to `.idl` with `pdc_project_read()`,
   ProtDCal; `docs/ARCHITECTURE.md`: the two-engine layout and its costs;
   `docs/TESTING.md`: the test suite and its baseline;
   `docs/NATIVE_CONTRACT.md`: the observed behaviour of the ProtDCal JAR that
-  the JAR wrapper relies on; `docs/ENGINE_DISCREPANCIES.md`: questions still
-  open with the ProtDCal author.
+  the JAR wrapper relies on.
 
 ## JAR engine and wrapper
 

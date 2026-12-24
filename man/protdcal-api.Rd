@@ -1,14 +1,11 @@
 \name{protdcal-api}
 \alias{pdc_doctor}
 \alias{pdc_engine}
-\alias{pdc_parameters}
-\alias{pdc_spec}
-\alias{validate_pdc_spec}
 \alias{read_pdc_protein_output}
-\title{ProtDCal specification and configuration interfaces}
+\title{ProtDCal installation and output helpers}
 \description{
-Helpers of the JAR engine: describing a ProtDCal installation and
-configurations, and reading its output tables.
+Helpers of the JAR engine: describing a ProtDCal installation and reading
+its output tables.
 }
 \details{
 The identifiers, and what each engine does with them, are listed by
@@ -41,7 +38,8 @@ It preserves original numerical tokens and a sentinel mask; conversion of
 -9999 to NA is opt-in. Parsing does not establish descriptor safety.
 }
 \value{
-Tag helpers return data frames. Constructors and readers return
-classed lists; the writer returns the destination path invisibly.
+Classed lists: \code{pdc_engine()} the installation, \code{pdc_doctor()}
+its checks and file fingerprints, \code{read_pdc_protein_output()} the table
+with its tokens and sentinel mask.
 }
 \seealso{\code{testthat::test_dir}}

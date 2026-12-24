@@ -153,6 +153,26 @@ pdc_default_settings <- function() {
   list(geometric_zero = 0L, harmonic_zero = 0L, t_cont = 4, s_cont = 8, percent_area = 5, dHSG = 9.4, n = 3)
 }
 
+# Allowed values of every setting, for requests and projects alike: the
+# lower bound, the upper bound and whether the value must be whole.
+# output_order (projects only) is TRUE or FALSE.
+pdc_setting_rules <- list(
+  t_cont = c(0, Inf, 0), s_cont = c(0, Inf, 0), percent_area = c(0, 100, 0), dHSG = c(0, Inf, 0), n = c(0, Inf, 0),
+  bins = c(1, 10000, 1), decimals = c(-1, 15, 1), geometric_zero = c(0, 2, 1), harmonic_zero = c(0, 2, 1))
+
+pdc_setting_valid <- function(name, x) {
+  if (name == "output_order") return(is.logical(x) && length(x) == 1L && !is.na(x))
+  rule <- pdc_setting_rules[[name]]
+  is.numeric(x) && length(x) == 1L && is.finite(x) && x >= rule[[1]] && x <= rule[[2]] && (!rule[[3]] || x == round(x))
+}
+
+pdc_setting_range <- function(name) {
+  if (name == "output_order") return("TRUE or FALSE")
+  rule <- pdc_setting_rules[[name]]
+  kind <- if (rule[[3]]) "a whole number" else "a number"
+  if (is.finite(rule[[2]])) sprintf("%s from %s to %s", kind, rule[[1]], rule[[2]]) else sprintf("%s of at least %s", kind, rule[[1]])
+}
+
 # Complete settings: defaults for what is not given.
 pdc_check_settings <- function(settings) {
   defaults <- pdc_default_settings()
@@ -161,12 +181,12 @@ pdc_check_settings <- function(settings) {
               class = "protdcal_invalid_argument", argument = "settings")
   }
   defaults[names(settings)] <- settings
-  for (name in c("geometric_zero", "harmonic_zero")) {
-    if (!defaults[[name]] %in% 0:2) {
-      pdc_abort(sprintf("`%s` must be 0, 1 or 2.", name), class = "protdcal_invalid_argument", argument = name)
+  for (name in names(defaults)) {
+    if (!pdc_setting_valid(name, defaults[[name]])) {
+      pdc_abort(sprintf("`%s` must be %s.", name, pdc_setting_range(name)), class = "protdcal_invalid_argument", argument = name)
     }
   }
-  lapply(defaults, unlist)
+  defaults
 }
 
 # Resolve tags or a project, with custom resources and settings, into one

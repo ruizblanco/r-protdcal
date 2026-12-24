@@ -27,8 +27,6 @@ test_that("all cataloged contact indices are refused until unit syntax is verifi
   for (index in indices) {
     expect_error(pdc_parse_tag(paste(index, "NO", "PRT", "N1", sep = "_")),
                  class = "protdcal_unverified_descriptor", info = index)
-    expect_error(pdc_spec(input_type = "pdb", indices = index),
-                 class = "protdcal_unverified_descriptor", info = index)
   }
 })
 

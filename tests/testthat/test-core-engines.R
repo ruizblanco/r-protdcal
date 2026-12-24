@@ -312,3 +312,39 @@ test_that("both engines check sequences, property values and group ranges with t
   expect_error(ns$pdc_plan_group(c(1, 3), "head"), "matrix", class = "protdcal_invalid_resource")
   expect_identical(ns$pdc_check_group_ranges(c(1, 3), "head"), ns$pdc_check_group_ranges(cbind(1, 3), "head"))
 })
+
+test_that("settings are checked once, with the same rules for requests and projects, before any engine works", {
+  ns <- asNamespace("protdcal")
+  engine <- register_test_engine(run = function(engine, job, proteins) stop("the engine ran"))
+  bad <- list(t_cont = -1, s_cont = Inf, s_cont = "8", percent_area = 101, percent_area = c(5, 6), dHSG = NA_real_,
+              n = -0.5, geometric_zero = 3L, geometric_zero = 1.5, harmonic_zero = -1L, t_cont = list(4))
+  for (i in seq_along(bad)) {
+    name <- names(bad)[[i]]
+    setting <- bad[i]
+    e <- tryCatch(pdc_calculate(engine_seqs, "Mw_NO_PRT_N1", engine = engine, settings = setting), protdcal_error = identity)
+    expect_s3_class(e, "protdcal_invalid_argument")
+    expect_identical(e$argument, name, info = name)
+    expect_match(conditionMessage(e), paste0("`", name, "` must be "), fixed = TRUE)
+    expect_error(pdc_project("Mw", settings = setting), class = "protdcal_project_error", info = name)
+  }
+  expect_error(pdc_calculate(engine_seqs, "Mw_NO_PRT_N1", settings = list(k = 5)), "names among", class = "protdcal_invalid_argument")
+  expect_error(pdc_calculate(engine_seqs, "Mw_NO_PRT_N1", settings = list(5)), class = "protdcal_invalid_argument")
+  expect_match(conditionMessage(tryCatch(ns$pdc_check_settings(list(percent_area = 101)), error = identity)),
+               "`percent_area` must be a number from 0 to 100.", fixed = TRUE)
+  expect_match(conditionMessage(tryCatch(ns$pdc_check_settings(list(geometric_zero = 3)), error = identity)),
+               "`geometric_zero` must be a whole number from 0 to 2.", fixed = TRUE)
+  # Bounds are inclusive; the defaults fill what is not given.
+  edge <- list(t_cont = 0, s_cont = 0, percent_area = 100, dHSG = 0, n = 0, geometric_zero = 2L, harmonic_zero = 2L)
+  expect_identical(ns$pdc_check_settings(edge)[names(edge)], edge)
+  expect_identical(ns$pdc_check_settings(list()), ns$pdc_default_settings())
+  expect_identical(ns$pdc_request("Mw_NO_PRT_N1", settings = list(s_cont = 10))$settings$s_cont, 10)
+  # The JAR plan checks its settings with the same rules and messages.
+  for (bad in list(list("geometric_zero", 3L), list("harmonic_zero", 0.5), list("decimals", 16L), list("decimals", -2L))) {
+    shared <- tryCatch(ns$pdc_plan_setting(bad[[2]], bad[[1]]), protdcal_error = identity)
+    expect_s3_class(shared, "protdcal_invalid_plan")
+    expect_identical(shared$argument, bad[[1]])
+    expect_match(conditionMessage(shared), paste0("`", bad[[1]], "` must be a whole number from "), fixed = TRUE)
+  }
+  expect_identical(ns$pdc_plan_setting(2, "geometric_zero"), 2L)
+  expect_error(pdc_engine_jar(jar = "x", decimals = 16L), "from -1 to 15", class = "protdcal_invalid_plan")
+})

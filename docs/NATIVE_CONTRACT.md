@@ -2,7 +2,7 @@
 
 **Scope.** Observed behavior of the ProtDCal 4.5 JAR (SHA-256 `ac3bb20911deeb4cce6b57026300e516cd4bed1e7526ed831a568c4e188e6a3c`), characterized first on ProtDCal 4.0 (SHA-256 `3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446`) and re-run in full on 4.5 (section 13), on Windows, OpenJDK 8, running **sequence-only FASTA** fixtures in `.proj` and `.idl` modes. Nothing here is a guarantee about other builds, platforms, structure (PDB) input, or scientific correctness. Statements in sections 1-5 are pinned by assertions in [tests/testthat/test-jar-native-contract.R](../tests/testthat/test-jar-native-contract.R) and those in sections 7-8 by [tests/testthat/test-jar-native-parameters.R](../tests/testthat/test-jar-native-parameters.R), except where marked untested or unknown; both files refuse to run (or are skipped if native integration is not *required*) when the JAR fingerprint differs. Re-characterize after any engine change.
 
-The internal plan and workspace (section 11) enforce the input side of this contract. The wrapper's runner, which the JAR engine of `pdc_calculate()` uses for each chunk, checks the output (section 12). Differences from the paper, the help and the R engine are collected in [tables/legacy.Rmd](tables/legacy.Rmd) ("Moving from the legacy engine"); questions still open are in [ENGINE_DISCREPANCIES.md](ENGINE_DISCREPANCIES.md).
+The internal plan and workspace (section 11) enforce the input side of this contract. The wrapper's runner, which the JAR engine of `pdc_calculate()` uses for each chunk, checks the output (section 12). Differences from the paper, the help and the R engine are collected in [tables/legacy.Rmd](tables/legacy.Rmd) ("Moving from the legacy engine").
 
 ## 1. How the engine is invoked
 

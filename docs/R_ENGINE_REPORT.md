@@ -6,9 +6,7 @@ package. It is meant for the maintainers; it was the basis of the review
 before the R engine joined `dev` (2026-12-24). User documentation
 is the descriptor reference in `docs/tables` (start at `index.Rmd`; every
 difference from ProtDCal 4 is on `legacy.Rmd`, "Moving from the legacy
-engine"). Questions still open with the ProtDCal author are in
-`ENGINE_DISCREPANCIES.md`; the layout and its measured costs are in
-`ARCHITECTURE.md`.
+engine"). The layout and its measured costs are in `ARCHITECTURE.md`.
 
 ## 1. Purpose
 

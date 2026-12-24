@@ -67,10 +67,13 @@ pdc_idl_write(tags, path, properties = character(), groups = character())
   values to \code{pdc_project_read()}.}
 \item{settings}{Named list: \code{t_cont}, \code{s_cont}, \code{percent_area}
   (surface percentage of \code{INT}/\code{SUP} and \code{wSp}), \code{dHSG}
-  (distance of the water indices), \code{n},
+  (distance of the water indices), \code{n} (no descriptor uses it),
   \code{bins}, \code{decimals} (-1 for all digits), \code{geometric_zero},
   \code{harmonic_zero} and \code{output_order} (\code{TRUE}: index-major
-  columns; \code{FALSE}: group-major).}
+  columns; \code{FALSE}: group-major). \code{t_cont}, \code{s_cont},
+  \code{dHSG} and \code{n} are at least 0, \code{percent_area} 0 to 100,
+  \code{bins} 1 to 10000, \code{decimals} -1 to 15, and the two mean
+  options 0, 1 or 2.}
 \item{input}{Input type recorded in the project (\code{datasetType}).}
 \item{directory}{Input directory written to the strict file.}
 \item{path}{File path. For \code{pdc_project_template()}, \code{NULL} returns

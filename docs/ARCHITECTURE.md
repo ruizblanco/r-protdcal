@@ -38,8 +38,8 @@ steps to unify the two code paths.
 - **Shared code.** Before the migration about 750 lines were written twice,
   once per engine: custom resources, sequence checks, tag parsing, catalogs,
   project and IDL files, project expansion and settings. After it (section
-  6, steps M1-M8, done) only project expansion and settings remain, 46 lines
-  of the JAR wrapper against 34 shared (section 4.2). The front end,
+  6, steps M1-M8, done) only project expansion remains, 39 lines of the JAR
+  wrapper against 17 shared (section 4.2). The front end,
   chunking, parallel workers, request validation, result assembly, frozen
   feature sets and the memory check are shared.
 - **Migration:** done in stages (section 6), each a small, separately tested
@@ -53,16 +53,9 @@ Files are grouped by role, and tests carry the same prefix:
 
 | Prefix | Role | R files | Code lines (no comments or blank lines) | Tests |
 |---|---|---|---|---|
-| `core-` | shared by both engines: conditions, residue data, input (FASTA, PDB), descriptor grammar and catalog, projects and IDL, request and its checks, engine interface, front end, frozen feature sets and memory | 10 | 1,434 | `test-core-*` (4 files) |
-| `jar-` | the JAR engine: `dev`'s wrapper (registry of JAR evidence, IDL-form rules, specs, engine diagnostics, plan, workspace, run, output) and its plugin adapter | 9 | 1,151 | `test-jar-*` (20 files) |
+| `core-` | shared by both engines: conditions, residue data, input (FASTA, PDB), descriptor grammar and catalog, projects and IDL, request and its checks, engine interface, front end, frozen feature sets and memory | 10 | 1,443 | `test-core-*` (4 files) |
+| `jar-` | the JAR engine: `dev`'s wrapper (registry of JAR evidence, IDL-form rules, engine diagnostics, plan, workspace, run, output) and its plugin adapter | 8 | 1,016 | `test-jar-*` (18 files) |
 | `r-` | the R engine: indices, modifiers, groups, operators, structures, surface, energies, contacts, constants, plugin | 10 | 937 | `test-r-*` (7 files) |
-
-`R/jar-specs.R` (`pdc_spec()`, `validate_pdc_spec()`, `pdc_parameters()`)
-is `dev`'s model of a ProtDCal configuration and parameter file. No
-migration step covered it: the R engine takes its settings through the
-shared request (`settings`), and nothing in the front end uses the spec
-model. Whether to keep it public, fold it into the request, or remove it is
-open.
 
 The fixed constants of the R engine's indices and functions are not in the
 code: they are set in `inst/constants/r-engine.yml` (value, unit and source
@@ -211,6 +204,7 @@ reserve 4 GB of heap. R engine workers hold only their chunk and the job.
 |---|---|---|
 | Front end, chunks, parallel workers | R engine only (`pdc_calculate()`), JAR none (`pdc_run()`, single process) | `R/core-calculate.R` for both |
 | Request: tags or project, custom resources, settings | inside the R engine | `R/core-request.R`, validated once for both |
+| Settings | `pdc_spec()`, `validate_pdc_spec()` and `pdc_parameters()` (JAR, a configuration object no run used), the plan's own ranges, the project's ranges and the request's (R engine) | one table of allowed values (`pdc_setting_rules`, `R/core-request.R`) checks the request's `settings`, a project's settings and the JAR plan's; the spec model is removed, since its other fields are carried by the tags (modifier distance, subgraphs, bins), the input (sequences or structures) or the engine (`decimals`) |
 | Result and entry point (M6) | `pdc_calculate()` returning a `data.frame` (R); `pdc_run()` returning a `protdcal_result` with raw tokens, sentinel mask and residues (JAR) | `pdc_calculate()` for both, a `data.frame` with attribute `engine`; the JAR's printed numbers on request (`pdc_engine_jar(tokens = TRUE)`, attribute `tokens`); `pdc_run()` and `protdcal_result` removed; the wrapper's runner `pdc_run_plan()` is internal, and the contract tests call it through the test helper `jar_run()` for what the front end does not show (the JAR's project mode, -9999 kept) |
 | Input | FASTA and PDB readers of the R engine; named vectors in `dev` | `R/core-input.R`, `R/core-pdb.R` for both |
 | Tag parsing (M3) | `pdc_parse_tag()` (JAR) and `pdc_parse_descriptors()` (R engine), both public | `pdc_parse_descriptors()`, the one public parser, with a column `jar` from the plan's own allowlist (`pdc_jar_accepts()`); both parsers split tags with `pdc_tag_fields()`; `pdc_parse_tag()` is internal, the JAR wrapper's classifier that names the reason for a refusal |
@@ -227,8 +221,6 @@ source, comments included):
 | Job | JAR wrapper (`dev`) | Shared/R engine | How they differ |
 |---|---|---|---|
 | Project expansion | 39 | 17 | the same order (custom properties after built-in indices) |
-| Settings | 7 | 17 | the same ranges for the zero treatments |
-| **Total** | **46** | **34** | |
 
 The file formats are tested once, in `test-core-project`; `test-jar-parsers`
 tests what the JAR plan does with requests read from files.

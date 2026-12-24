@@ -17,7 +17,7 @@ pdc_engine_jar <- function(jar = NULL, java = NULL, decimals = -1L, timeout = 60
   if (!is.logical(tokens) || length(tokens) != 1L || is.na(tokens)) {
     pdc_abort("`tokens` must be TRUE or FALSE.", class = "protdcal_invalid_argument", argument = "tokens")
   }
-  structure(list(jar = engine$jar, java = java, decimals = pdc_plan_integer(decimals, "decimals", -1L, 15L),
+  structure(list(jar = engine$jar, java = java, decimals = pdc_plan_setting(decimals, "decimals"),
                  timeout = pdc_plan_integer(timeout, "timeout", 1L, 604800L),
                  memory_mb = pdc_plan_integer(memory_mb, "memory_mb", 64L, 1048576L), tokens = tokens),
             class = c("pdc_engine_jar", "pdc_engine"))

@@ -72,7 +72,11 @@ pdc_read_pdb(paths)
   in the group size, with 2 not counted; 1 is an alias of 0 there), and for structures \code{t_cont}, \code{s_cont},
   \code{percent_area} (\code{wSp}; \code{INT} and \code{SUP} carry their own
   threshold in tags), \code{dHSG} (water indices; their surface rule is a fixed
-  5\%) and \code{n}.}
+  5\%) and \code{n} (kept for ProtDCal projects; no descriptor uses it).
+  Settings are checked before any calculation, with the same rules as those
+  of \code{\link{pdc_project}}: \code{t_cont}, \code{s_cont}, \code{dHSG}
+  and \code{n} are numbers of at least 0, \code{percent_area} a number from
+  0 to 100.}
 \item{workers}{Number of parallel worker processes, at most one per chunk.
   The R engine splits the proteins into four chunks per worker; the JAR
   engine into one per worker, since each chunk starts Java. The JAR's heap

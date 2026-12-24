@@ -25,6 +25,12 @@ pdc_plan_integer <- function(value, name, lower, upper) {
   as.integer(value)
 }
 
+# Settings of the plan follow the shared rules (pdc_setting_rules).
+pdc_plan_setting <- function(value, name) {
+  if (!pdc_setting_valid(name, value)) pdc_plan_error(sprintf("`%s` must be %s.", name, pdc_setting_range(name)), argument = name)
+  as.integer(value)
+}
+
 pdc_plan_strings <- function(value, name) {
   if (!is.character(value) || !length(value) || anyNA(value) || any(!nzchar(value))) {
     pdc_plan_error(sprintf("`%s` must be a nonempty character vector.", name), argument = name)
@@ -248,9 +254,9 @@ pdc_build_plan <- function(sequences, request, engine, decimals, geometric_zero,
   structure(list(
     schema = pdc_plan_schema, catalog = pdc_catalog_version,
     sequences = pdc_plan_sequences(sequences), request = request$request, descriptors = request$descriptors,
-    settings = list(decimals = pdc_plan_integer(decimals, "decimals", -1L, 15L),
-                    geometric_zero = pdc_plan_integer(geometric_zero, "geometric_zero", 0L, 2L),
-                    harmonic_zero = pdc_plan_integer(harmonic_zero, "harmonic_zero", 0L, 2L)),
+    settings = list(decimals = pdc_plan_setting(decimals, "decimals"),
+                    geometric_zero = pdc_plan_setting(geometric_zero, "geometric_zero"),
+                    harmonic_zero = pdc_plan_setting(harmonic_zero, "harmonic_zero")),
     resources = resources, engine = pdc_plan_engine(engine),
     limits = list(timeout = pdc_plan_integer(timeout, "timeout", 1L, 604800L),
                   memory_mb = pdc_plan_integer(memory_mb, "memory_mb", 64L, 1048576L))
