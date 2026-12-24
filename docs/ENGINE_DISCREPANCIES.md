@@ -8,10 +8,4 @@
 
 ## Summary
 
-| ID | Subject | R engine now | Needed |
-|---|---|---|---|
-| D023 | Custom properties named like built-in or TAE indices | the package stops with an error naming the property | choose: error (now) or a warning |
-
-## Decision needed
-
-- **D023 - Custom properties with built-in names.** ProtDCal 4.5 neither refuses nor reports a custom property named like one of its indices. Depending on the index and on the other custom properties in the file, the custom values replace the built-in ones or are ignored: a custom `HP` replaces `HP`, but not when a custom `Fuk` (a TAE index) is defined too, which then replaces `Fuk`; a custom `Mw` is always ignored. `[P]` 104 of the 146 TAE names are valid custom names. Both engines share one check (`pdc_check_custom_properties()`): a custom property whose name is a built-in or TAE index stops the calculation with an error that names it (class `protdcal_invalid_resource`), before anything runs. A warning instead would leave the R engine with two properties under one tag (`HP_NO_PRT_N1`), so the output column could not say which one it holds; the error is kept unless decided otherwise.
+No points are open. Every difference found so far has been settled by the ProtDCal author and is described on [docs/tables/legacy.Rmd](tables/legacy.Rmd) under its identifier; the last one, D023 (custom properties named like built-in or TAE indices are refused with an error in both engines), was settled on 2026-12-24. New points are added here until they are settled.
