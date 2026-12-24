@@ -25,10 +25,10 @@ steps to unify the two code paths.
 - **The JAR gains parallel runs for free**: the
   front end's chunking and workers apply to any engine. On the test laptop (4
   physical cores) four workers make a large JAR request 1.8 times faster.
-  Each JAR run keeps more than three cores busy, mostly with Java's parallel
-  garbage collector. With `-XX:+UseSerialGC` a run gives the same values with
-  a quarter of the CPU time and four workers reach 2.2 times; the wrapper's
-  fixed Java command does not allow the option yet (recommendation R-3).
+  With Java's default parallel garbage collector each JAR run kept more than
+  three cores busy. The wrapper now runs Java with `-XX:+UseSerialGC` (M7):
+  the same values with a quarter of the CPU time, and four workers reach 2.2
+  times.
 - **What the JAR's time depends on.** Almost all of it is the `ES` modifier
   (nine times the cost of `NO` for the same number of tags); a request of `NO`
   tags is dominated by the 3 s start of Java, so workers help only large or
@@ -158,16 +158,17 @@ dominates: on 60 proteins, 450 `NO` tags take 3.1 s (about the start of Java)
 and 450 `ES` tags 26.5 s. The R engine calculates `ES` from one distance
 matrix per protein.
 
-**Workers and the JVM.** A JAR run uses more than three cores although the
-engine computes in one thread: the default parallel garbage collector takes
-the rest. Several JAR runs at once therefore compete for the cores. Adding
-`-XX:+UseSerialGC` (the same request, 500 proteins; four concurrent runs on
-quarters of the proteins):
+**Workers and the JVM.** With Java's default parallel garbage collector, a
+JAR run uses more than three cores although the engine computes in one
+thread: the collector takes the rest, and several JAR runs at once compete
+for the cores. Since M7 the wrapper runs Java with `-XX:+UseSerialGC`
+(measured before the change; the same request, 500 proteins; four concurrent
+runs on quarters of the proteins):
 
 | Java | One run: wall s | One run: CPU s | Four concurrent runs: wall s |
 |---|---|---|---|
-| wrapper default | 238.6 | 757.8 | 129.8 |
-| `-XX:+UseSerialGC` | 207.8 | 211.3 | 106.2 |
+| default parallel collector (before M7) | 238.6 | 757.8 | 129.8 |
+| `-XX:+UseSerialGC` (the wrapper since M7) | 207.8 | 211.3 | 106.2 |
 
 The values are identical with both collectors (checked by the benchmark);
 `-XX:ActiveProcessorCount=1` has the same effect (26.7 s of CPU instead of
@@ -177,9 +178,10 @@ one default run. The test machine is a laptop (Intel i7-8550U, 4 physical
 cores, 8 threads) whose clock drops under load on all cores, so a factor near
 2 is close to its limit; the CPU saving matters most on shared machines and
 clusters. The
-wrapper deliberately fixes the Java command (`pdc_java_arguments()`, "there is
-no way to add arguments") and strips `JAVA_TOOL_OPTIONS`, so the option can
-only be added in `dev`'s code (recommendation R-3).
+wrapper fixes the Java command (`pdc_java_arguments()`, "there is no way to
+add arguments") and strips `JAVA_TOOL_OPTIONS`, so the option is part of
+that fixed command (recommendation R-3, step M7); the contract tests that
+run the JAR through the wrapper pass with it.
 
 **Memory.** Each JAR worker runs its own JVM with the plan's heap
 (`memory_mb`, 1,024 MB by default) besides its R process: four workers can
@@ -258,7 +260,7 @@ work. Each step is one commit with its tests; none changes a value.
 | M4 | One project/IDL reader and writer (`pdc_project_read()` etc.), with `dev`'s strictness (the 4.0 dialect, unknown sections refused); `read_pdc_project()`/`read_pdc_idl()`/`write_pdc_idl()` removed or aliased. Done 2026-12-24: removed, with `R/jar-files.R` | 200 lines, one set of format tests |
 | M5 | Custom resources and sequences validated once in `R/core-request.R`; the JAR plugin keeps only the JAR-specific restrictions. Done 2026-12-24 | ~70 lines |
 | M6 | `pdc_run()` becomes `pdc_calculate(engine = pdc_engine_jar())` plus `dev`'s raw-token output as an option; `protdcal_result` folded into the shared result. Done 2026-12-24 | one public entry point |
-| M7 | Java options per plan: `-XX:+UseSerialGC` (recommendation R-3) after re-checking the contract tests | JAR workers scale |
+| M7 | Java options per plan: `-XX:+UseSerialGC` (recommendation R-3) after re-checking the contract tests. Done 2026-12-24: in the fixed Java command of every plan | JAR workers scale |
 | M8 | Freezing a feature set for exact replay, and limiting resources (`workers × memory_mb` against available memory), built once in the shared layer and recording the engine | features written once |
 
 Recommendations:
@@ -271,7 +273,6 @@ Recommendations:
   with another engine is refused.
 - **R-3** Run the JAR with `-XX:+UseSerialGC` (or `-XX:ActiveProcessorCount=1`):
   same values, a quarter of the CPU time, a faster single run and better
-  parallel scaling. It needs a change to `dev`'s fixed Java command and a
-  rerun of the contract tests.
+  parallel scaling. Done in M7.
 - **R-4** Do M2-M5 before the first release, so that the public interface
   changes only once.

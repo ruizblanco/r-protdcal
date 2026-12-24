@@ -124,9 +124,9 @@ test_that("all engine files are generated from typed fields", {
   bytes <- unlist(pdc_render_inputs(plan))
   expect_false(any(bytes == as.raw(13)) || any(bytes > as.raw(127)))
   expect_identical(pdc_java_arguments(idl), c(
-    "-Djava.awt.headless=true", "-Duser.language=en", "-Duser.country=US", "-Xmx512m", "-jar", "ProtDCal.jar",
-    "-f", "fasta", "-i", "input", "-x", "request", "-o", "output"))
-  expect_identical(pdc_java_arguments(plan)[7:10], c("-p", "request", "-o", "output"))
+    "-Djava.awt.headless=true", "-Duser.language=en", "-Duser.country=US", "-Xmx512m", "-XX:+UseSerialGC", "-jar",
+    "ProtDCal.jar", "-f", "fasta", "-i", "input", "-x", "request", "-o", "output"))
+  expect_identical(pdc_java_arguments(plan)[8:11], c("-p", "request", "-o", "output"))
 })
 
 test_that("a plan is reproducible, survives serialization, and drops foreign attributes", {

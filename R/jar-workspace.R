@@ -105,11 +105,14 @@ pdc_verify_java <- function(plan) {
   invisible(NULL)
 }
 
-# The complete command; there is no way to add arguments.
+# The complete command; there is no way to add arguments. The engine computes
+# in one thread: the serial garbage collector gives the same values with a
+# quarter of the CPU time of the default parallel one, so that runs on
+# parallel workers do not compete for cores (docs/ARCHITECTURE.md, section 3).
 pdc_java_arguments <- function(plan) {
   mode <- if (is.null(plan$request$tags)) c("-p", "request") else c("-f", "fasta", "-i", "input", "-x", "request")
   c("-Djava.awt.headless=true", "-Duser.language=en", "-Duser.country=US",
-    sprintf("-Xmx%dm", plan$limits$memory_mb), "-jar", "ProtDCal.jar", mode, "-o", "output")
+    sprintf("-Xmx%dm", plan$limits$memory_mb), "-XX:+UseSerialGC", "-jar", "ProtDCal.jar", mode, "-o", "output")
 }
 
 # These variables would add JVM options or classes behind the plan's back.

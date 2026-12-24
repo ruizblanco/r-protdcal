@@ -170,7 +170,7 @@ Implemented in [R/jar-plan.R](../R/jar-plan.R) and [R/jar-workspace.R](../R/jar-
 - **Allowlist.** Sequence indices defined in this JAR, `NO` and `ES`, FASTA-compatible groups, and the invariants each combination really returns. All 26,496 combinations were checked: 6,873 are refused because the engine drops them, and the other 19,623 are returned exactly, in order.
 - **Revalidation.** At execution the plan is rebuilt from its own fields and must be identical. Edited, extended or re-typed plans are refused before anything is written.
 - **Workspace.** A new private directory with generated files only and relative paths, so that its location (including accents and spaces) does not matter. The engine is copied and the *copies* are hashed. Immediately before launch the directory must hold exactly the planned files and bytes and an empty output directory.
-- **Launch.** Fixed argument list without extra-argument option, enforced time limit, `-Xmx`, and an environment without `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS`, `JDK_JAVA_OPTIONS` and `CLASSPATH`.
+- **Launch.** Fixed argument list without extra-argument option, enforced time limit, `-Xmx`, the serial garbage collector (`-XX:+UseSerialGC`: the same output with a quarter of the CPU time), and an environment without `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS`, `JDK_JAVA_OPTIONS` and `CLASSPATH`.
 - **Cleanup.** After success, error, timeout and interrupt. The interrupt is tested with a simulated signal, not a real Ctrl+C; a forced kill of R itself leaves the directory in the session's temporary folder.
 - **Result.** Raw files, status and messages with `verified = FALSE`; section 12 describes the checks that follow.
 

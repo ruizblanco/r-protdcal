@@ -4,8 +4,8 @@
 #  2. the JAR through the front end, serial and with workers, against the JAR
 #     wrapper's runner called directly (pdc_run_plan()), and the R engine on the same request;
 #  3. the Java garbage collector: CPU time of one JAR run and wall time of four
-#     concurrent runs, with the wrapper's fixed arguments and with
-#     -XX:+UseSerialGC added (an experiment: the wrapper accepts no extra
+#     concurrent runs, with the wrapper's fixed arguments (-XX:+UseSerialGC)
+#     and with Java's default parallel collector (the wrapper accepts no other
 #     arguments, so this section stages and launches the runs itself).
 #
 # Needs PROTDCAL_TEST_JAR and PROTDCAL_TEST_JAVA for part 2.
@@ -96,7 +96,9 @@ if (nzchar(jar_path) && file.exists(jar_path)) {
     plan <- pdc_build_plan(seqs, list(tags = tags), fingerprint, -1L, 0L, 0L, list(), list(), 604800L, 1024L)
     root <- tempfile("pdc-gc-")
     pdc_stage_workspace(plan, root)
-    args <- append(pdc_java_arguments(plan), extra, after = 3L)
+    # The wrapper runs Java with the serial collector; "parallel" removes it.
+    args <- pdc_java_arguments(plan)
+    if (identical(extra, "parallel")) args <- setdiff(args, "-XX:+UseSerialGC")
     list(root = root, plan = plan,
          process = processx::process$new(plan$engine$java, args, wd = root, env = pdc_java_environment(),
                                          stdout = tempfile(), stderr = tempfile(), cleanup_tree = TRUE))
@@ -114,8 +116,8 @@ if (nzchar(jar_path) && file.exists(jar_path)) {
     table
   }
   gc_rows <- list()
-  for (extra in list(character(), "-XX:+UseSerialGC")) {
-    label <- if (length(extra)) "-XX:+UseSerialGC" else "wrapper default"
+  for (extra in c("parallel", "serial")) {
+    label <- if (extra == "serial") "-XX:+UseSerialGC (wrapper)" else "Java default (parallel collector)"
     # One run: CPU time against wall time.
     t0 <- Sys.time()
     run <- start(sequences, extra)

@@ -191,10 +191,10 @@ Summary of `ARCHITECTURE.md`:
   of chunks, provenance). The JAR plugin is 53 lines and reuses `dev`'s plan,
   workspace, Java launch and output verification unchanged; its values are
   identical to those of the wrapper's own runner. Dispatch costs less than measurement noise.
-- The JAR gets parallel workers from the shared front end. They gain little
-  today because a JAR run already keeps about three cores busy with Java's
-  parallel garbage collector; `-XX:+UseSerialGC` gives the same values with
-  a third of the CPU and lets workers scale.
+- The JAR gets parallel workers from the shared front end. The wrapper runs
+  Java with `-XX:+UseSerialGC`, which gives the same values as the default
+  parallel garbage collector with a quarter of the CPU, so that workers do
+  not compete for cores.
 - About 420 lines of `dev` and 330 of the branch still do the same jobs twice
   (custom resources, sequence checks, tag parsing, catalogs, project and IDL
   files, project expansion). A staged migration (M1-M8) removes them, keeping
