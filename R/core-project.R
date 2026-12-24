@@ -202,8 +202,15 @@ pdc_project_sections <- function(lines, path) {
   sections
 }
 
+# The items of a list section. Each line may end with one comma, as ProtDCal
+# writes them; an empty item elsewhere (",Mw", "Mw,,HP") could hide a value
+# and is refused.
 pdc_project_items <- function(values) {
-  items <- trimws(unlist(strsplit(values, ",", fixed = TRUE)))
+  values <- trimws(values)
+  if (any(grepl("^,|,[[:space:]]*,", values))) {
+    pdc_project_error(sprintf("A list contains an empty item: `%s`.", values[grepl("^,|,[[:space:]]*,", values)][[1L]]))
+  }
+  items <- trimws(unlist(strsplit(sub(",$", "", values), ",", fixed = TRUE)))
   items[nzchar(items)]
 }
 
@@ -504,13 +511,15 @@ pdc_idl_read <- function(path, properties = character(), groups = character()) {
 
 #' @rdname pdc_project
 #' @export
-pdc_idl_write <- function(tags, path) {
+pdc_idl_write <- function(tags, path, properties = character(), groups = character()) {
   pdc_require_scalar_character(path, "path")
   if (!is.character(tags) || !length(tags) || anyNA(tags) || anyDuplicated(tags)) {
     pdc_project_error("`tags` must be unique descriptor tags.")
   }
   shaped <- grepl("^[^_[:space:]]+(_[^_[:space:]]+){3}$", tags)
   if (!all(shaped)) pdc_project_error(sprintf("Not a descriptor tag: %s.", tags[!shaped][[1L]]))
+  # Every tag is checked before anything is written.
+  pdc_parse_descriptors(tags, properties, groups)
   if (!dir.exists(dirname(path))) pdc_abort("Destination directory does not exist.", class = "protdcal_file_error", path = path)
   con <- file(path, open = "wb")
   on.exit(close(con))
@@ -525,5 +534,5 @@ pdc_project_to_idl <- function(project, path) {
   if (length(project$functions)) {
     warning("Functions are not descriptor tags and are left out of the IDL file.", call. = FALSE)
   }
-  pdc_idl_write(tags, path)
+  pdc_idl_write(tags, path, names(project$properties), names(project$custom_groups))
 }

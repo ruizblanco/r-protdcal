@@ -4,20 +4,17 @@
 \alias{pdc_parameters}
 \alias{pdc_spec}
 \alias{validate_pdc_spec}
-\alias{pdc_parse_tag}
-\alias{read_pdc_idl}
-\alias{write_pdc_idl}
-\alias{read_pdc_project}
 \alias{read_pdc_protein_output}
 \title{ProtDCal specification and configuration interfaces}
 \description{
 Helpers of the JAR engine: describing a ProtDCal installation and
-configurations, and parsing the native project and IDL files it runs.
+configurations, and reading its output tables.
 }
 \details{
 The identifiers, and what each engine does with them, are listed by
-\code{\link{pdc_catalog}}. Parsed IDL and project
-objects are marked as not verified for execution. An IDL file does not record
+\code{\link{pdc_catalog}}. Projects and IDL files are read and written
+for both engines by \code{\link{pdc_project_read}},
+\code{\link{pdc_idl_read}} and their writers. An IDL file does not record
 all parameters or resources needed for inference. Sequence descriptors are
 calculated with \code{\link{pdc_run}}.
 
@@ -31,11 +28,11 @@ be absent. Passing those diagnostics
 does not validate the engine or its numerical results. The JAR is never run by
 the diagnostic.
 
-Residue-property contact weighting of 3D topographic indices is forbidden.
-Until the engine's unit-contact syntax has been verified, topographic contact
-indices and 3D IDL tags are rejected rather than inferred from their names.
-Unknown identifiers, unsupported project sections and ambiguous tags fail
-closed. Sequence modification operators and contact weights are distinct.
+The JAR engine refuses, before Java starts, every descriptor whose output
+has not been characterized: structure indices and groups, weighted and
+unweighted contact indices, modifiers other than \code{NO} and \code{ES},
+and the combinations ProtDCal 4 leaves out of its output. Unknown
+identifiers and ambiguous tags fail closed.
 
 \code{read_pdc_protein_output()} reads tab-separated protein-level outputs
 using an explicitly selected numeric style and optional exact schema checks.

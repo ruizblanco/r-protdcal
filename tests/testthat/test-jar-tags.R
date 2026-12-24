@@ -29,9 +29,10 @@ test_that("3D tags fail closed independently of their order", {
   }
 })
 
-test_that("every accepted IDL tag contains ordered semantic metadata", {
-  idl <- read_pdc_idl(test_path("fixtures", "minimal.idl"))
-  expect_identical(idl$metadata$tag, idl$tags)
-  expect_false(idl$execution_verified)
-  expect_true(all(idl$metadata$catalog_version == pdc_catalog_version))
+test_that("every tag of an IDL file is classified in order against the JAR's catalog", {
+  tags <- pdc_idl_read(test_path("fixtures", "minimal.idl"))
+  metadata <- do.call(rbind, lapply(tags, pdc_parse_tag))
+  expect_identical(metadata$tag, tags)
+  expect_true(all(metadata$catalog_version == pdc_catalog_version))
+  expect_identical(pdc_plan_tags(tags, list()), tags)
 })

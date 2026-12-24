@@ -40,7 +40,7 @@ pdc_project_to_idl(project, path)
 
 pdc_idl_read(path, properties = character(), groups = character())
 
-pdc_idl_write(tags, path)
+pdc_idl_write(tags, path, properties = character(), groups = character())
 }
 \arguments{
 \item{indices}{Index identifiers (see \code{pdc_catalog("index")}) and
@@ -77,7 +77,9 @@ pdc_idl_write(tags, path)
   the lines.}
 \item{project}{A \code{pdc_project}.}
 \item{dialect}{\code{"protdcal4"} (strict) or \code{"annotated"}.}
-\item{tags}{Descriptor tags.}
+\item{tags}{Descriptor tags. \code{pdc_idl_write()} checks every tag before
+  writing; give the names of custom properties and groups in
+  \code{properties} and \code{groups}, as for \code{pdc_idl_read()}.}
 }
 \details{
 \strong{Recommended workflow.} Write the template with
@@ -90,8 +92,9 @@ with ProtDCal 4.0, write it with \code{pdc_project_write(dialect = "protdcal4")}
 to freeze an exact list of descriptors, use \code{pdc_project_to_idl()}.
 
 \strong{Annotated dialect.} Sections are headers ending in a colon. Items
-may be one per line or comma-separated; \code{#} starts a comment; blank lines
-are ignored. \code{parameters:} and \code{options:} take \code{name = value}
+may be one per line or comma-separated (a line may end with a comma; an
+empty item elsewhere, as in \code{Mw,,HP}, is refused); \code{#} starts a
+comment; blank lines are ignored. \code{parameters:} and \code{options:} take \code{name = value}
 lines, \code{modifier:} one modifier, \code{property NAME:} the values
 \code{A = 1.0}, ... and \code{group NAME:} ranges such as \code{3-10}.
 
@@ -113,7 +116,9 @@ out of a project's output; the expansion here keeps every one.
 \code{pdc_project()} and \code{pdc_project_read()}: a \code{pdc_project}.
 \code{pdc_project_descriptors()}: the ordered descriptor tags.
 \code{pdc_project_summary()}: counts, printed in one paragraph.
-\code{pdc_idl_read()}: the tags of an IDL file. Writers return the path
+\code{pdc_idl_read()}: the tags of an IDL file (one per line; blank lines,
+\code{#} comments, spaces around a tag and a leading byte order mark are
+ignored). Writers return the path
 invisibly; \code{pdc_project_template(NULL)} returns the lines.
 }
 \examples{

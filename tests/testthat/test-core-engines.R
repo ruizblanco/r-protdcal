@@ -229,3 +229,15 @@ test_that("trivial columns are found and dropped on request (D022 in the R engin
   expect_identical(got[, -1L], all[, names(got)[-1L]])
   expect_error(pdc_calculate(seqs, tags, drop_trivial = NA), class = "protdcal_invalid_argument")
 })
+
+test_that("the parser says which tags the JAR engine calculates, as its plan decides", {
+  tags <- c("Mw_NO_PRT_N1", "Mw_AC2_PRT_N1", "wNc(HP)_NO_PRT_N1", "Mw_NO_ALA_Ar", "Mw_NO_ALA_N1",
+            "Gw(U)_NO_ALA_N1", "q_ES_g_MI5", "Mw_NO_HEX_N1", "Xi_ES_NPR_TI50", "Mw_NO_PRT_MI10001")
+  parsed <- pdc_parse_descriptors(tags, properties = "q", groups = "g")
+  expect_identical(parsed$jar, c(TRUE, FALSE, FALSE, FALSE, TRUE, FALSE, TRUE, FALSE, TRUE, FALSE))
+  resources <- list(properties = list(q = 1), groups = list(g = 1))
+  for (i in seq_along(tags)) {
+    planned <- tryCatch({ pdc_plan_tags(tags[[i]], resources); TRUE }, protdcal_error = function(e) FALSE)
+    expect_identical(planned, parsed$jar[[i]], info = tags[[i]])
+  }
+})

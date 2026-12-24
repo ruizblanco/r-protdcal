@@ -32,10 +32,10 @@ The real-engine matrix executes 18 sequence indices across all 32 FASTA-compatib
 - `helper-moments.R`: the published and the implemented `S` and `K`.
 - `helper-jar-plan.R`: plans on a dummy engine, for tests that never start Java.
 - `helper-jar-native.R`: shared real-engine helpers (disposable workspaces, isolated runs, output readers); test-only, not the package API.
-- `test-jar-parsers.R` additionally covers the engine-form restrictions for `read_pdc_idl()`/`write_pdc_idl()` and BOM rejection, and refuses every contact index with every weight name of the JAR in projects, plans and IDL lists.
+- `test-jar-parsers.R` covers requests read from files: the plan refuses the IDL forms the engine drops or renames (group-first tags, bare `MI`/`SI`/`TI`) and every contact index with every weight name of the JAR, and a project read by the shared reader runs on the JAR only within its allowlist.
 - `test-jar-engine.R`: JAR manifest parsing, safe Java version probing, path/resource checks, fingerprints, malformed engine fixtures, and optional real installation diagnostics.
 - `test-jar-output.R`, `test-jar-output-edge.R`: numeric locale grammar, exact schemas, identifiers, BOM/CRLF, sentinel policy, malformed TSV, and large/edge numeric tokens.
-- `test-jar-parsers.R`, `test-jar-specs.R`, `test-jar-tags.R`, `test-jar-parameters.R`: configuration parsing, semantic validation, parameter boundaries, and safety cases.
+- `test-jar-parsers.R`, `test-jar-specs.R`, `test-jar-tags.R`, `test-jar-parameters.R`: requests from files, semantic validation, parameter boundaries, and safety cases.
 - `test-core-environment.R`: validates the tracked Conda environment specification outside package builds.
 - `test-core-engines.R`: the shared front end `pdc_calculate()` with a test engine (order of proteins and columns, wrong shapes, non-finite values), both engines through the same interface, JAR values through the front end identical to `pdc_run()`, residue values of both engines (in input order, also with workers; the R engine's after the modifier, summing to the protein values), JAR equal to the R engine where no documented difference applies, JAR with workers equal to serial, custom resources and settings, refusals before Java starts, one kurtosis warning per calculation.
 - `test-core-project.R`: projects and IDL files shared by both engines: building, both dialects, template (with the `wCLQ` time note), expansion, round trips, JAR runs of written files.

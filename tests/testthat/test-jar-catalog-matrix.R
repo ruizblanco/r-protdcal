@@ -15,7 +15,8 @@ test_that("all documented sequence tags parse across catalog, modifier, invarian
     }
     chunks <- split(seq_along(tags), ceiling(seq_along(tags) / 100L))
     for (positions in chunks) {
-      actual <- pdc_validate_idl_tags(tags[positions])
+      actual <- do.call(rbind, lapply(tags[positions], pdc_parse_tag))
+      rownames(actual) <- NULL
       expected <- data.frame(
         tag = tags[positions], index = grid$index[positions],
         index_category = "sequence", modifier = grid$modifier[positions],

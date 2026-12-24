@@ -162,7 +162,10 @@ group combinations that ProtDCal 4 leaves out of its output. A few
 identifiers of the ProtDCal 4 help are calculated by neither engine
 (\code{r} and \code{jar} both \code{FALSE}). The attribute \code{version}
 is the version of the catalog. \code{pdc_parse_descriptors()}: a data frame with one row per tag
-and its parts. \code{pdc_read_fasta()}: a named character vector.
+and its parts (index, weight, modifier and its parameter, group and its
+parameter, invariant and its bins), the index family, whether the tag needs
+a structure, and \code{jar}: whether the JAR engine calculates the tag (the
+R engine calculates every tag the parser accepts). \code{pdc_read_fasta()}: a named character vector.
 }
 \examples{
 seqs <- c(p1 = "MKTAYIAKQRQISFVKSHFSRQ", p2 = "GSHMLEDPV")

@@ -195,6 +195,18 @@ pdc_descriptor_error <- function(tag, message) {
             tag = tag)
 }
 
+# The four fields of descriptor tags, as a 4 x n matrix. Used by both
+# parsers: tags with spaces or non-ASCII characters, or without four
+# nonempty fields, are refused.
+pdc_tag_fields <- function(tags) {
+  ascii <- grepl("^[!-~]+\\z", tags, perl = TRUE)
+  if (!all(ascii)) pdc_descriptor_error(tags[!ascii][[1L]], "it contains spaces or non-ASCII characters.")
+  pieces <- strsplit(tags, "_", fixed = TRUE)
+  shaped <- lengths(pieces) == 4L & !endsWith(tags, "_") & vapply(pieces, function(p) all(nzchar(p)), logical(1))
+  if (!all(shaped)) pdc_descriptor_error(tags[!shaped][[1L]], "it must have the form INDEX_MODIFIER_GROUP_INVARIANT.")
+  matrix(unlist(pieces, use.names = FALSE), nrow = 4L)
+}
+
 # Weights accepted by contact indices: None (= 1) and any residue property.
 pdc_contact_weights <- function(custom = character()) {
   c("None", "TopDist", names(pdc_residue_properties), custom)
@@ -219,12 +231,7 @@ pdc_parse_descriptors <- function(tags, properties = character(), groups = chara
   }
   catalog <- pdc_index_catalog()
   plain_indices <- c(catalog$id[!catalog$weighted], properties)
-  ascii <- grepl("^[!-~]+\\z", tags, perl = TRUE)
-  if (!all(ascii)) pdc_descriptor_error(tags[!ascii][[1L]], "it contains spaces or non-ASCII characters.")
-  pieces <- strsplit(tags, "_", fixed = TRUE)
-  shaped <- lengths(pieces) == 4L & !endsWith(tags, "_") & vapply(pieces, function(p) all(nzchar(p)), logical(1))
-  if (!all(shaped)) pdc_descriptor_error(tags[!shaped][[1L]], "it must have the form INDEX_MODIFIER_GROUP_INVARIANT.")
-  field <- matrix(unlist(pieces, use.names = FALSE), nrow = 4L)
+  field <- pdc_tag_fields(tags)
   # Each distinct field value is checked once; `first` names a tag for errors.
   each <- function(values, check) {
     unique_values <- unique(values)
@@ -293,6 +300,7 @@ pdc_parse_descriptors <- function(tags, properties = character(), groups = chara
     result$group %in% c("HEX", "SHT", "TRN", "RCL", "INT", "SUP")
   # Every index accepts every modifier. ProtDCal 4.0 accepts modifiers on
   # per-residue 3D indices and fails for contact indices (protein lost).
+  result$jar <- pdc_jar_accepts(result$tag, properties, groups)
   rownames(result) <- NULL
   result
 }

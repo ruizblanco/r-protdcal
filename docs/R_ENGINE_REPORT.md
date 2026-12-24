@@ -73,10 +73,10 @@ Two engines behind one front end, `pdc_calculate()`:
   modifier, the JAR engine returns ProtDCal 4.5's residue table (unmodified
   values, `INDEX_NO`).
 - `pdc_engine_r()`, `pdc_engine_jar(jar = NULL, java, decimals = -1, timeout, memory_mb)`, `pdc_constants(section)`.
-- `pdc_catalog(type)` (every identifier, with what each engine does with it), `pdc_parse_descriptors()`, `pdc_read_fasta()`, `pdc_read_pdb()`, `pdc_trivial_columns()`.
+- `pdc_catalog(type)` (every identifier, with what each engine does with it), `pdc_parse_descriptors()` (with a column saying whether the JAR engine calculates each tag), `pdc_read_fasta()`, `pdc_read_pdb()`, `pdc_trivial_columns()`.
 - `pdc_read_properties(path)`: custom residue properties from delimited files (one line per residue or per property, as ProtDCal's `PropertyIndices.idx`); every `properties` argument also takes the paths directly.
 - Projects: `pdc_project()`, `pdc_project_template()`, `pdc_project_read()`, `pdc_project_write()`, `pdc_project_descriptors()`, `pdc_project_summary()`; IDL: `pdc_project_to_idl()`, `pdc_idl_read()`, `pdc_idl_write()`.
-- `dev`'s functions (`pdc_run()`, `pdc_engine()`, `pdc_doctor()`, `read_pdc_*`) are unchanged.
+- `dev`'s functions (`pdc_run()`, `pdc_engine()`, `pdc_doctor()`, `read_pdc_protein_output()`) are unchanged. Projects and IDL files have one reader and writer for both engines (`pdc_project_read()`, `pdc_idl_read()` and their writers).
 
 ### Creating projects
 

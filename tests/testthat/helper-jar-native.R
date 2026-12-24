@@ -51,15 +51,30 @@ stage_native_fixture <- function(env) {
        jar = file.path(root, basename(env$jar)))
 }
 
+# The harness runs a fixture file on the JAR only if the JAR plan accepts what
+# it requests, as the package does: the file is read by the shared reader and
+# its request passes the plan's allowlist.
+native_fixture_gate <- function(path, mode) {
+  if (identical(mode, "project")) {
+    p <- pdc_project_read(path)
+    pdc_plan_request(list(indices = p$indices, groups = p$groups, invariants = p$invariants,
+                          modifier = p$modifier, bins = p$settings$bins), list())
+  } else {
+    tags <- trimws(readLines(path, warn = FALSE))
+    pdc_plan_tags(tags[nzchar(tags)], list())
+  }
+  invisible(path)
+}
+
 native_fixture_run <- function(stage, mode, launch = processx::run) {
   if (identical(mode, "project")) {
     project_path <- file.path(stage$root, "projects", "minimal.proj")
-    read_pdc_project(project_path)
+    native_fixture_gate(project_path, "project")
     args <- c("-Djava.awt.headless=true", "-Duser.language=en", "-Duser.country=US", "-jar", stage$jar,
               "-p", file.path(stage$root, "projects"), "-o", file.path(stage$root, "project-output"))
   } else if (identical(mode, "idl")) {
     idl_path <- file.path(stage$root, "idl", "minimal.idl")
-    read_pdc_idl(idl_path)
+    native_fixture_gate(idl_path, "idl")
     args <- c("-Djava.awt.headless=true", "-Duser.language=en", "-Duser.country=US", "-jar", stage$jar, "-f", "fasta",
               "-i", file.path(stage$root, "input"), "-x", file.path(stage$root, "idl"),
               "-o", file.path(stage$root, "idl-output"))
@@ -87,7 +102,7 @@ native_matrix_run <- function(stage, indices = NULL, groups = NULL, invariants =
   dir.create(project_dir)
   dir.create(output_dir)
   writeLines(source, file.path(project_dir, paste0(name, ".proj")), useBytes = TRUE)
-  read_pdc_project(file.path(project_dir, paste0(name, ".proj")))
+  pdc_project_read(file.path(project_dir, paste0(name, ".proj")))
   result <- processx::run(stage$java,
                           args = c("-Djava.awt.headless=true", "-Duser.language=en", "-Duser.country=US",
                                    "-jar", stage$jar, "-p", project_dir, "-o", output_dir),

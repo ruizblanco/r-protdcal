@@ -168,10 +168,6 @@ pdc_request <- function(descriptors = NULL, project = NULL, properties = list(),
   functions <- character()
   if (!is.null(project)) {
     if (is.character(project)) project <- pdc_project_read(project, properties = properties, custom_groups = groups)
-    # A project read by the JAR wrapper's reader is read again by the shared one.
-    if (inherits(project, "protdcal_project") && !is.null(project$path)) {
-      project <- pdc_project_read(project$path, properties = properties, custom_groups = groups)
-    }
     if (!inherits(project, "pdc_project")) {
       pdc_abort("`project` must be a project or the path of a .proj file.", class = "protdcal_invalid_argument")
     }

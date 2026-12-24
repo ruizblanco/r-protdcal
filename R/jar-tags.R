@@ -27,26 +27,15 @@ pdc_invariant_parts <- function(value) {
   NULL
 }
 
-#' Parse a documented ProtDCal descriptor tag
-#'
-#' Recognizes the currently cataloged four-field sequence tag forms in either
-#' index-first or group-first order. Information-content suffixes are recorded
-#' as text: their effect on the engine has not yet been verified. This parser
-#' does not constitute execution approval or an inference-ready configuration.
-#' Unknown/custom identifiers and 3D tags are rejected pending characterization.
-#'
-#' @param tag One exact native descriptor tag.
-#' @return A one-row data frame of semantic fields and evidence status.
-#' @export
+# The JAR wrapper's classifier of one tag against the JAR's catalog
+# (pdc_registry()), in either index-first or group-first order, so that a
+# refused tag gets the most specific reason (unknown, weighted or unverified
+# 3D, a form the engine does not honour in IDL files). The public parser is
+# pdc_parse_descriptors(); its column `jar` says whether the JAR engine
+# calculates a tag.
 pdc_parse_tag <- function(tag) {
   pdc_require_scalar_character(tag, "tag")
-  if (grepl("[[:space:]]", tag)) {
-    pdc_abort("Descriptor tags cannot contain whitespace.", class = "protdcal_parse_error", tag = tag)
-  }
-  parts <- strsplit(tag, "_", fixed = TRUE)[[1L]]
-  if (length(parts) != 4L || any(!nzchar(parts)) || endsWith(tag, "_")) {
-    pdc_abort("Descriptor tag must have four nonempty fields.", class = "protdcal_parse_error", tag = tag)
-  }
+  parts <- pdc_tag_fields(tag)[, 1L]
   indices <- pdc_catalog_ids("index")
   groups <- pdc_catalog_ids("group")
   invariant <- pdc_invariant_parts(parts[[4L]])
@@ -86,4 +75,23 @@ pdc_parse_tag <- function(tag) {
              tag_order = if (index_first) "index_first" else "group_first",
              validation_status = "documented_unverified",
              catalog_version = pdc_catalog_version, stringsAsFactors = FALSE)
+}
+
+# Forms the tested v4.0 JAR does not honour in an IDL file, although they are
+# semantically parseable: with no error status it drops a group-first tag
+# (logging an ERROR) and rewrites a bare MI/SI/TI to the configured bin count
+# (e.g. MI -> MI50) so that the emitted column differs from the request.
+# Accepting either would let a requested column silently vanish or change name.
+pdc_require_engine_idl_forms <- function(metadata) {
+  not_index_first <- metadata$tag[metadata$tag_order != "index_first"]
+  if (length(not_index_first)) {
+    pdc_abort("Only index-first IDL tags (INDEX_MODIFIER_GROUP_INVARIANT) are honoured by the characterized engine.",
+              class = "protdcal_unsupported_tag_form", tags = not_index_first)
+  }
+  bare <- metadata$tag[metadata$invariant %in% c("MI", "SI", "TI") & is.na(metadata$invariant_suffix)]
+  if (length(bare)) {
+    pdc_abort("Information-content invariants in IDL tags require an explicit bin suffix (e.g. MI50).",
+              class = "protdcal_unsupported_tag_form", tags = bare)
+  }
+  invisible(metadata)
 }

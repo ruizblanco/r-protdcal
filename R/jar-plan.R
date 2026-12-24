@@ -127,9 +127,22 @@ pdc_plan_tags <- function(tags, resources) {
     pdc_abort("Descriptor tags must be unique.", class = "protdcal_duplicate_descriptor",
               tags = unique(tags[duplicated(tags)]))
   }
-  shaped <- grepl("^[!-^`-~]+(_[!-^`-~]+){3}\\z", tags, perl = TRUE, useBytes = TRUE)
+  shaped <- pdc_jar_shaped(tags)
   if (!all(shaped)) pdc_refuse_tag(tags[!shaped][[1L]])
-  field <- matrix(unlist(strsplit(tags, "_", fixed = TRUE)), nrow = 4L)
+  ok <- pdc_jar_accepts(tags, names(resources$properties), names(resources$groups))
+  if (!all(ok)) pdc_refuse_tag(tags[!ok][[1L]])
+  tags
+}
+
+pdc_jar_shaped <- function(tags) grepl("^[!-^`-~]+(_[!-^`-~]+){3}\\z", tags, perl = TRUE, useBytes = TRUE)
+
+# Whether the JAR engine calculates each tag, given the names of the custom
+# properties and groups: the allowlist that pdc_plan_tags() enforces.
+pdc_jar_accepts <- function(tags, properties = character(), groups = character()) {
+  accepted <- logical(length(tags))
+  shaped <- pdc_jar_shaped(tags)
+  if (!any(shaped)) return(accepted)
+  field <- matrix(unlist(strsplit(tags[shaped], "_", fixed = TRUE)), nrow = 4L)
   ids <- pdc_jar_usable_ids
   residue <- field[3L, ] %in% ids("group", "residue")
   builtin <- field[1L, ] %in% ids("index", "sequence")
@@ -140,13 +153,11 @@ pdc_plan_tags <- function(tags, resources) {
   dropped <- builtin & field[2L, ] == "NO" &
     ((residue & field[1L, ] != "W(U)" & !field[4L, ] %in% c("N1", "N2", "N3")) |
        paste(field[1L, ], field[3L, ]) %in% paste(gaps$index, gaps$group))
-  ok <- (builtin | field[1L, ] %in% names(resources$properties)) &
+  accepted[shaped] <- (builtin | field[1L, ] %in% properties) &
     field[2L, ] %in% ids("modifier", c("none", "electrotopological")) &
-    (residue | field[3L, ] %in% ids("group", c("property", "whole_protein")) |
-       field[3L, ] %in% names(resources$groups)) &
+    (residue | field[3L, ] %in% ids("group", c("property", "whole_protein")) | field[3L, ] %in% groups) &
     (field[4L, ] %in% plain | binned) & !dropped
-  if (!all(ok)) pdc_refuse_tag(tags[!ok][[1L]])
-  tags
+  accepted
 }
 
 # A request is either exact tags (IDL) or one combinatorial project. Returns the

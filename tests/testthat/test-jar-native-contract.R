@@ -93,21 +93,23 @@ test_that("IDL tag forms: only index-first, suffix-complete, case-exact tags are
                  fixed = TRUE, info = tag)
   }
   expect_false(any(c("Mw_NO_PRT_MI", dropped) %in% native_header(out$prot)))
-  # The package's public IDL entry points must not accept forms the engine
-  # drops or silently rewrites.
+  # The JAR plan refuses forms the engine drops or silently rewrites, naming
+  # the reason, and the package's IDL reader and writer refuse them as well.
   path <- tempfile(fileext = ".idl")
   on.exit(unlink(path), add = TRUE)
   for (tag in c("PRT_Mw_NO_N1", "Mw_NO_PRT_MI", "Mw_NO_PRT_SI", "Mw_NO_PRT_TI")) {
-    expect_error(write_pdc_idl(tag, path), class = "protdcal_unsupported_tag_form", info = tag)
+    expect_error(pdc_plan_tags(tag, list()), class = "protdcal_unsupported_tag_form", info = tag)
+    expect_error(pdc_idl_write(tag, path), class = "protdcal_error", info = tag)
     writeLines(tag, path)
-    expect_error(read_pdc_idl(path), class = "protdcal_unsupported_tag_form", info = tag)
+    expect_error(pdc_idl_read(path), class = "protdcal_error", info = tag)
   }
   for (tag in c("PRT_Mw_NO__N1", "Mw_NO__PRT_N1", "mw_NO_PRT_N1", "Mw_no_PRT_N1", "Mw_XX_PRT_N1",
                 "Mw_NO_PRT_N1_X", "Mw_PRT_N1", "Mw_NO_PRT_N150")) {
-    expect_error(write_pdc_idl(tag, path), class = "protdcal_error", info = tag)
+    expect_error(pdc_idl_write(tag, path), class = "protdcal_error", info = tag)
+    expect_error(pdc_plan_tags(tag, list()), class = "protdcal_error", info = tag)
   }
-  expect_silent(write_pdc_idl(honoured, path))
-  expect_identical(read_pdc_idl(path)$tags, honoured)
+  expect_silent(pdc_idl_write(honoured, path))
+  expect_identical(pdc_idl_read(path), honoured)
   # Vm is dropped by this engine yet is semantically cataloged: detecting it is a
   # runner (expected-versus-actual) responsibility, not a parser one.
   expect_identical(pdc_parse_tag("Vm_NO_PRT_N1")$index, "Vm")
@@ -146,18 +148,18 @@ test_that("IDL file formatting: what the engine tolerates and what it drops", {
   env <- native_contract_environment()
   b <- charToRaw
   both <- c("Mw_NO_PRT_N1", "Mw_NO_PRT_N2")
-  # logged: the engine wrote an ERROR; rejected: the package reader refuses the file.
+  # logged: the engine wrote an ERROR; read: the tags the package reads from the file.
   cases <- list(
-    list(name = "LF", bytes = b("Mw_NO_PRT_N1\nMw_NO_PRT_N2\n"), columns = both, logged = FALSE, rejected = FALSE),
-    list(name = "CRLF", bytes = b("Mw_NO_PRT_N1\r\nMw_NO_PRT_N2\r\n"), columns = both, logged = FALSE, rejected = FALSE),
-    list(name = "no final newline", bytes = b("Mw_NO_PRT_N1\nMw_NO_PRT_N2"), columns = both, logged = FALSE, rejected = FALSE),
-    list(name = "trailing space", bytes = b("Mw_NO_PRT_N1 \nMw_NO_PRT_N2\n"), columns = both, logged = FALSE, rejected = TRUE),
-    list(name = "blank line", bytes = b("Mw_NO_PRT_N1\n\nMw_NO_PRT_N2\n"), columns = both, logged = TRUE, rejected = TRUE),
-    list(name = "trailing blank lines", bytes = b("Mw_NO_PRT_N1\nMw_NO_PRT_N2\n\n\n"), columns = both, logged = TRUE, rejected = TRUE),
-    list(name = "leading space", bytes = b(" Mw_NO_PRT_N1\nMw_NO_PRT_N2\n"), columns = both[[2L]], logged = TRUE, rejected = TRUE),
+    list(name = "LF", bytes = b("Mw_NO_PRT_N1\nMw_NO_PRT_N2\n"), columns = both, logged = FALSE, read = both),
+    list(name = "CRLF", bytes = b("Mw_NO_PRT_N1\r\nMw_NO_PRT_N2\r\n"), columns = both, logged = FALSE, read = both),
+    list(name = "no final newline", bytes = b("Mw_NO_PRT_N1\nMw_NO_PRT_N2"), columns = both, logged = FALSE, read = both),
+    list(name = "trailing space", bytes = b("Mw_NO_PRT_N1 \nMw_NO_PRT_N2\n"), columns = both, logged = FALSE, read = both),
+    list(name = "blank line", bytes = b("Mw_NO_PRT_N1\n\nMw_NO_PRT_N2\n"), columns = both, logged = TRUE, read = both),
+    list(name = "trailing blank lines", bytes = b("Mw_NO_PRT_N1\nMw_NO_PRT_N2\n\n\n"), columns = both, logged = TRUE, read = both),
+    list(name = "leading space", bytes = b(" Mw_NO_PRT_N1\nMw_NO_PRT_N2\n"), columns = both[[2L]], logged = TRUE, read = both),
     list(name = "UTF-8 BOM", bytes = c(as.raw(c(0xef, 0xbb, 0xbf)), b("Mw_NO_PRT_N1\nMw_NO_PRT_N2\n")),
-         columns = both[[2L]], logged = TRUE, rejected = TRUE),
-    list(name = "comment line", bytes = b("# comment\nMw_NO_PRT_N1\n"), columns = both[[1L]], logged = TRUE, rejected = TRUE)
+         columns = both[[2L]], logged = TRUE, read = both),
+    list(name = "comment line", bytes = b("# comment\nMw_NO_PRT_N1\n"), columns = both[[1L]], logged = TRUE, read = both[[1L]])
   )
   for (case in cases) {
     ws <- native_workspace(env, fasta = alpha_beta, idl = case$bytes)
@@ -166,13 +168,11 @@ test_that("IDL file formatting: what the engine tolerates and what it drops", {
     expect_identical(result$status, 0L, info = case$name)
     expect_identical(native_header(out$prot), c("FASTA_NAME", case$columns), info = case$name)
     expect_identical(length(native_error_messages(native_nonblank(result$stderr))) > 0L, case$logged, info = case$name)
-    # The package reader is stricter than the engine: it rejects every irregular form.
-    path <- file.path(ws$root, "idl", "a.idl")
-    if (case$rejected) {
-      expect_error(read_pdc_idl(path), class = "protdcal_error", info = case$name)
-    } else {
-      expect_identical(read_pdc_idl(path)$tags, both, info = case$name)
-    }
+    # The package reads the tags that were meant (blank and comment lines,
+    # spaces and a BOM are ignored). It never hands a user's file to the
+    # engine: the JAR plan writes its own, one tag per line without a BOM, so
+    # the engine calculates every tag read.
+    expect_identical(pdc_idl_read(file.path(ws$root, "idl", "a.idl")), case$read, info = case$name)
     unlink(ws$root, recursive = TRUE)
   }
 })
@@ -185,7 +185,7 @@ test_that("a duplicated IDL tag yields duplicated columns the package refuses to
   out <- native_outputs(ws)
   expect_identical(native_header(out$prot), c("FASTA_NAME", "Mw_NO_ALA_N1", "Mw_NO_ALA_N1"))
   expect_error(native_read(out$prot), class = "protdcal_output_error")
-  expect_error(read_pdc_idl(file.path(ws$root, "idl", "a.idl")), class = "protdcal_duplicate_descriptor")
+  expect_error(pdc_idl_read(file.path(ws$root, "idl", "a.idl")), class = "protdcal_duplicate_descriptor")
 })
 
 test_that("IDL output keeps the IDL's column order and the FASTA's row order", {
@@ -454,7 +454,7 @@ test_that("project mode: unknown identifiers are dropped and column labels depen
   expect_equal(a[["Mw_NO_ALA_N1"]], g[["ALA_Mw_NO__N1"]])
   expect_equal(a[["HP_NO_PRT_Ar"]], g[["PRT_HP_NO__Ar"]])
   expect_equal(a[["Mw_NO_PRT_N1"]], c(2375, 640))
-  expect_error(write_pdc_idl(false_labels[[1L]], tempfile(fileext = ".idl")), class = "protdcal_error")
+  expect_error(pdc_idl_write(false_labels[[1L]], tempfile(fileext = ".idl")), class = "protdcal_error")
   # Residue groups yield only N1-N3: Ar for ALA is absent from both orders.
   expect_false(any(c("Mw_NO_ALA_Ar", "ALA_Mw_NO__Ar") %in% c(names(a), names(g))))
 
@@ -474,7 +474,7 @@ test_that("project mode: unknown identifiers are dropped and column labels depen
                    c("the index FOO is not defined in this ProtDCal version",
                      "the group XYZ is not valid",
                      "the procedural invariant ZZ is not valid"))
-  expect_error(read_pdc_project(bad$path), class = "protdcal_unknown_identifier")
+  expect_error(pdc_project_read(bad$path), class = "protdcal_descriptor_error")
   # datasetType only distinguishes `pdb`: every other token read the FASTA files.
   for (token in c("fasta", "true", "false", "FASTA", "1", "0")) {
     other <- run(paste0("3,0,0,-1,", token, ",true"))
@@ -574,7 +574,7 @@ test_that("real undefined statistics are emitted as the bare token -9999, with -
   expect_false(any(grepl("NaN|Infinity|NA", table$raw_tokens)))
 })
 
-test_that("project files: CRLF is accepted; a UTF-8 BOM is rejected by the engine and the package", {
+test_that("project files: CRLF is accepted; a UTF-8 BOM is rejected by the engine, never handed to it by the package", {
   env <- native_contract_environment()
   ws <- native_workspace(env, fasta = alpha_beta)
   on.exit(unlink(ws$root, recursive = TRUE), add = TRUE)
@@ -582,7 +582,7 @@ test_that("project files: CRLF is accepted; a UTF-8 BOM is rejected by the engin
   lines <- readLines(path, warn = FALSE)
   # CRLF
   writeBin(charToRaw(paste0(paste(lines, collapse = "\r\n"), "\r\n")), path)
-  expect_s3_class(read_pdc_project(path), "protdcal_project")
+  expect_s3_class(pdc_project_read(path), "pdc_project")
   result <- native_run_project(ws)
   expect_identical(result$stderr, "")
   expect_equal(native_read(native_outputs(ws, "p")$prot)$data$Mw_NO_PRT_N1, c(2375, 640))
@@ -594,11 +594,17 @@ test_that("project files: CRLF is accepted; a UTF-8 BOM is rejected by the engin
   expect_identical(result$status, 0L)
   expect_match(result$stderr, "Format error in the project p.proj", fixed = TRUE)
   expect_true(is.na(native_outputs(ws, "p")$prot))
-  expect_error(read_pdc_project(path), class = "protdcal_parse_error")
-  # The same holds for IDL files, where the engine would fold the BOM into the first tag.
+  # The package reads the file without the BOM; the JAR plan writes its own
+  # project and IDL files, without a BOM.
+  expect_identical(pdc_project_descriptors(pdc_project_read(path)), "Mw_NO_PRT_N1")
   idl <- file.path(ws$root, "idl", "a.idl")
   writeBin(c(as.raw(c(0xef, 0xbb, 0xbf)), charToRaw("Mw_NO_PRT_N1\n")), idl)
-  expect_error(read_pdc_idl(idl), class = "protdcal_parse_error")
+  expect_identical(pdc_idl_read(idl), "Mw_NO_PRT_N1")
+  bom <- as.raw(c(0xef, 0xbb, 0xbf))
+  for (request in list(list(tags = "Mw_NO_PRT_N1"), plan_project())) {
+    inputs <- pdc_render_inputs(build_plan(request = request))
+    expect_false(any(vapply(inputs, function(x) identical(x[1:3], bom), logical(1))))
+  }
 })
 
 test_that("numeric formatting does not follow the JVM locale; only log file names do", {

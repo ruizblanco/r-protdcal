@@ -164,6 +164,29 @@ test_that("invalid projects are refused with a reason", {
                "built-in index", class = "protdcal_project_error")
 })
 
+test_that("lists cannot hide values, and files are read whatever their line ends or byte order mark", {
+  for (value in c("Mw,,", "Mw,,HP", ",Mw", "Mw, ,HP", ",")) {
+    lines <- replace(example_proj, 4L, value)
+    expect_error(pdc_project_read(project_file(lines)), "empty item", class = "protdcal_project_error", info = value)
+  }
+  # One trailing comma per line, as ProtDCal writes them.
+  expect_identical(pdc_project_read(project_file(replace(example_proj, 4L, "Mw,HP,")))$indices, c("Mw", "HP"))
+  expect_identical(pdc_project_read(project_file(replace(example_proj, 4L, "Mw,HP")))$indices, c("Mw", "HP"))
+  want <- pdc_project_read(project_file(example_proj))
+  path <- tempfile(fileext = ".proj")
+  writeBin(c(as.raw(c(0xef, 0xbb, 0xbf)), charToRaw(paste0(paste(example_proj, collapse = "\r\n"), "\r\n"))), path)
+  got <- pdc_project_read(path)
+  expect_identical(got[setdiff(names(got), "path")], want[setdiff(names(want), "path")])
+  # The IDL writer checks every tag before writing anything.
+  idl <- tempfile(fileext = ".idl")
+  for (tags in list("Foo_NO_PRT_N1", c("Mw_NO_PRT_N1", "PRT_Mw_NO_N1"), "Mw_NO_PRT_MI", "zz_NO_PRT_N1")) {
+    expect_error(pdc_idl_write(tags, idl), class = "protdcal_error")
+    expect_false(file.exists(idl))
+  }
+  pdc_idl_write(c("zz_NO_g_N1", "wNc(zz)_NO_PRT_Ar"), idl, properties = "zz", groups = "g")
+  expect_identical(pdc_idl_read(idl, properties = "zz", groups = "g"), c("zz_NO_g_N1", "wNc(zz)_NO_PRT_Ar"))
+})
+
 test_that("calculating a project equals calculating its descriptors", {
   seqs <- c(a = "MKTAYIAKQRQISFVKSHFSRQ", b = "GSHMLEDPVAAW", c = "ACD")
   zz <- stats::setNames(seq(0.5, 10, by = 0.5), pdc_aa1)

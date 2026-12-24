@@ -35,9 +35,10 @@ test_that("all cataloged contact indices are refused until unit syntax is verifi
 test_that("IDL serializer rejects unvalidated and malformed tags", {
   path <- tempfile(fileext = ".idl")
   cases <- list(character(), NA_character_, "", "Mw_NO_ALA_N1 ",
-                c("Mw_NO_ALA_N1", "Mw_NO_ALA_N1"), "unknown_NO_PRT_N1")
+                c("Mw_NO_ALA_N1", "Mw_NO_ALA_N1"), "unknown_NO_PRT_N1", c("Mw_NO_PRT_N1", "PRT_Mw_NO_N1"),
+                "Mw_NO_PRT_MI", "wCO_NO_PRT_N1")
   for (tags in cases) {
-    expect_error(write_pdc_idl(tags, path), class = "protdcal_error")
+    expect_error(pdc_idl_write(tags, path), class = "protdcal_error")
     expect_false(file.exists(path))
   }
 })
