@@ -1,0 +1,149 @@
+---
+title: "Thermodynamic indices of sequences"
+subtitle: "Table SM-2: water and hydrophobic terms of the residues of an unfolded chain"
+output:
+  html_document:
+    css: tables.css
+    toc: true
+    mathjax: default
+---
+
+```{r setup, include = FALSE}
+source("_setup.R")
+```
+
+The thermodynamic indices of sequences estimate, residue by residue, the
+hydration and hydrophobic contributions to the free energy of the unfolded
+protein, pictured as a fully extended chain in which every residue is open
+to the solvent. They are the unfolded-state counterparts of `W(F)`, `Gw(F)`
+and `Gs(F)` (Table SM-1) and need only the sequence, so they are calculated
+for FASTA and PDB input alike. Like every index, they combine with modifiers,
+groups and invariants: `W(U)_NO_PRT_N1` is the number of water molecules
+around the unfolded protein, `Gs(U)_NO_NPR_Ar` the mean hydrophobic term of
+its non-polar residues. Subtracted from their folded counterparts, they give
+the changes on folding, `DGw` and `DGs` (Table SM-1).
+
+The definitions are those of the R engine, the default engine of
+`pdc_calculate()`. Where the legacy engine (the original ProtDCal 4 program)
+computes something else, an orange note says so, and [moving from the legacy
+engine](legacy.html) collects these notes. All constants are in the
+constants file of the package (`pdc_constants()`).
+
+## Overview
+
+$i, j$ are residues of the same chain, numbered along the sequence.
+
+| Index | Residue value | Meaning |
+|---|---|---|
+| `W(U)` | $\sum_{j=i-`r num(pdc_constant("water", "unfolded_window"))`}^{i+`r num(pdc_constant("water", "unfolded_window"))`} N^w_j$ | Water molecules near residue $i$ in the unfolded chain: those organized by $i$ and by its neighbours up to `r num(pdc_constant("water", "unfolded_window"))` positions away. |
+| `Gw(U)` | $-RT \ln \dfrac{W(U)_i!}{\left(W(U)_i - N^w_i\right)!}$ | Free energy of the first water shell: $-T$ times the entropy of the ways in which residue $i$ can take its own $N^w_i$ molecules from the $W(U)_i$ around it. |
+| `Gs(U)` | $H_i \, A^U_i$ | Hydrophobic term: Kyte-Doolittle hydrophobicity `HP` (Table SM-4) times the unfolded area of the residue (Table SM-3). |
+
+## Water molecules of the unfolded state: `W(U)`, `Gw(U)`
+
+$N^w_j$ is the number of water molecules associated with the side chain of a
+residue of type $j$, the same numbers as for the folded state (zero for
+non-polar residues):
+
+```{r waters}
+md_table(data.frame(t(stats::setNames(unname(pdc_constant("water", "count")), pdc_aa3)), check.names = FALSE))
+```
+
+In the extended chain every polar side chain is in contact with water, and
+the waters near a residue are those of the residue itself and of its
+sequence neighbours. `W(U)` counts them over a window of
+`r num(2 * pdc_constant("water", "unfolded_window") + 1)` residues centred on
+$i$, the unfolded analogue of the sphere of radius `dHSG` used for `W(F)`:
+
+$$
+W(U)_i = \sum_{j=\max(1,\, i-`r num(pdc_constant("water", "unfolded_window"))`)}^{\min(n,\, i+`r num(pdc_constant("water", "unfolded_window"))`)} N^w_j,
+\qquad
+G_w(U)_i = -RT \ln \frac{W(U)_i!}{\left(W(U)_i - N^w_i\right)!},
+$$
+
+with $n$ the length of the chain: the window is shorter at the two ends of a
+chain and never crosses into another chain. The ratio of factorials is the
+number of ordered ways in which residue $i$ can take its $N^w_i$ molecules
+from the $W(U)_i$ available; $R$ times its logarithm is the entropy of these
+arrangements, and `Gw(U)` = $-T S$ is negative for every residue that binds
+water and zero for the others ($N^w_i = 0$). More water around the
+residue gives a more negative `Gw(U)`, since more arrangements are possible.
+$RT$ = `r num(pdc_constant("thermodynamics", "RT"))` kJ/mol; `Gw(U)` is in
+kJ/mol. $N^w$, $RT$ and the half-width of the window are in the constants
+file (sections `water` and `thermodynamics`).
+
+## Hydrophobic term of the unfolded state: `Gs(U)`
+
+`Gs(U)` weighs the area that a residue exposes to the solvent in the extended
+chain by its hydrophobicity: positive for hydrophobic residues, which pay for
+their exposure, negative for polar ones. The unfolded areas $A^U_i$ are the
+areas of maximum exposure of Table SM-3: they depend on the residue type and
+on its position, since the first and the last residue of a chain lack one
+flanking peptide unit and expose more. In a structure, a residue next to a
+gap in the backbone counts as a chain end. `Gs(U)` is in units of `HP`
+times Å².
+
+```{r gsu}
+hp <- unname(pdc_residue_properties$HP)
+area <- function(e) unname(pdc_unfolded_areas("total", e))
+legacy_u <- unname(pdc_constant("legacy", "area_unfolded"))
+md_table(data.frame(
+  Residue = pdc_aa3, `HP` = num(hp),
+  `$A^U$` = num(signif(area("internal"), 7)),
+  `Gs(U)` = num(signif(hp * area("internal"), 7)),
+  `Gs(U) first` = num(signif(hp * area("chain_start"), 7)),
+  `Gs(U) last` = num(signif(hp * area("chain_end"), 7)),
+  `Gs(U) alone` = num(signif(hp * area("isolated"), 7)),
+  `Legacy Gs(U)` = num(signif(hp * legacy_u, 7)),
+  check.names = FALSE))
+```
+
+`Gs(U)` of a residue inside the chain, at its first and last position and
+alone, with $A^U$ the internal unfolded area.
+
+::: {.dependency}
+**Composite descriptors.** `Gw(U)` depends on `W(U)`, on $N^w$ and on
+$RT$; `Gs(U)` on the property `HP` and on the unfolded areas. Their values
+change whenever one of these parameters changes, and with them `DGw` and
+`DGs` (Table SM-1) and the project functions built on those (Table SM-5).
+See [composite descriptors](composites.html).
+:::
+
+## Example
+
+```{r example}
+seq <- c(peptide = "GSKDEWRTAL")
+tags <- c("W(U)_NO_PRT_N1", "Gw(U)_NO_PRT_N1", "Gs(U)_NO_PRT_N1")
+x <- pdc_calculate(seq, tags, residues = TRUE)
+r <- pdc_residues(x)
+nw <- pdc_constant("water", "count")[r$residue]
+md_table(data.frame(
+  Position = r$position, Residue = pdc_aa3[match(r$residue, pdc_aa1)], `$N^w$` = num(unname(nw)),
+  `W(U)` = num(r[["W(U)_NO"]]), `Gw(U)` = num(round(r[["Gw(U)_NO"]], 3)), `Gs(U)` = num(round(r[["Gs(U)_NO"]], 2)),
+  check.names = FALSE))
+legacy_sum <- sum(hp[match(r$residue, pdc_aa1)] * legacy_u[match(r$residue, pdc_aa1)])
+```
+
+Residue values for the peptide `r seq[[1]]`. The glycine at position 1 has
+no water of its own, and its window covers only positions 1-3:
+$W(U)_1 = 0 + 3 + 3 = `r num(r[["W(U)_NO"]][1])`$, and $G_w(U)_1 = 0$. The
+sums over the peptide are the descriptors of the protein:
+`W(U)_NO_PRT_N1` = `r num(x[["W(U)_NO_PRT_N1"]])`,
+`Gw(U)_NO_PRT_N1` = `r num(round(x[["Gw(U)_NO_PRT_N1"]], 3))` kJ/mol and
+`Gs(U)_NO_PRT_N1` = `r num(round(x[["Gs(U)_NO_PRT_N1"]], 2))`.
+
+Using the indices. `W(U)` and `Gw(U)` over `PRT` measure how much water the
+unfolded protein organizes, which the folded protein partly releases
+(`DGw`); `Gs(U)` over `PRT` is the hydrophobic cost of exposing the whole
+chain, the reference of the hydrophobic driving force of folding (`DGs`).
+Over residue types or property groups they show which residues carry these
+terms. Because they need no structure, they are available for every
+sequence, also when no model of the folded protein exists.
+
+::: {.legacy}
+**Legacy engine.** `W(U)` and `Gw(U)` are the same in both engines.
+`Gs(U)` uses the legacy engine's own unfolded areas (Table SM-3), one per
+residue type for every position in the chain (last column of the table
+above): for the example peptide its `Gs(U)_NO_PRT_N1` is
+`r num(round(legacy_sum, 2))` against `r num(round(x[["Gs(U)_NO_PRT_N1"]], 2))`.
+:::

@@ -224,6 +224,7 @@ pdc_run_request <- function(tags, project) {
 pdc_run <- function(sequences, tags = NULL, project = NULL, engine, java = NULL, decimals = 3,
                     geometric_zero = 0, harmonic_zero = 0, properties = list(), groups = list(),
                     sentinel = "preserve", timeout = 600, memory_mb = 1024) {
+  if (is.character(properties)) properties <- pdc_jar_properties(pdc_read_properties(properties))
   plan <- pdc_plan(sequences, pdc_run_request(tags, project), engine, java = java, decimals = decimals,
                    geometric_zero = geometric_zero, harmonic_zero = harmonic_zero, properties = properties,
                    groups = groups, timeout = timeout, memory_mb = memory_mb)

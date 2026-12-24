@@ -7,6 +7,7 @@
 pdc_custom_name_ok <- function(x) grepl("^[A-Za-z][A-Za-z0-9]{0,31}\\z", x, perl = TRUE)
 
 pdc_check_custom_properties <- function(properties) {
+  properties <- pdc_properties_input(properties)
   if (!is.list(properties) || (length(properties) && is.null(names(properties)))) {
     pdc_abort("`properties` must be a named list of residue values.", class = "protdcal_invalid_resource")
   }
@@ -31,6 +32,84 @@ pdc_check_custom_properties <- function(properties) {
     out[[name]] <- stats::setNames(as.double(value), key)[pdc_aa1]
   }
   out
+}
+
+#' Read custom residue properties from a file
+#'
+#' The help page is maintained by hand in man/pdc_read_properties.Rd.
+#' @export
+pdc_read_properties <- function(path) {
+  if (!is.character(path) || !length(path) || anyNA(path)) {
+    pdc_abort("`path` must name one or more property files.", class = "protdcal_invalid_argument", argument = "path")
+  }
+  if (length(path) > 1L) {
+    out <- do.call(c, lapply(path, pdc_read_properties))
+    twice <- unique(names(out)[duplicated(names(out))])
+    if (length(twice)) {
+      pdc_abort(sprintf("Custom properties defined in more than one file: %s.", paste(twice, collapse = ", ")),
+                class = "protdcal_invalid_resource", name = twice)
+    }
+    return(out)
+  }
+  if (!file.exists(path) || dir.exists(path)) {
+    pdc_abort(sprintf("Property file does not exist: %s", path), class = "protdcal_file_error", path = path)
+  }
+  fail <- function(message) pdc_abort(sprintf("Property file %s: %s", path, message), class = "protdcal_invalid_resource",
+                                      path = path)
+  lines <- sub("^\ufeff", "", readLines(path, warn = FALSE, encoding = "UTF-8"))
+  lines <- lines[nzchar(trimws(lines)) & !grepl("^\\s*#", lines)]
+  if (length(lines) < 2L) fail("it needs a header line and at least one line of values.")
+  # Separator of the header: tab, comma or semicolon, otherwise blanks.
+  sep <- if (grepl("\t", lines[[1L]])) "\t" else if (grepl(",", lines[[1L]])) "," else if (grepl(";", lines[[1L]])) ";" else ""
+  cells <- utils::read.table(text = lines, sep = sep, quote = "\"'", header = FALSE, colClasses = "character",
+                             strip.white = TRUE, comment.char = "", fill = TRUE, check.names = FALSE)
+  cells <- as.matrix(cells)
+  cells[is.na(cells)] <- ""
+  # Trailing separators leave empty columns.
+  while (ncol(cells) > 1L && all(!nzchar(cells[, ncol(cells)]))) cells <- cells[, -ncol(cells), drop = FALSE]
+  residue <- function(x) {
+    x <- toupper(x)
+    x[x == "HYS"] <- "HIS" # spelling of ProtDCal's own PropertyIndices.idx
+    ifelse(x %in% pdc_aa1, x, pdc_aa1[match(x, pdc_aa3)])
+  }
+  header <- residue(cells[1L, -1L])
+  first <- residue(cells[-1L, 1L])
+  if (!anyNA(header)) {
+    # One property per line: name, then one value per residue of the header.
+    names <- cells[-1L, 1L]
+    values <- cells[-1L, -1L, drop = FALSE]
+    keys <- header
+  } else if (!anyNA(first)) {
+    # One residue per line: residue code, then one value per property of the header.
+    names <- cells[1L, -1L]
+    values <- t(cells[-1L, -1L, drop = FALSE])
+    keys <- first
+  } else {
+    fail(paste("residues must be named by one- or three-letter codes, either in the header (one property per line)",
+               "or in the first column (one residue per line)."))
+  }
+  if (anyDuplicated(names)) fail(sprintf("property names repeated: %s.", paste(unique(names[duplicated(names)]), collapse = ", ")))
+  if (anyDuplicated(keys) || length(keys) != 20L || !setequal(keys, pdc_aa1)) {
+    fail("it must give one value for each of the 20 residues, each residue once.")
+  }
+  out <- list()
+  for (k in seq_along(names)) {
+    text <- values[k, ]
+    # Semicolon-separated files from spreadsheets may use decimal commas.
+    if (sep == ";") text <- sub(",", ".", text, fixed = TRUE)
+    number <- suppressWarnings(as.numeric(text))
+    bad <- is.na(number) | !is.finite(number)
+    if (any(bad)) {
+      fail(sprintf("property `%s` has no finite number for %s.", names[[k]], paste(pdc_aa3[match(keys[bad], pdc_aa1)], collapse = ", ")))
+    }
+    out[[names[[k]]]] <- stats::setNames(number, keys)
+  }
+  pdc_check_custom_properties(out)
+}
+
+# `properties` arguments take a named list or the paths of property files.
+pdc_properties_input <- function(properties) {
+  if (is.character(properties)) pdc_read_properties(properties) else properties
 }
 
 pdc_check_custom_groups <- function(groups) {
@@ -85,6 +164,7 @@ pdc_request <- function(descriptors = NULL, project = NULL, properties = list(),
   if (is.null(descriptors) == is.null(project)) {
     pdc_abort("Give either `descriptors` or `project`.", class = "protdcal_invalid_argument")
   }
+  properties <- pdc_properties_input(properties)
   functions <- character()
   if (!is.null(project)) {
     if (is.character(project)) project <- pdc_project_read(project, properties = properties, custom_groups = groups)

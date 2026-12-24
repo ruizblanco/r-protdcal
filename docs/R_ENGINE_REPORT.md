@@ -53,7 +53,7 @@ Two engines behind one front end, `pdc_calculate()`:
 | Front end | `R/core-calculate.R`, `R/core-request.R`, `R/core-engine.R` | `pdc_calculate()`; request (tags or project, custom resources, settings) validated once; four-method plugin interface; chunks and parallel workers for any engine |
 | Shared input and grammar | `R/core-input.R`, `R/core-pdb.R`, `R/core-grammar.R`, `R/core-data.R` | FASTA, sequences, PDB (first model, first altLoc, chains, HELIX/SHEET/TURN); descriptor grammar and catalog; residue tables |
 | Projects and IDL | `R/core-project.R` | `.proj` reading and writing (ProtDCal 4 format and an annotated dialect), comprehensive template, expansion, IDL files |
-| R engine | `R/r-*.R` | 15 property indices, 146 TAE indices, `Gw(U)`, `Gs(U)`, `W(U)`, custom properties; modifiers `NO`, `AC`, `GR`, `KH`, `IB`, `ES`; residue, property, custom and structure groups; 23 invariants; torsions, surface (`A`, `DA`, `DAnp`, `INT`, `SUP`, `wSp`, `W(F)`, `Gw(F)`, `Gs(F)`, `DGs`, `DGw`), energies (`HBd`, `wDHBd`, `DGel`, `DGLJ`, `DGtor`, `lnFD`, `DGc(F)`), contact indices with any weight, project functions; residue values after the modifier |
+| R engine | `R/r-*.R` | 15 property indices, `Gw(U)`, `Gs(U)`, `W(U)`, custom properties (also read from delimited files); modifiers `NO`, `AC`, `GR`, `KH`, `IB`, `ES`; residue, property, custom and structure groups; 23 invariants; torsions, surface (`A`, `DA`, `DAnp`, `INT`, `SUP`, `wSp`, `W(F)`, `Gw(F)`, `Gs(F)`, `DGs`, `DGw`), energies (`HBd`, `wDHBd`, `DGel`, `DGLJ`, `DGtor`, `lnFD`, `DGc(F)`), contact indices with any weight, project functions; residue values after the modifier |
 | Constants | `inst/constants/r-engine.yml`, `R/r-constants.R` | every fixed constant of the R engine, with unit, source and, for fitted constants, `fitted: factor` or `intercept`; read and checked when the package loads; `pdc_constants()` |
 | JAR engine | `R/jar-*.R` | `dev`'s wrapper (catalog, tags, files, specs, diagnostics, plan, workspace, run, output) and the plugin adapter `R/jar-backend.R` |
 
@@ -71,6 +71,7 @@ Two engines behind one front end, `pdc_calculate()`:
   values, `INDEX_NO`).
 - `pdc_engine_r()`, `pdc_engine_jar(jar, java, decimals = -1, timeout, memory_mb)`, `pdc_constants(section)`.
 - `pdc_catalog_r(type)`, `pdc_parse_descriptors()`, `pdc_read_fasta()`, `pdc_read_pdb()`, `pdc_trivial_columns()`.
+- `pdc_read_properties(path)`: custom residue properties from delimited files (one line per residue or per property, as ProtDCal's `PropertyIndices.idx`); every `properties` argument also takes the paths directly.
 - Projects: `pdc_project()`, `pdc_project_template()`, `pdc_project_read()`, `pdc_project_write()`, `pdc_project_descriptors()`, `pdc_project_summary()`; IDL: `pdc_project_to_idl()`, `pdc_idl_read()`, `pdc_idl_write()`.
 - `dev`'s functions (`pdc_run()`, `pdc_engine()`, `pdc_doctor()`, `pdc_catalog()`, `read_pdc_*`) are unchanged.
 
@@ -107,13 +108,13 @@ with the identifier of the documented difference that applies to it, if
 any, and require exact agreement elsewhere.
 
 **Parity benchmark** (`benchmarks/parity-r-engine.R`; sequences, custom
-properties and groups, and six example structures of ProtDCal): 172,368
-values. 75,115 carry a documented difference (D018 41,848; D016/D017 15,568;
-D066 6,084; D001 5,608; D032 1,356; D029 1,188; D028 972; D024 429; D038 360;
+properties and groups, and six example structures of ProtDCal): 111,888
+values. 66,329 carry a documented difference (D018 41,848; D016/D017 9,808;
+D066 6,084; D001 2,728; D032 1,356; D029 1,188; D028 972; D024 283; D038 360;
 D067 360, with D018 180 and D066 150 more; D050 240; D052 240; D044 180; D048
-180; D034 120; D003 52). Of the other 97,253, **99.91 % agree to a relative
-1e-9**; the 84 that differ are coefficients of variation and dispersions
-(`CV`, `DE`) of groups whose values are all equal, where ProtDCal returns
+180; D034 120; D003 52). Of the other 45,559, **99.99 % agree to a relative
+1e-9**; the 4 that differ are coefficients of variation and dispersions
+(`CV`, `DE` of `HP` and `DHf`) of groups whose values are all equal, where ProtDCal returns
 rounding noise (below 1e-13) and the R engine 0. Every `HBd` value agrees:
 with ProtDCal's template for the amide hydrogens (D056) the two engines find
 the same hydrogen bonds. The D067 values times ProtDCal's fitted factor give
@@ -121,8 +122,8 @@ its values.
 
 | Agreement where no difference applies | Indices |
 |---|---|
-| exact everywhere | `Mw`, `ISA`, `Xi`, `Ap`, `Gw(U)`, `W(U)`, `HBd`; every contact index (`wNc`, `wCO`, `wLCO`, `wCTP`, `wFLC`, `wNLC`, `wR2`) with every weight; torsion classes; `lnFD`, `Phi`, `Psi`; `DGLJ`, `DGtor` times the fitted factor |
-| exact except named cases (≥ 99.7 %) | `HP`, `DHf`, `L1-9`, TAE indices: `CV` and `DE` of groups whose values are all equal (ProtDCal's variance is rounding noise there) |
+| exact everywhere | `Mw`, `ISA`, `Xi`, `Ap`, `L1-9`, `Gw(U)`, `W(U)`, `HBd`; every contact index (`wNc`, `wCO`, `wLCO`, `wCTP`, `wFLC`, `wNLC`, `wR2`) with every weight; torsion classes; `lnFD`, `Phi`, `Psi`; `DGLJ`, `DGtor` times the fitted factor |
+| exact except named cases (≥ 99.9 %) | `HP`, `DHf`: `CV` and `DE` of groups whose values are all equal (ProtDCal's variance is rounding noise there) |
 
 **Residue values** (`benchmarks/residue-parity.R`, the 4.5 residue table of
 five chain-A structures and 2CI2): `Mw`, `HP`, `Gw(U)`, `W(U)`, `Phi`, `Psi`,
@@ -205,7 +206,7 @@ Summary of `ARCHITECTURE.md`:
 |---|---|---|
 | `test-core-engines.R` | the front end with a test engine (order, shape, `NA`), both engines through one interface, JAR values = `pdc_run()`, JAR = R engine where no documented difference applies, JAR with workers = serial, custom resources, refusals, one kurtosis warning | partly |
 | `test-core-project.R` | project building, both dialects, template, IDL, JAR runs of written files, weighted 3D round trip | partly |
-| `test-r-engine.R` | parsing, modifiers, invariants, standard S and K, means, custom resources, FASTA, parallel = serial | no |
+| `test-r-engine.R` | parsing, modifiers, invariants, standard S and K, means, custom resources, property files in both layouts and their refusals, FASTA, parallel = serial | no |
 | `test-r-engine-parity.R` | sequence indices, custom properties, groups and settings against the JAR | yes |
 | `test-r-structure.R` | PDB reading, chains, secondary structure, torsions; comparison on nine structures | partly (example data) |
 | `test-r-surface.R` | radii, isolated residues (exact), non-polar areas of all 20 residue types, `DA`/`DAnp`/polar difference never positive, chain ends and gaps, file hydrogens, OXT, `INT`/`SUP`/`wSp`, `W(F)`, `Gw(F)`, `DGw` | no |

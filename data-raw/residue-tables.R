@@ -22,27 +22,14 @@ residues <- strsplit("ARNDCQEGHILKMFPSTWYV", "")[[1L]]
 codes <- c("ALA", "ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "GLY", "HIS", "ILE",
            "LEU", "LYS", "MET", "PHE", "PRO", "SER", "THR", "TRP", "TYR", "VAL")
 properties <- c("Mw", "HP", "IP", "ECI", "Z1", "Z2", "Z3", "ISA", "Ap", "Pa", "Pb", "Pt", "L1-9", "DHf", "Xi")
-tae <- c(
-  paste0("Del(G)N", c(paste0("A", 1:10), "IA", "Max", "Min")),
-  paste0("Del(K)", c("IA", "Max", "Min", paste0("NA", 1:10))),
-  paste0("Del(Rho)N", c(paste0("A", 1:10), "IA", "Max", "Min")),
-  paste0("EP", 1:10),
-  "Fuk", paste0("Fuk", 1:10), "FukMax", "FukMin",
-  "Lapl", paste0("Lapl", 1:10), "LaplMax", "LaplMin",
-  paste0("PIP", 1:20), "PIPAvg", "PIPMax", "PIPMin",
-  "SIDel(G)N", "SIDel(K)N", "SIDel(Rho)N",
-  paste0("SIEP", c("", paste0("A", 1:10), "IA", "Max", "Min")),
-  paste0("SIG", c("", paste0("A", 1:10), "IA", "Max", "Min")),
-  paste0("SIK", c("", paste0("A", 1:10), "IA", "Max", "Min")),
-  "Energy", "Population", "SurfArea")
 thermo <- c("W(U)", "Gw(U)", "Gs(U)")
 
-run <- oracle_idl(list(a = paste0(c(properties, tae, thermo), "_NO_PRT_N1")),
+run <- oracle_idl(list(a = paste0(c(properties, thermo), "_NO_PRT_N1")),
                   sequences = stats::setNames(residues, residues))
 if (nzchar(run$stderr)) stop("The reference engine reported errors:\n", run$stderr)
 values <- run$tables$a[residues, , drop = FALSE]
 colnames(values) <- sub("_NO_PRT_N1$", "", colnames(values))
-stopifnot(identical(colnames(values), c(properties, tae, thermo)), !anyNA(values))
+stopifnot(identical(colnames(values), c(properties, thermo)), !anyNA(values))
 
 water <- values[, "W(U)"]
 stopifnot(all(water == round(water)))
@@ -90,9 +77,6 @@ out <- c(
   "# (the JAR has the GLN/GLU values exchanged, and a Pt column of unknown",
   "# source; docs/tables/legacy.Rmd).",
   table_text("pdc_residue_properties", properties, corrected),
-  "",
-  "# Transferable atom equivalent (TAE) residue properties.",
-  table_text("pdc_tae_properties", tae),
   "")
 # N^w, RT and ProtDCal's unfolded areas are constants of the indices: they are
 # kept in the constants file (inst/constants/r-engine.yml: water/count,
@@ -102,4 +86,4 @@ stopifnot(identical(unname(pdc_constant("water", "count")), as.double(water)),
           isTRUE(all.equal(pdc_constant("thermodynamics", "RT"), mean(rt), tolerance = 1e-12)),
           isTRUE(all.equal(unname(pdc_constant("legacy", "area_unfolded")), unname(area_unfolded), tolerance = 1e-12)))
 writeLines(out, "R/core-data.R")
-cat("Wrote R/core-data.R:", length(properties), "properties,", length(tae), "TAE properties\n")
+cat("Wrote R/core-data.R:", length(properties), "properties\n")

@@ -56,8 +56,8 @@ $w_{ij} = p_i p_j$ for a residue property $p$, 1 for `None` and $s_{ij}$ for
 | `wPhiH` ... `wPsiI` | $\delta^{\phi X}_i w_{i-1} w_i$, $\delta^{\psi X}_i w_i w_{i+1}$ | Torsion-angle classes: helix-like, sheet-like, irregular (below). |
 | `wDHBd` | see Table SM-1 | Unpaired buried backbone groups. |
 
-Weights. Every residue property of Table SM-4, every TAE property and every
-custom property can weight the contact indices, `wSp`, `wR2`, `wDHBd` and
+Weights. Every residue property of Table SM-4 and every custom property can
+weight the contact indices, `wSp`, `wR2`, `wDHBd` and
 the torsion classes; `None` gives the unweighted index, and `TopDist`
 weights the pair indices by the sequence separation. A property weight
 emphasizes the contacts between residues of a given kind: `wNc(HP)` is
@@ -66,8 +66,8 @@ hydrophobic residues contact polar ones. The JAR's further weights `Ap`,
 `NumAtoms`, `Psi` and `Phi` are not offered.
 
 ::: {.legacy}
-**Legacy engine.** ProtDCal 4 refuses `Pa`, `Pb`, `Pt`, TAE and custom
-properties as weights, fails on contact indices with a modifier, and its
+**Legacy engine.** ProtDCal 4 refuses `Pa`, `Pb`, `Pt` and custom properties
+as weights, fails on contact indices with a modifier, and its
 per-residue weights after `Xi` are shifted to other quantities. `wCLQ`
 divides by the connected pairs only, which makes the unweighted index 1 for
 every residue with a triangle and 0 otherwise. `wRWCO` gives no values (a
@@ -312,8 +312,8 @@ $d_{ij}(BA)$ is the same with the chains exchanged.
 Residues $i$ and $j$ are in contact ($\delta_{ij} = 1$) when
 $d_{ij} \ge$ `t_cont` (default 4) and their C$\alpha$ atoms are at most
 `s_cont` (default 8 Å) apart. The weight of a contact is
-$w_{ij} = p_i p_j$ for a residue property $p$ (any property of Table SM-4, a
-TAE or a custom property), 1 for `None`, and $w_{ij} = d_{ij}$ for `TopDist`,
+$w_{ij} = p_i p_j$ for a residue property $p$ (any property of Table SM-4 or a
+custom property), 1 for `None`, and $w_{ij} = d_{ij}$ for `TopDist`,
 which describes the pair itself. Residue values are defined so that their sum
 over the protein gives the published formula: a contact counts for both of
 its residues, so per-residue sums over contacts carry a factor 1/2.

@@ -162,9 +162,68 @@ md_table(data.frame(Residue = pdc_aa3,
 ```
 
 `Ap` is shown to six significant digits; the package stores the full values
-of the legacy engine. ProtDCal also provides 146 transferable atom equivalent
-(TAE) properties (`Del(G)NA1`, ..., `SurfArea`), which are used in the same
-way; `pdc_catalog_r("index")` lists every index.
+of the legacy engine. `pdc_catalog_r("index")` lists every index.
+
+## Custom properties
+
+Any other residue scale, from AAindex, the literature or your own data, can
+be added as a custom property. It then works wherever a built-in property
+does: with every modifier, group and invariant, and as a weight of the
+contact indices (Table SM-3). A custom property has a name (letters and
+digits, starting with a letter, other than the name of a built-in index)
+and one value for each of the 20 amino acids.
+
+The simplest source is a delimited text file such as a spreadsheet exports,
+with a header line and either one line per residue:
+
+```
+residue,MyScale,Charge
+A,0.5,0
+R,1,1
+N,1.5,0
+...
+```
+
+or one line per property, as in ProtDCal's own `PropertyIndices.idx`:
+
+```
+name ALA ARG ASN ASP ...
+MyScale 0.5 1 1.5 2 ...
+Charge 0 1 0 -1 ...
+```
+
+Residues are named by one- or three-letter codes, in any order and in upper
+or lower case, each exactly once. Values may be separated by commas,
+semicolons (then with a decimal point or a decimal comma), tabs or blanks;
+blank lines and lines starting with `#` are skipped. The file is given
+wherever custom properties are accepted, or read first:
+
+```r
+x <- pdc_calculate("proteins.fasta", c("MyScale_NO_PRT_Ar", "Charge_AC2_PRT_N1"),
+                   properties = "my-scales.csv")
+scales <- pdc_read_properties("my-scales.csv")  # named list, one element per property
+project <- pdc_project(c("Mw", "MyScale"), groups = "PRT", invariants = "Ar", properties = scales)
+```
+
+A file that misses a residue, repeats one, or holds a value that is not a
+finite number is refused with the reason. A custom property can also be
+given in R as a named list of 20 values named by residue. Project files in
+the annotated dialect store the values of their custom properties; files in
+the ProtDCal 4 format list only the names, and the values are given again
+when the project is read (`pdc_project_read(path, properties = "my-scales.csv")`).
+
+```{r custom-file}
+# Checks that the example above works as described.
+csv <- tempfile(fileext = ".csv")
+charge <- c(0, 1, 0, -1, 0, 0, -1, 0, 0.1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0)
+writeLines(c("residue,MyScale,Charge", paste(pdc_aa1, seq(0.5, 10, by = 0.5), charge, sep = ",")), csv)
+idx <- tempfile(fileext = ".idx")
+writeLines(c(paste(c("name", pdc_aa3), collapse = " "), paste(c("MyScale", seq(0.5, 10, by = 0.5)), collapse = " "),
+             paste(c("Charge", charge), collapse = " ")), idx)
+stopifnot(identical(pdc_read_properties(csv), pdc_read_properties(idx)))
+x <- pdc_calculate(c(p = "MKTAYIAKQRQISFVKSHFSRQ"), c("MyScale_NO_PRT_Ar", "Charge_AC2_PRT_N1"), properties = csv)
+stopifnot(ncol(x) == 3L, all(is.finite(unlist(x[, -1L]))))
+```
 
 ## References
 

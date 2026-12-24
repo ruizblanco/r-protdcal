@@ -26,7 +26,7 @@ pdc_project(indices, groups = "PRT", invariants = "N1", modifier = "NO",
             custom_groups = list(), settings = list(),
             input = c("fasta", "pdb"), directory = "input")
 
-pdc_project_template(path = NULL, input = c("fasta", "pdb"), tae = TRUE)
+pdc_project_template(path = NULL, input = c("fasta", "pdb"))
 
 pdc_project_read(path, properties = list(), custom_groups = list())
 
@@ -43,8 +43,8 @@ pdc_idl_read(path, properties = character(), groups = character())
 pdc_idl_write(tags, path)
 }
 \arguments{
-\item{indices}{Index identifiers (see \code{pdc_catalog_r("index")}), TAE
-  properties and names of custom properties. Contact indices (names starting
+\item{indices}{Index identifiers (see \code{pdc_catalog_r("index")}) and
+  names of custom properties. Contact indices (names starting
   with \code{w}) take weights, either as \code{"wNc(HP)"} or through
   \code{weights}; without a weight they are unweighted (\code{None}).}
 \item{groups}{Group identifiers: residue types (\code{ALA}, ...), property
@@ -56,12 +56,13 @@ pdc_idl_write(tags, path)
 \item{modifier}{One of \code{NO}, \code{IB}, \code{ES}, \code{AC<k>},
   \code{GR<k>}, \code{KH<m>}; a project has one modifier, as in ProtDCal 4.0.}
 \item{weights}{Named list: contact index = weights (\code{"None"}, a residue
-  property, a TAE property or a custom property).}
+  property or a custom property).}
 \item{functions}{ProtDCal functions for structures (\code{DGfold},
   \code{DGwat}, \code{DGconf}, \code{DGpack}, \code{ln(kf)}, \code{DGscr},
   \code{DGHBd}); one value per protein.}
 \item{properties, custom_groups}{Custom properties (20 values named by
-  residue) and groups (ranges of positions), as in
+  residue, or the paths of property files read by
+  \code{\link{pdc_read_properties}}) and groups (ranges of positions), as in
   \code{\link{pdc_calculate}}. A 4.0 file lists only their names; give the
   values to \code{pdc_project_read()}.}
 \item{settings}{Named list: \code{t_cont}, \code{s_cont}, \code{percent_area}
@@ -74,7 +75,6 @@ pdc_idl_write(tags, path)
 \item{directory}{Input directory written to the strict file.}
 \item{path}{File path. For \code{pdc_project_template()}, \code{NULL} returns
   the lines.}
-\item{tae}{Include the 146 TAE properties in the template.}
 \item{project}{A \code{pdc_project}.}
 \item{dialect}{\code{"protdcal4"} (strict) or \code{"annotated"}.}
 \item{tags}{Descriptor tags.}
@@ -100,13 +100,11 @@ follows what the ProtDCal program does where its help says otherwise:
 options field 2 is the geometric and field 3 the harmonic mean option (files
 written by the package name them in this order,
 \code{geometricMeanType,harmonicMeanType}, and files with ProtDCal's
-reversed header are read the same way), only \code{pdb} selects structures,
-and TAE properties are read from \code{cdk:} (\code{cdk indices:} is also
-accepted).
+reversed header are read the same way), and only \code{pdb} selects
+structures.
 
 \strong{Order of descriptors.} As in the 4.0 output: indices in the given
-order with the weights of a contact index in place, then TAE, then custom
-properties; for each index the groups, for each group the invariants.
+order with the weights of a contact index in place, then custom properties; for each index the groups, for each group the invariants.
 \code{INT} and \code{SUP} labels carry the surface percentage
 (\code{INT5.0}); functions come last. ProtDCal 4 leaves some combinations
 out of a project's output; the expansion here keeps every one.

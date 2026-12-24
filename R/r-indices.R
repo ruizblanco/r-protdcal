@@ -6,8 +6,6 @@
 pdc_property_table <- function(name, ctx) {
   values <- if (name %in% names(pdc_residue_properties)) {
     pdc_residue_properties[[name]]
-  } else if (name %in% names(pdc_tae_properties)) {
-    pdc_tae_properties[[name]]
   } else if (name %in% names(ctx$properties)) {
     ctx$properties[[name]]
   } else {
@@ -58,7 +56,7 @@ pdc_sequence_thermo <- function(protein, index) {
 # Values of one (index, weight) column for one protein.
 pdc_index_values <- function(protein, index, weight, family, ctx) {
   switch(family,
-    property = , tae = , custom = unname(pdc_property_table(index, ctx)[protein$residues]),
+    property = , custom = unname(pdc_property_table(index, ctx)[protein$residues]),
     sequence_thermo = pdc_sequence_thermo(protein, index),
     pdc_structure_index(protein, index, weight, ctx))
 }

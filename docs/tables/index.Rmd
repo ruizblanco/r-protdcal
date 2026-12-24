@@ -130,9 +130,9 @@ rendered (`Rscript docs/tables/render.R`, output in `docs/tables/_html`).
 | SI table | Subject | Page |
 |---|---|---|
 | SM-1 | Thermodynamic indices of structures: hydrogen bonds, water molecules, hydrophobic, electrostatic, Lennard-Jones and torsion energies | [sm01-thermodynamic](sm01-thermodynamic.html) |
-| SM-2 | Thermodynamic indices of sequences (`W(U)`, `Gw(U)`, `Gs(U)`) | defined in Table SM-2 of the SI; `Gs(U)` uses the unfolded areas of [Table SM-3](sm03-topographic.html) |
+| SM-2 | Thermodynamic indices of sequences: water molecules and hydrophobic term of the unfolded chain (`W(U)`, `Gw(U)`, `Gs(U)`) | [sm02-sequence-thermodynamic](sm02-sequence-thermodynamic.html) |
 | SM-3 | Topographic indices of structures: accessible areas, contacts, compactness, torsion angles | [sm03-topographic](sm03-topographic.html) |
-| SM-4 | Residue properties | [sm04-residue-properties](sm04-residue-properties.html) |
+| SM-4 | Residue properties, and custom properties read from a file | [sm04-residue-properties](sm04-residue-properties.html) |
 | SM-5 | Project functions: free-energy and folding-rate models | [sm05-functions](sm05-functions.html) |
 | SM-6 | Invariants: norms `N1`, `N2`, `N3` | [sm06-norms](sm06-norms.html) |
 | SM-7 | Invariants: means `Ar`, `P2`, `P3`, `G`, `M` | [sm07-means](sm07-means.html) |
@@ -142,9 +142,6 @@ rendered (`Rscript docs/tables/render.R`, output in `docs/tables/_html`).
 | SM-11 | Groups of residues | [sm11-groups](sm11-groups.html) |
 | — | Composite descriptors and the parameters they depend on | [composites](composites.html) |
 | — | Moving from the legacy engine (ProtDCal 4) | [legacy](legacy.html) |
-
-The 146 TAE (transferable atom equivalent) properties, which the SI does not
-tabulate, are used like the residue properties of Table SM-4.
 
 ## Reference
 

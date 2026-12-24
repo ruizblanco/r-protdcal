@@ -135,10 +135,9 @@ batch_compare <- function(tags, sequences = NULL, pdb = NULL, input) {
   do.call(rbind, out)
 }
 
-# Sequences: every non-TAE sequence index, ten TAE properties, every modifier,
-# residue/property/whole-protein groups, every invariant.
-seq_indices <- c(catalog$id[!catalog$structure & catalog$family != "tae"],
-                 utils::head(catalog$id[catalog$family == "tae"], 10L))
+# Sequences: every sequence index, every modifier, residue/property/whole-protein
+# groups, every invariant.
+seq_indices <- catalog$id[!catalog$structure]
 modifiers <- c("NO", "AC2", "GR1", "KH2", "IB", "ES")
 groups <- c("PRT", "NPR", "ALR", "UFR", "LYS", "GLY")
 seq_tags <- unlist(lapply(modifiers, function(m) {

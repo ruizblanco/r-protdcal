@@ -126,7 +126,7 @@ restricted indices and invariants):
 - `Gw(U)` with `NO` gives nothing over the residue types without water
   molecules (ALA, CYS, GLY, ILE, LEU, MET, PHE, PRO, VAL) and over `ALR` and
   `UFR`;
-- `W(U)`, `Gw(U)` otherwise, TAE indices, custom properties and every index
+- `W(U)`, `Gw(U)` otherwise, custom properties and every index
   with a modifier (`AC`, `GR`, `KH`, `IB`, `ES`) give every invariant.
 
 The list is documented nowhere and does not follow from the values: it keeps

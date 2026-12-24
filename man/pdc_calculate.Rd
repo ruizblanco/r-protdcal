@@ -55,9 +55,10 @@ pdc_read_pdb(paths)
   or \code{"r"}) or \code{pdc_engine_jar(jar)}; an engine description from
   \code{\link{pdc_engine}} is taken as the JAR engine. See
   \code{\link{pdc_engine_r}}.}
-\item{properties}{Named list of custom residue properties: 20 finite values
-  each, named by one- or three-letter residue codes. Names start with a letter
-  and contain only letters and digits.}
+\item{properties}{Custom residue properties: a named list of 20 finite
+  values each, named by one- or three-letter residue codes, or the paths of
+  property files (\code{\link{pdc_read_properties}}). Names start with a
+  letter and contain only letters and digits.}
 \item{groups}{Named list of custom groups: two-column matrices (or vectors
   \code{c(from, to)}) of sequence positions.}
 \item{settings}{Named list of settings: \code{geometric_zero} and

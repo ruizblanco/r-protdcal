@@ -346,7 +346,7 @@ test_that("custom properties and position-range groups work, but labels do not i
   shadowing <- resources(1:20, extra = c(property_row("Mw", rep(1, 20)), property_row("myP", rep(1, 20))))
   shadow <- native_batch(env, context_fasta, list(a = c("Mw_NO_PRT_N1", "myP_NO_PRT_N1")), resources = shadowing)
   expect_identical(unname(shadow$tables$a["alpha", ]), c("2,375.000", "210.000"))
-  # A table property (HP, the TAE Fuk) may instead be replaced by a custom
+  # A table property (HP, or Fuk, an index the JAR defines) may instead be replaced by a custom
   # property of the same name, depending on the other custom properties,
   # again without a message (D023): a custom HP replaces HP, but not when a
   # custom Fuk is defined too, which then replaces Fuk.

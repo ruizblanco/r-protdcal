@@ -174,6 +174,9 @@ test_that("the JAR engine refuses what it cannot calculate, before starting Java
   expect_error(pdc_calculate(engine_seqs, "Mw_NO_ALA_Ar", engine = jar), class = "protdcal_unsupported_descriptor")
   expect_error(pdc_calculate(engine_seqs, "Mw_NO_PRT_N1", engine = jar, properties = list(w1 = stats::setNames(rep(1, 20), pdc_aa1))),
                class = "protdcal_invalid_resource")
+  # Names the JAR defines for itself stay refused by the JAR engine (D023).
+  expect_error(pdc_calculate(engine_seqs, "Mw_NO_PRT_N1", engine = jar, properties = list(Fuk = stats::setNames(rep(1, 20), pdc_aa1))),
+               class = "protdcal_invalid_resource")
 })
 
 test_that("the JAR engine warns once about its kurtosis, also with workers", {

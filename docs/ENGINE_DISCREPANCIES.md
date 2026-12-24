@@ -8,4 +8,4 @@
 
 ## Summary
 
-No points are open. Every difference found so far has been settled by the ProtDCal author and is described on [docs/tables/legacy.Rmd](tables/legacy.Rmd) under its identifier; the last one, D023 (custom properties named like built-in or TAE indices are refused with an error in both engines), was settled on 2026-12-24. New points are added here until they are settled.
+No points are open. Every difference found so far has been settled by the ProtDCal author and is described on [docs/tables/legacy.Rmd](tables/legacy.Rmd) under its identifier; the last one, D023 (custom properties named like built-in indices are refused with an error), was settled on 2026-12-24. New points are added here until they are settled.

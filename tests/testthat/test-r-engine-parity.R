@@ -91,7 +91,7 @@ test_that("values equal ProtDCal 4.0 for sequence descriptors without correction
   invariants <- c("N1", "N2", "N3", "Ar", "P2", "P3", "M", "G", "V", "CV", "Q3", "RA", "MN", "Q1", "MX", "DE",
                   "Q2", "I50")
   # Gs(U) is left out: the R engine uses the unfolded areas of D066 (next test).
-  tags <- parity_tags(c("Mw", "HP", "ISA", "Ap", "L1-9", "DHf", "Xi", "Gw(U)", "W(U)", "SIK", "EP3", "Energy"),
+  tags <- parity_tags(c("Mw", "HP", "ISA", "Ap", "L1-9", "DHf", "Xi", "Gw(U)", "W(U)"),
                       c("NO", "AC1", "AC3", "GR2", "KH3", "IB", "ES"),
                       c("PRT", "AHR", "NPR", "PCR", "NCR", "UFR", "PLR", "BSR", "ARM", "ALA", "LYS"), invariants)
   cmp <- parity_compare(sequences, tags)

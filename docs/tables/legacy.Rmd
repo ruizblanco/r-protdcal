@@ -60,7 +60,9 @@ comments, tests and benchmarks of the package.
 Models trained on legacy descriptors are best retrained on R engine
 descriptors. To reproduce a legacy feature set exactly, compute it with
 `pdc_engine_jar()` (sequences), or, for a property scale, pass the legacy
-column as a custom property to the R engine.
+column as a custom property to the R engine. Custom properties kept in
+ProtDCal's own file, `PropertyIndices.idx`, are read as they are by
+`pdc_read_properties()` ([custom properties](sm04-residue-properties.html#custom-properties)).
 
 ## Values that differ
 
@@ -126,7 +128,7 @@ counts 44 superficial residues against 52.
 | `wCO` in projects | calculated | no values | D036 |
 | `wCLQ` | divides by all pairs of contacts (the published coefficient) | divides by the connected pairs: 1 for every residue with a triangle | D050 |
 | `wRWCO` | calculated | no values | D052 |
-| contact weights | every property, TAE and custom property; `TopDist`; `Ap`, `NumAtoms`, `Psi` and `Phi` are not weights | `Pa`, `Pb`, `Pt`, TAE and custom properties refused; `Ap`, `NumAtoms`, `Psi`, `Phi` offered with undocumented meanings | D037, D053, D059 |
+| contact weights | every property and custom property; `TopDist`; `Ap`, `NumAtoms`, `Psi` and `Phi` are not weights | `Pa`, `Pb`, `Pt` and custom properties refused; `Ap`, `NumAtoms`, `Psi`, `Phi` offered with undocumented meanings | D037, D053, D059 |
 
 ### Energies and project functions
 
@@ -162,7 +164,6 @@ computed.
 | `N1`, `N3` | SI: absolute values | signed values (totals) | D015 |
 | Variance, `DE` | help images divide by $N$; SM-8 prints the square outside the sum | $N - 1$; the standard formula | D019 |
 | Percentiles | position $[pN + 1/2]$, rounding unspecified | rounded half up, no interpolation | D020 |
-| TAE in projects | section `cdk indices:` | section `cdk:` (the package reads both) | D031 |
 | Torsion classes | help leaves gaps between the classes; weight of residue $i$ alone | irregular = every other angle (as in the SI); weight of the two residues that define the angle | D035 |
 | `DA`, `DAnp` | unfolded minus folded area; non-polar includes hydrogens | folded minus unfolded (never positive); non-polar = C and S | D039 |
 | `W(F)`, `Gw(F)` | superficial = area other than zero, applied to the neighbours | area above 5 % of the unfolded area, applied to residue $i$ too; C$\alpha$ distances | D043 |
@@ -193,7 +194,7 @@ reach a feature table:
 | `parameter.cfg` is read by position, not by key | writes the file itself | D012 |
 | Project options `datasetType`, `outputOrder`, `-v` behave other than documented | sets them itself | D014 |
 | The help's description of `t_cont` and `s_cont` is reversed on one page | names the settings explicitly | D021 |
-| A custom property named like a built-in or TAE index silently replaces it or is silently ignored, depending on the index and on the other custom properties (a custom `HP` replaces `HP`, but not when a custom `Fuk` is defined too; a custom `Mw` is ignored) | refuses such names | D023 |
+| A custom property named like one of the program's own indices silently replaces it or is silently ignored, depending on the index and on the other custom properties (a custom `HP` replaces `HP`, but not when a custom property named like another of these indices is defined too; a custom `Mw` is ignored) | refuses the names of built-in indices; with `pdc_engine_jar()` also every other name the program defines for itself | D023 |
 | Custom property names starting with `w` abort IDL runs | refuses such names | D025 |
 | -9999 as a property value is skipped but counted | refuses -9999 as a value | D026 |
 | Contact indices with a modifier lose the protein; `Gc(F)` in an IDL stops the 4.5 residue table | calculates sequences only | D037, D055 |

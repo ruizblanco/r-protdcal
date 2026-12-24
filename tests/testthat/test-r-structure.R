@@ -112,7 +112,7 @@ test_that("values equal ProtDCal 4.0 on its example structures where no correcti
   # sign of G is the majority's here and the product's in 4.0 (D024).
   files <- file.path(dir, c("1BNI_A.pdb", "1CSP.pdb", "1E0L_W30.pdb", "1FNF_9.pdb", "1N88.pdb", "1RFA.pdb", "1RIS.pdb", "1SHG.pdb", "1UBQ.pdb"))
   g <- expand.grid(inv = c("N1", "Ar", "MX", "V", "Q2", "G"), grp = c("PRT", "NPR", "HEX", "SHT", "RCL"),
-                   mod = c("NO", "AC2", "ES"), idx = c("Mw", "Gw(U)", "W(U)", "SIK", "Phi", "Psi", "wPhiH(HP)", "wPsiS(Mw)", "wPsiI(None)"),
+                   mod = c("NO", "AC2", "ES"), idx = c("Mw", "Gw(U)", "W(U)", "ISA", "Phi", "Psi", "wPhiH(HP)", "wPsiS(Mw)", "wPsiI(None)"),
                    stringsAsFactors = FALSE)
   keep <- !(g$mod != "NO" & (startsWith(g$idx, "w")))  # 4.0 loses the protein for contact-type indices with a modifier
   tags <- paste(g$idx, g$mod, g$grp, g$inv, sep = "_")[keep]

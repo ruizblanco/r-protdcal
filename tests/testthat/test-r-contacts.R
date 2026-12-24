@@ -119,10 +119,10 @@ test_that("topological distance: residue numbers within chains (D063), shorter c
   expect_lt(pdc_calculate(split, "wNc(TopDist)_NO_PRT_N1")[[2]], 3757)
 })
 
-test_that("weights: TopDist only for residue pairs; properties, TAE and modifiers allowed", {
+test_that("weights: TopDist only for residue pairs; properties and modifiers allowed", {
   expect_error(pdc_parse_descriptors("wR2(TopDist)_NO_PRT_N1"), class = "protdcal_descriptor_error")
   expect_error(pdc_parse_descriptors("wNc(NumAtoms)_NO_PRT_N1"), class = "protdcal_descriptor_error")
-  x <- pdc_calculate(contacts_ubq(), c("wNc(EP1)_NO_PRT_N1", "wNc(None)_AC2_PRT_N1", "wNc(Z1)_NO_HEX_N1"))
+  x <- pdc_calculate(contacts_ubq(), c("wNc(ISA)_NO_PRT_N1", "wNc(None)_AC2_PRT_N1", "wNc(Z1)_NO_HEX_N1"))
   expect_true(all(is.finite(unlist(x[1, -1L]))))
   expect_true("TopDist" %in% pdc_catalog_r("weight")$id)
 })

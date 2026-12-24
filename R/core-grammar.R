@@ -10,7 +10,6 @@
 
 pdc_index_families <- c(
   property = "Residue property (SI Table SM-4 and others)",
-  tae = "Transferable atom equivalent (TAE) residue property",
   sequence_thermo = "Thermodynamic index of the unfolded (extended) state",
   structure_thermo = "Thermodynamic index of the folded state (needs a structure)",
   topographic = "Topographic index (needs a structure)",
@@ -81,7 +80,6 @@ pdc_modifier_descriptions <- c(
 pdc_index_catalog <- function() {
   rows <- list(
     data.frame(id = names(pdc_residue_properties), family = "property", stringsAsFactors = FALSE),
-    data.frame(id = names(pdc_tae_properties), family = "tae", stringsAsFactors = FALSE),
     data.frame(id = c("Gw(U)", "Gs(U)", "W(U)"), family = "sequence_thermo", stringsAsFactors = FALSE),
     data.frame(id = c("DGc(F)", "Gw(F)", "Gs(F)", "W(F)", "DGs", "HBd", "DGel", "DGw", "DGLJ", "DGtor"),
                family = "structure_thermo", stringsAsFactors = FALSE),
@@ -90,10 +88,7 @@ pdc_index_catalog <- function() {
   result <- do.call(rbind, rows)
   result$structure <- result$family %in% c("structure_thermo", "topographic", "contact")
   result$weighted <- result$family == "contact"
-  description <- pdc_index_descriptions[result$id]
-  result$description <- ifelse(is.na(description),
-                               ifelse(result$family == "tae", "TAE descriptor (Breneman)", NA_character_),
-                               description)
+  result$description <- unname(pdc_index_descriptions[result$id])
   rownames(result) <- NULL
   result
 }
@@ -118,8 +113,7 @@ pdc_catalog_r <- function(type = c("index", "modifier", "group", "invariant", "w
   switch(type,
     weight = {
       ids <- pdc_contact_weights()
-      data.frame(id = ids, family = ifelse(ids == "None", "none", ifelse(ids == "TopDist", "pair",
-                                     ifelse(ids %in% names(pdc_tae_properties), "tae", "property"))),
+      data.frame(id = ids, family = ifelse(ids == "None", "none", ifelse(ids == "TopDist", "pair", "property")),
                  description = ifelse(ids == "None", "Unweighted (weight 1)",
                                       ifelse(ids == "TopDist", "Topological distance of the two residues: difference of residue numbers; between chains the shorter of the two chain orders (pair-weighted contact indices only)",
                                              "Product of the property values of the two residues in contact")),
@@ -150,7 +144,7 @@ pdc_descriptor_error <- function(tag, message) {
 
 # Weights accepted by contact indices: None (= 1) and any residue property.
 pdc_contact_weights <- function(custom = character()) {
-  c("None", "TopDist", names(pdc_residue_properties), names(pdc_tae_properties), custom)
+  c("None", "TopDist", names(pdc_residue_properties), custom)
 }
 
 # Indices whose weight applies to residue pairs; only these accept TopDist,

@@ -6,10 +6,10 @@
 # Facts about the 4.0 format (help *Projects*, checked with the JAR):
 # header/value line pairs; `indices:`, then one
 # section per weighted contact index (`wNc:` followed by its weights),
-# `user-defined:`, `cdk:` (TAE; the help's `cdk indices:` is ignored by the JAR),
-# `functions:`, `groups:`, `invariants:`, eight parameters and six options.
-# Columns are ordered: indices as given (weights expanded in place), TAE,
-# custom properties, then groups, then invariants (fastest), then functions.
+# `user-defined:`, `functions:`, `groups:`, `invariants:`, eight parameters
+# and six options. Columns are ordered: indices as given (weights expanded in
+# place), custom properties, then groups, then invariants (fastest), then
+# functions.
 
 pdc_project_functions <- c("DGfold", "DGwat", "DGconf", "DGpack", "ln(kf)", "DGscr", "DGHBd")
 
@@ -122,12 +122,10 @@ pdc_check_project_settings <- function(s) {
   invisible(s)
 }
 
-# Index order of the 4.0 output: other indices as given, TAE, custom properties.
+# Index order of the 4.0 output: built-in indices as given, then custom properties.
 pdc_project_index_order <- function(project) {
-  tae <- project$indices %in% names(pdc_tae_properties)
-  custom <- project$indices %in% names(project$properties) |
-    (!project$indices %in% c(pdc_index_catalog()$id) & !tae)
-  c(project$indices[!tae & !custom], project$indices[tae], project$indices[custom & !tae])
+  custom <- project$indices %in% names(project$properties) | !project$indices %in% pdc_index_catalog()$id
+  c(project$indices[!custom], project$indices[custom])
 }
 
 #' @rdname pdc_project
@@ -183,7 +181,7 @@ print.pdc_project <- function(x, ...) {
 
 # ---- Reading -------------------------------------------------------------
 
-pdc_project_known_headers <- c("directory", "indices", "user-defined", "cdk", "cdk indices", "functions", "groups",
+pdc_project_known_headers <- c("directory", "indices", "user-defined", "functions", "groups",
                                "invariants", "parameters", "options", "modifier")
 
 # Splits a file into sections: header lines end with ":"; values may be on one
@@ -270,6 +268,7 @@ pdc_project_group_ranges <- function(values, name, path) {
 #' @export
 pdc_project_read <- function(path, properties = list(), custom_groups = list()) {
   pdc_require_scalar_character(path, "path")
+  properties <- pdc_properties_input(properties)
   if (!file.exists(path) || dir.exists(path)) pdc_abort(sprintf("Project file does not exist: %s", path), class = "protdcal_file_error", path = path)
   sections <- pdc_project_sections(readLines(path, warn = FALSE, encoding = "UTF-8"), path)
   get <- function(name) if (is.null(sections[[name]])) character() else sections[[name]]
@@ -319,9 +318,7 @@ pdc_project_read <- function(path, properties = list(), custom_groups = list()) 
   # Values given as arguments complete a 4.0 file, which lists custom names only.
   properties <- c(file_properties, properties[setdiff(names(properties), names(file_properties))])
   custom_groups <- c(file_groups, custom_groups[setdiff(names(custom_groups), names(file_groups))])
-  # TAE come from `cdk:` (4.0) or `cdk indices:` (help, D031); the R engine reads both.
-  indices <- c(pdc_project_items(get("indices")), pdc_project_items(get("cdk")), pdc_project_items(get("cdk indices")),
-               pdc_project_items(get("user-defined")))
+  indices <- c(pdc_project_items(get("indices")), pdc_project_items(get("user-defined")))
   if (!length(indices)) pdc_project_error("The project selects no indices.", path = path)
   weights <- lapply(stats::setNames(weight_sections, weight_sections), function(s) pdc_project_items(sections[[s]]))
   directory <- if (length(get("directory"))) get("directory")[[1L]] else "input"
@@ -343,21 +340,19 @@ pdc_project_strict_lines <- function(project) {
   s <- project$settings
   csv <- function(x) paste0(paste(x, collapse = ","), ",")
   order <- pdc_project_index_order(project)
-  tae <- order[order %in% names(pdc_tae_properties)]
   custom <- order[order %in% names(project$properties) | !order %in% pdc_index_catalog()$id]
-  main <- setdiff(order, c(tae, custom))
+  main <- setdiff(order, custom)
   modifier <- sub("[0-9]+$", "", project$modifier)
   parameter <- suppressWarnings(as.integer(sub("^[A-Z]+", "", project$modifier)))
   k <- if (modifier %in% c("AC", "GR")) parameter else 5L
   m <- if (modifier == "KH") parameter else 3L
   if (!length(main)) {
-    pdc_project_error("ProtDCal 4.0 needs at least one built-in index in `indices:`; TAE and custom properties alone are not accepted.")
+    pdc_project_error("ProtDCal 4.0 needs at least one built-in index in `indices:`; custom properties alone are not accepted.")
   }
   c("directory:", project$directory,
     "indices:", csv(main),
     unlist(lapply(names(project$weights), function(index) c(paste0(index, ":"), csv(project$weights[[index]])))),
     if (length(custom)) c("user-defined:", csv(custom)),
-    if (length(tae)) c("cdk:", csv(tae)),
     if (length(project$functions)) c("functions:", csv(project$functions)),
     "groups:", csv(project$groups),
     "invariants:", csv(project$invariants),
@@ -440,11 +435,10 @@ pdc_project_write <- function(project, path, dialect = c("protdcal4", "annotated
 
 #' @rdname pdc_project
 #' @export
-pdc_project_template <- function(path = NULL, input = c("fasta", "pdb"), tae = TRUE) {
+pdc_project_template <- function(path = NULL, input = c("fasta", "pdb")) {
   input <- match.arg(input)
   catalog <- pdc_index_catalog()
   keep <- if (input == "fasta") !catalog$structure else rep(TRUE, nrow(catalog))
-  if (!tae) keep <- keep & catalog$family != "tae"
   groups <- pdc_catalog_r("group")
   groups <- groups$id[if (input == "fasta") !groups$structure else rep(TRUE, nrow(groups))]
   project <- pdc_project(indices = catalog$id[keep], groups = groups, invariants = pdc_catalog_r("invariant")$id,
@@ -462,9 +456,9 @@ pdc_project_template <- function(path = NULL, input = c("fasta", "pdb"), tae = T
     "# * The descriptors are all combinations index x group x invariant, with the",
     "#   one modifier of the project. Check the count before running:",
     "#     pdc_project_summary(pdc_project_read(\"this_file.proj\"))",
-    "# * Indices: built-in properties, TAE properties (Breneman), thermodynamic and",
-    "#   topographic indices. Contact indices (names starting with w) take a weight",
-    "#   in parentheses: None (unweighted) or a residue property:",
+    "# * Indices: residue properties, thermodynamic and topographic indices.",
+    "#   Contact indices (names starting with w) take a weight in parentheses:",
+    "#   None (unweighted) or a residue property:",
     paste0("#     ", strwrap(paste(weights, collapse = " "), 70)),
     "#   Repeat a contact index to use several weights, e.g. wNc(None) and wNc(HP).",
     "# * wCLQ is the slowest index. Legacy engine: its time grows with the cube of",

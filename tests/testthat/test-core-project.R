@@ -49,7 +49,7 @@ test_that("a ProtDCal 4.0 project is read with its modifier, settings and order"
 })
 
 test_that("the expansion keeps every combination, including those 4.0 leaves out (D022)", {
-  p <- pdc_project(c("Gw(U)", "Mw", "W(U)", "SIK"), groups = c("PRT", "ALA", "UFR", "LYS"), invariants = c("N1", "Ar"))
+  p <- pdc_project(c("Gw(U)", "Mw", "W(U)", "ISA"), groups = c("PRT", "ALA", "UFR", "LYS"), invariants = c("N1", "Ar"))
   tags <- pdc_project_descriptors(p)
   expect_length(tags, 4 * 4 * 2)
   # Left out by the JAR: Mw on residue groups
@@ -58,26 +58,26 @@ test_that("the expansion keeps every combination, including those 4.0 leaves out
   expect_identical(tags[1:4], c("Gw(U)_NO_PRT_N1", "Gw(U)_NO_PRT_Ar", "Gw(U)_NO_ALA_N1", "Gw(U)_NO_ALA_Ar"))
 })
 
-test_that("index order, weights, TAE, custom resources and labels follow the 4.0 output", {
+test_that("index order, weights, custom resources and labels follow the 4.0 output", {
   zz <- stats::setNames(seq(0.5, 10, by = 0.5), pdc_aa1)
-  p <- pdc_project(c("zz", "SIK", "wNc", "Mw", "A", "wCO(Mw)"), weights = list(wNc = c("None", "HP")), groups = c("PRT", "INT", "g"),
+  p <- pdc_project(c("zz", "wNc", "Mw", "A", "wCO(Mw)"), weights = list(wNc = c("None", "HP")), groups = c("PRT", "INT", "g"),
                    invariants = c("N1", "MI"), properties = list(zz = zz), custom_groups = list(g = c(1, 4)), input = "pdb",
                    settings = list(percent_area = 12.5, bins = 7L))
   tags <- pdc_project_descriptors(p)
   indices <- unique(sub("_.*$", "", tags))
-  expect_identical(indices, c("wNc(None)", "wNc(HP)", "Mw", "A", "wCO(Mw)", "SIK", "zz"))
+  expect_identical(indices, c("wNc(None)", "wNc(HP)", "Mw", "A", "wCO(Mw)", "zz"))
   expect_identical(unique(sub("^[^_]+_NO_([^_]+)_.*$", "\\1", tags)), c("PRT", "INT12.5", "g"))
   expect_identical(unique(sub("^.*_", "", tags)), c("N1", "MI7"))
   q <- p
   q$settings$output_order <- FALSE
   expect_identical(head(pdc_project_descriptors(q), 3), c("wNc(None)_NO_PRT_N1", "wNc(None)_NO_PRT_MI7", "wNc(HP)_NO_PRT_N1"))
   expect_setequal(pdc_project_descriptors(q), tags)
-  # Strict file: TAE under cdk:, custom under user-defined:, weights in sections.
+  # Strict file: custom properties under user-defined:, weights in sections.
   path <- tempfile(fileext = ".proj")
   pdc_project_write(p, path)
   lines <- readLines(path)
-  expect_identical(lines[1:12], c("directory:", "input", "indices:", "wNc,Mw,A,wCO,", "wNc:", "None,HP,", "wCO:", "Mw,",
-                                  "user-defined:", "zz,", "cdk:", "SIK,"))
+  expect_identical(lines[1:11], c("directory:", "input", "indices:", "wNc,Mw,A,wCO,", "wNc:", "None,HP,", "wCO:", "Mw,",
+                                  "user-defined:", "zz,", "groups:"))
   expect_identical(tail(lines, 4), c("parameters(t_cont,s_cont,A%,HydGroup,n,bins,K,SubG):", "4.0,8.0,12.5,9.4,3.0,7,5,3",
                                      "options(decimals,geometricMeanType,harmonicMeanType,windexID,datasetType,outputOrder):",
                                      "-1,0,0,-1,pdb,true"))
@@ -86,10 +86,9 @@ test_that("index order, weights, TAE, custom resources and labels follow the 4.0
   expect_error(pdc_project_read(path), "unknown index", class = "protdcal_descriptor_error")
   back <- pdc_project_read(path, properties = list(zz = zz), custom_groups = list(g = c(1, 4)))
   expect_identical(pdc_project_descriptors(back), tags)
-  # `cdk indices:` (help) is read like `cdk:` (D031).
-  lines[11] <- "cdk indices:"
-  back <- pdc_project_read(project_file(lines), properties = list(zz = zz), custom_groups = list(g = c(1, 4)))
-  expect_identical(pdc_project_descriptors(back), tags)
+  # ProtDCal's `cdk:` section has no counterpart in the package.
+  expect_error(pdc_project_read(project_file(c(lines[1:10], "cdk:", "SIK,", lines[-(1:10)])), properties = list(zz = zz),
+                                custom_groups = list(g = c(1, 4))), "Unknown project sections: cdk", class = "protdcal_project_error")
 })
 
 test_that("annotated files round-trip and carry their resources", {
@@ -138,9 +137,8 @@ test_that("the comprehensive templates parse and cover the catalog", {
                                                        groups = "PRT", invariants = "N1", input = "pdb"))
   expect_length(grep("SLOW", annotated), 2L)
   expect_length(grep("^  wNc.*SLOW", annotated), 0L)
-  expect_true(length(pdc_project_template(tae = FALSE)) < length(pdc_project_template()))
   s <- pdc_project_summary(pdc_project_read(project_file(pdc_project_template(input = "fasta"))))
-  expect_identical(s$descriptors, (15L + 3L + 146L) * 32L * 23L)
+  expect_identical(s$descriptors, (15L + 3L) * 32L * 23L)
   expect_false(s$structure)
   expect_output(print(s), "descriptors")
 })
@@ -162,13 +160,14 @@ test_that("invalid projects are refused with a reason", {
                class = "protdcal_project_error")
   expect_error(pdc_project_read(project_file(c(example_proj[1:11], "2,0,0,4,fasta"))), "needs 6 values",
                class = "protdcal_project_error")
-  expect_error(pdc_project_write(pdc_project("SIK"), tempfile()), "built-in index", class = "protdcal_project_error")
+  expect_error(pdc_project_write(pdc_project("zz", properties = list(zz = stats::setNames(rep(1, 20), pdc_aa1))), tempfile()),
+               "built-in index", class = "protdcal_project_error")
 })
 
 test_that("calculating a project equals calculating its descriptors", {
   seqs <- c(a = "MKTAYIAKQRQISFVKSHFSRQ", b = "GSHMLEDPVAAW", c = "ACD")
   zz <- stats::setNames(seq(0.5, 10, by = 0.5), pdc_aa1)
-  p <- pdc_project(c("Mw", "zz", "SIK"), groups = c("PRT", "ALA", "g"), invariants = c("N1", "K", "G", "MI"),
+  p <- pdc_project(c("Mw", "zz", "ISA"), groups = c("PRT", "ALA", "g"), invariants = c("N1", "K", "G", "MI"),
                    properties = list(zz = zz), custom_groups = list(g = c(2, 6)), settings = list(geometric_zero = 1L))
   got <- pdc_calculate(seqs, project = p)
   want <- pdc_calculate(seqs, pdc_project_descriptors(p), properties = list(zz = zz),
@@ -209,7 +208,7 @@ test_that("strict project files run unchanged in ProtDCal 4.0 with the predicted
   groups <- list(g = rbind(c(2, 6), c(9, 12)))
   oracle_groups <- list(g = list(c(2, 0, 6, 0), c(9, 0, 12, 0)))
   for (modifier in c("NO", "AC3", "KH2", "ES")) {
-    p <- pdc_project(c("zz", "SIK", "Mw", "Gw(U)", "Z1"), groups = c("PRT", "ALA", "NPR", "g"),
+    p <- pdc_project(c("zz", "ISA", "Mw", "Gw(U)", "Z1"), groups = c("PRT", "ALA", "NPR", "g"),
                      invariants = c("N1", "Ar", "G", "M", "K", "S", "MI", "TI"), modifier = modifier,
                      properties = list(zz = zz), custom_groups = groups, settings = list(geometric_zero = 1L, harmonic_zero = 2L))
     path <- tempfile(fileext = ".proj")
@@ -241,7 +240,7 @@ test_that("strict project files run unchanged in ProtDCal 4.0 with the predicted
 test_that("weighted 3D indices give the same values from a project, either dialect, and its IDL", {
   path <- testthat::test_path("fixtures", "1UBQ.pdb")
   project <- pdc_project(c("A", "wNc", "wCLQ", "wR2"), groups = c("PRT", "HEX"), invariants = c("N1", "MX"), modifier = "AC2",
-                         weights = list(wNc = c("HP", "EP1", "TopDist"), wCLQ = "None", wR2 = c("Mw", "Z1")), input = "pdb")
+                         weights = list(wNc = c("HP", "Z2", "TopDist"), wCLQ = "None", wR2 = c("Mw", "Z1")), input = "pdb")
   direct <- pdc_calculate(path, project = project)
   expect_identical(ncol(direct), 29L)
   for (dialect in c("protdcal4", "annotated")) {

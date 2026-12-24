@@ -32,7 +32,8 @@ pdc_run(sequences, tags = NULL, project = NULL, engine, java = NULL,
   0, zeros are skipped but counted; with 2, they are removed. With 1,
   \code{G} is 0 and \code{M} is as with 0.}
 \item{properties}{Named list of custom residue properties, each 20 finite
-  values named by three-letter residue code. Names cannot start with a digit
+  values named by three-letter residue code, or the paths of property files
+  (\code{\link{pdc_read_properties}}). Names cannot start with a digit
   or a lowercase w, and values cannot be -9999.}
 \item{groups}{Named list of custom groups, each a two-column matrix of
   sequence positions (from, to).}

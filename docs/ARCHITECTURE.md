@@ -45,9 +45,9 @@ Files are grouped by role, and tests carry the same prefix:
 
 | Prefix | Role | R files | Code lines (no comments or blank lines) | Tests |
 |---|---|---|---|---|
-| `core-` | shared by both engines: conditions, residue data, input (FASTA, PDB), descriptor grammar, projects and IDL, request, engine interface, front end | 9 | 1,462 | `test-core-*` (3 files) |
-| `jar-` | the JAR engine: `dev`'s wrapper (catalog, tags, files, specs, engine diagnostics, plan, workspace, run, output) and its plugin adapter | 10 | 1,303 | `test-jar-*` (20 files) |
-| `r-` | the R engine: indices, modifiers, groups, operators, structures, surface, energies, contacts, constants, plugin | 10 | 938 | `test-r-*` (7 files) |
+| `core-` | shared by both engines: conditions, residue data, input (FASTA, PDB), descriptor grammar, projects and IDL, request, engine interface, front end | 9 | 1,225 | `test-core-*` (3 files) |
+| `jar-` | the JAR engine: `dev`'s wrapper (catalog, tags, files, specs, engine diagnostics, plan, workspace, run, output) and its plugin adapter | 10 | 1,304 | `test-jar-*` (20 files) |
+| `r-` | the R engine: indices, modifiers, groups, operators, structures, surface, energies, contacts, constants, plugin | 10 | 936 | `test-r-*` (7 files) |
 
 The fixed constants of the R engine's indices and functions are not in the
 code: they are set in `inst/constants/r-engine.yml` (value, unit and source
@@ -74,7 +74,8 @@ a commit of their own, so `git` follows them through the renames (section 7).
 | `pdc_plugin_describe(engine, job, runs)` | once, after all chunks | provenance: R engine the package version and the version and SHA-256 of its constants file; JAR the fingerprints of the JAR and of Java and of each run's input and output |
 
 The front end (`R/core-calculate.R`) does the rest: it resolves the request
-(`R/core-request.R`: tags or project, custom properties and groups, settings,
+(`R/core-request.R`: tags or project, custom properties (also from files,
+`pdc_read_properties()`) and groups, settings,
 validated once), reads the proteins, splits them into contiguous chunks of
 similar total length, runs the chunks serially or on a PSOCK cluster, checks
 the shape of each chunk's table, converts non-finite values to `NA`, restores
@@ -195,14 +196,14 @@ source, comments included):
 
 | Job | JAR wrapper (`dev`) | Shared/R engine | How they differ |
 |---|---|---|---|
-| Custom properties and groups | 54 (`pdc_plan_*`) | 51 (`pdc_check_custom_*`) | the JAR also refuses -9999, overlapping ranges, names that start with `w` or a digit and names equal to any built-in name in any case (all caused by JAR behaviour) |
+| Custom properties and groups | 54 (`pdc_plan_*`) | 52 (`pdc_check_custom_*`) | the JAR also refuses -9999, overlapping ranges, names that start with `w` or a digit and names equal to any built-in name in any case (all caused by JAR behaviour) |
 | Sequence checks | 19 | 18 | the same rules |
 | Tag parsing | 74 (`pdc_parse_tag`) | 84 (`pdc_parse_descriptors`) | the JAR parser knows the catalog of characterized identifiers (`AC2` is unknown to it); the shared parser knows the whole grammar, weights and structure parts |
-| Catalog | 69 (`pdc_catalog`, `pdc_registry`) | 48 (`pdc_catalog_r`) | the JAR catalog records evidence and validation status per identifier; the shared one records what the R engine calculates |
-| Project and IDL files | 162 (`read_pdc_project`, `read_pdc_idl`, `write_pdc_idl`) | 99 (`pdc_project_read`, `pdc_idl_*`, `pdc_project_write`) plus the expansion and template code | both read the 4.0 format; the shared reader also reads the annotated dialect, weights, functions and custom resources and writes files the JAR runs unchanged |
+| Catalog | 69 (`pdc_catalog`, `pdc_registry`) | 43 (`pdc_catalog_r`) | the JAR catalog records evidence and validation status per identifier; the shared one records what the R engine calculates |
+| Project and IDL files | 162 (`read_pdc_project`, `read_pdc_idl`, `write_pdc_idl`) | 98 (`pdc_project_read`, `pdc_idl_*`, `pdc_project_write`) plus the expansion and template code | both read the 4.0 format; the shared reader also reads the annotated dialect, weights, functions and custom resources and writes files the JAR runs unchanged |
 | Project expansion | 39 | 17 | the same order (custom properties after built-in indices) |
 | Settings | 7 | 17 | the same ranges for the zero treatments |
-| **Total** | **424** | **334** | |
+| **Total** | **424** | **329** | |
 
 Tests mirror this: the JAR tests of these parts (`test-jar-parsers`,
 `test-jar-tags`, `test-jar-catalog*`) and the shared ones (`test-core-project`)

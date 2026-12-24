@@ -14,9 +14,9 @@ custom_values <- function(values, letters) {
 }
 
 test_that("descriptor tags are parsed into their parts", {
-  parsed <- pdc_parse_descriptors(c("Mw_NO_PRT_N1", "Gw(U)_AC12_NPR_MI50", "SIDel(K)N_KH3_ALA_TI7", "wNc(HP)_NO_INT5_Ar",
+  parsed <- pdc_parse_descriptors(c("Mw_NO_PRT_N1", "Gw(U)_AC12_NPR_MI50", "Pa_KH3_ALA_TI7", "wNc(HP)_NO_INT5_Ar",
                                     "HP_IB_SUP12.5_K", "s_ES_g1_V"), properties = "s", groups = "g1")
-  expect_identical(parsed$index, c("Mw", "Gw(U)", "SIDel(K)N", "wNc", "HP", "s"))
+  expect_identical(parsed$index, c("Mw", "Gw(U)", "Pa", "wNc", "HP", "s"))
   expect_identical(parsed$weight, c(NA, NA, NA, "HP", NA, NA))
   expect_identical(parsed$modifier, c("NO", "AC", "KH", "NO", "IB", "ES"))
   expect_identical(parsed$modifier_parameter, c(NA, 12L, 3L, NA, NA, NA))
@@ -24,7 +24,7 @@ test_that("descriptor tags are parsed into their parts", {
   expect_identical(parsed$group_parameter, c(NA, NA, NA, 5, 12.5, NA))
   expect_identical(parsed$invariant, c("N1", "MI", "TI", "Ar", "K", "V"))
   expect_identical(parsed$bins, c(NA, 50L, 7L, NA, NA, NA))
-  expect_identical(parsed$family, c("property", "sequence_thermo", "tae", "contact", "property", "custom"))
+  expect_identical(parsed$family, c("property", "sequence_thermo", "property", "contact", "property", "custom"))
   expect_identical(parsed$structure, c(FALSE, FALSE, FALSE, TRUE, TRUE, FALSE))
 })
 
@@ -45,10 +45,12 @@ test_that("malformed or unknown tags are refused with the reason", {
 
 test_that("the catalog lists every family and the residue tables are complete", {
   index <- pdc_catalog_r("index")
-  expect_identical(as.vector(table(index$family)[c("property", "tae", "sequence_thermo", "structure_thermo", "topographic", "contact")]),
-                   c(15L, 146L, 3L, 10L, 6L, 17L))
+  expect_identical(as.vector(table(index$family)[c("property", "sequence_thermo", "structure_thermo", "topographic", "contact")]),
+                   c(15L, 3L, 10L, 6L, 17L))
+  expect_setequal(unique(index$family), c("property", "sequence_thermo", "structure_thermo", "topographic", "contact"))
+  expect_false(anyNA(index$description))
   expect_false(anyDuplicated(index$id) > 0)
-  expect_true(all(lengths(pdc_residue_properties) == 20L) && all(lengths(pdc_tae_properties) == 20L))
+  expect_true(all(lengths(pdc_residue_properties) == 20L))
   expect_identical(nrow(pdc_catalog_r("invariant")), 23L)
   expect_identical(nrow(pdc_catalog_r("group")), 20L + 11L + 1L + 6L)
   expect_identical(unname(pdc_constant("water", "count")), c(0, 5, 4, 4, 0, 4, 4, 0, 2, 0, 0, 3, 0, 0, 0, 3, 3, 1, 2, 0))
@@ -317,6 +319,59 @@ test_that("custom properties and groups are validated and used", {
   }
 })
 
+test_that("custom properties are read from delimited files in either layout", {
+  dir <- withr::local_tempdir()
+  file <- function(name, lines) {
+    path <- file.path(dir, name)
+    writeLines(lines, path, useBytes = TRUE)
+    path
+  }
+  p1 <- stats::setNames(as.double(1:20), pdc_aa1)
+  p2 <- stats::setNames((1:20) / 8, pdc_aa1)
+  # One residue per line, comma-separated, with comments and blank lines.
+  long <- file("long.csv", c("# two properties", "residue,P1,P2", "", paste(pdc_aa1, p1, p2, sep = ",")))
+  expect_identical(pdc_read_properties(long), list(P1 = p1, P2 = p2))
+  # One property per line, tab-separated, three-letter codes in another order.
+  order <- sample(20L)
+  wide <- file("wide.tsv", c(paste(c("name", pdc_aa3[order]), collapse = "\t"), paste(c("P1", p1[order]), collapse = "\t")))
+  expect_identical(pdc_read_properties(wide), list(P1 = p1))
+  # Semicolons with decimal commas, lower-case codes, a byte-order mark and quotes.
+  euro <- file("euro.csv", c("\ufeff\"Residue\";\"P2\"", paste0("\"", tolower(pdc_aa3), "\";", sub(".", ",", format(p2), fixed = TRUE))))
+  expect_identical(pdc_read_properties(euro), list(P2 = p2))
+  # ProtDCal's PropertyIndices.idx: blanks, HYS for histidine, trailing blanks.
+  idx <- file("PropertyIndices.idx", c(paste(c("NombreIDX", sub("HIS", "HYS", pdc_aa3)), collapse = "  "),
+                                       paste(c("idx1", p1, ""), collapse = " ")))
+  expect_identical(pdc_read_properties(idx), list(idx1 = p1))
+  # Several files; the descriptors use the values of the file.
+  expect_identical(pdc_read_properties(c(wide, euro)), list(P1 = p1, P2 = p2))
+  got <- pdc_calculate(c(s = "ACDKLW"), c("P1_NO_PRT_N1", "P2_NO_PRT_Ar"), properties = long)
+  expect_equal(unlist(got[1, -1L], use.names = FALSE), c(sum(p1[c("A", "C", "D", "K", "L", "W")]), mean(p2[c("A", "C", "D", "K", "L", "W")])))
+  project <- pdc_project(c("Mw", "P1"), groups = "PRT", invariants = "N1", properties = long)
+  expect_identical(project$properties$P1, p1)
+  strict <- tempfile(fileext = ".proj")
+  pdc_project_write(project, strict)
+  expect_identical(pdc_calculate(c(s = "ACDKLW"), project = strict, properties = long)$P1_NO_PRT_N1, got$P1_NO_PRT_N1)
+  # Names that only ProtDCal reserves are free custom names here.
+  fuk <- file("fuk.csv", c("residue,Fuk", paste(pdc_aa1, p1, sep = ",")))
+  expect_identical(pdc_calculate(c(s = "AC"), "Fuk_NO_PRT_N1", properties = fuk)$Fuk_NO_PRT_N1, 6)
+  # Refused: missing, repeated or unnamed residues, non-numbers, built-in or
+  # repeated names, a property in two files.
+  bad <- list(
+    missing = c("residue,P1", paste(pdc_aa1[-1], 1:19, sep = ",")),
+    repeated = c("residue,P1", paste(c(pdc_aa1[-1], "R"), 1:20, sep = ",")),
+    unnamed = c("a,b", paste(1:20, 1:20, sep = ",")),
+    text = c("residue,P1", paste(pdc_aa1, c(1:19, "x"), sep = ",")),
+    infinite = c("residue,P1", paste(pdc_aa1, c(1:19, "Inf"), sep = ",")),
+    builtin = c("residue,HP", paste(pdc_aa1, 1:20, sep = ",")),
+    twice = c("residue,P1,P1", paste(pdc_aa1, 1:20, 1:20, sep = ",")),
+    header = "residue,P1")
+  for (name in names(bad)) {
+    expect_error(pdc_read_properties(file(paste0(name, ".csv"), bad[[name]])), class = "protdcal_invalid_resource", info = name)
+  }
+  expect_error(pdc_read_properties(c(long, long)), "more than one file", class = "protdcal_invalid_resource")
+  expect_error(pdc_read_properties(file.path(dir, "none.csv")), class = "protdcal_file_error")
+})
+
 test_that("sequence input is validated and FASTA files are read", {
   expect_error(pdc_calculate(c(p = "ACX"), "Mw_NO_PRT_N1"), class = "protdcal_invalid_sequences")
   expect_error(pdc_calculate(c(p = "acd"), "Mw_NO_PRT_N1"), class = "protdcal_invalid_sequences")
@@ -339,7 +394,7 @@ test_that("parallel workers give exactly the serial result", {
   set.seed(11)
   seqs <- vapply(c(5, 40, 7, 90, 13, 61, 2, 33), function(n) paste(sample(pdc_aa1, n, TRUE), collapse = ""), "")
   names(seqs) <- paste0("p", seq_along(seqs))
-  tags <- c("Mw_ES_PRT_K", "HP_KH3_NPR_MI7", "Gw(U)_AC2_PLR_S", "Energy_IB_PRT_Ar", "Z1_GR1_ALA_N1")
+  tags <- c("Mw_ES_PRT_K", "HP_KH3_NPR_MI7", "Gw(U)_AC2_PLR_S", "ISA_IB_PRT_Ar", "Z1_GR1_ALA_N1")
   serial <- pdc_calculate(seqs, tags)
   parallel <- pdc_calculate(seqs, tags, workers = 2)
   expect_identical(parallel, serial)

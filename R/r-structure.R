@@ -73,7 +73,7 @@ pdc_angle_class <- function(protein, index) {
 }
 
 # Residue weights of a weighted structure index: 1 for None, otherwise the
-# residue values of a built-in, TAE or custom property.
+# residue values of a built-in or custom property.
 pdc_weight_values <- function(protein, weight, ctx) {
   if (is.na(weight) || weight == "None") return(rep(1, length(protein$residues)))
   unname(pdc_property_table(weight, ctx)[protein$residues])

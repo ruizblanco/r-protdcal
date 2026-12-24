@@ -15,7 +15,7 @@ sequences <- vapply(lengths, function(n) paste(sample(pdc_aa1, n, replace = TRUE
 names(sequences) <- sprintf("s%05d", seq_len(n_seq))
 
 catalog <- pdc_catalog_r("index")
-seq_indices <- catalog$id[!catalog$structure & catalog$family != "tae"]
+seq_indices <- catalog$id[!catalog$structure]
 seq_tags <- pdc_project_descriptors(pdc_project(seq_indices, groups = c("PRT", "NPR", "ALR", "UFR", "ALA", "LYS"),
                                                 invariants = c("N1", "N2", "Ar", "V", "MX", "MN", "I50", "MI", "S", "K")))
 pdb_indices <- c(seq_indices[1:6], "A", "DA", "DAnp", "W(F)", "Gw(F)", "HBd", "DGel", "DGLJ", "DGtor", "lnFD", "Phi", "Psi")
