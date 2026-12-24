@@ -105,3 +105,14 @@ details and the current baseline.
 and `plain` numeric styles, exact ordered schema checks and raw-token
 preservation; it keeps `-9999` by default, and optional conversion to `NA`
 retains a sentinel mask.
+
+## License
+
+The package is released under the MIT license (`LICENSE.md`), copyright
+Bruno Ruiz-Blanco, with the agreement of all authors of ProtDCal. The MIT
+license covers the whole package: the R engine, the JAR wrapper, the
+residue tables and the documentation. The package's R dependencies are
+distributed under licenses compatible with it (MIT, BSD, GPL). The ProtDCal
+4.5 distribution used by the JAR engine is not part of the package: it is
+obtained separately, and its bundled Java libraries (among them CDK,
+JFreeChart and JCommon, under the LGPL) keep their own licenses.
