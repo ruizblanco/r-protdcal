@@ -1,13 +1,14 @@
 # Two engines, one wrapper: architecture and efficiency analysis
 
 Branch `feature/native-r-engine`. Written for the maintainers of the
-package, to decide how the branch joins `dev`.
+package. The author approved this layout and the migration of section 6 on
+2026-12-24.
 
 The package maintains two engines for the long term: the R wrapper of the
 ProtDCal 4.5 JAR (the legacy engine, giving the values of ProtDCal 4) and the
 R implementation (the R engine). The file structure reflects that, and both
 engines are plugins of one front end, so that the wrapper code is shared.
-This document describes the layout, its measured costs and the remaining
+This document describes the layout, its measured costs and the approved
 steps to unify the two code paths.
 
 ## 1. Summary
@@ -19,7 +20,7 @@ steps to unify the two code paths.
   with `dev`'s own code, unchanged. Dispatch costs less than the measurement
   noise (about 0.5 ms per call); the JAR values through the front end are
   identical to `pdc_run()`'s, and its run time is the same.
-- **The JAR gains parallel runs for free** (checkpoint C09 of `dev`): the
+- **The JAR gains parallel runs for free**: the
   front end's chunking and workers apply to any engine. On the test laptop (4
   physical cores) four workers make a large JAR request 1.8 times faster.
   Each JAR run keeps more than three cores busy, mostly with Java's parallel
@@ -220,7 +221,7 @@ wrapper characterizes those tags.
 1. **Same tag, different values.** `Z1_NO_PRT_N1` means the corrected value
    in one engine and the 4.0 value in the other. A result must say which engine
    made it: `pdc_calculate()` attaches `attr(, "engine")`; a frozen feature set
-   (`dev`'s planned `pdc_freeze()`) must record the engine and, for the R
+   (step M8) must record the engine and, for the R
    engine, its constants file (version and SHA-256), and refuse to replay
    with another engine.
 2. **The allowlist must stay inside the JAR plugin.** `dev`'s rule is
@@ -242,11 +243,13 @@ wrapper characterizes those tags.
    `docs/TESTING.md` by hand.
 5. **Worker memory.** JAR workers multiply the JVM heap; the front end does
    not yet limit `workers × memory_mb` against available memory (planned in
-   `dev`'s C09).
+   step M8).
 
-## 6. Recommended migration
+## 6. Approved migration
 
-Each step is one commit with its tests; none changes a value.
+Approved by the author on 2026-12-24. M1 is the merge of this branch into
+`dev`; M2-M8 follow on `dev`, before any fitting work. Each step is one
+commit with its tests; none changes a value.
 
 | Step | Change | Saves |
 |---|---|---|
@@ -257,7 +260,7 @@ Each step is one commit with its tests; none changes a value.
 | M5 | Custom resources and sequences validated once in `R/core-request.R`; the JAR plugin keeps only the JAR-specific restrictions | ~70 lines |
 | M6 | `pdc_run()` becomes `pdc_calculate(engine = pdc_engine_jar())` plus `dev`'s raw-token output as an option; `protdcal_result` folded into the shared result | one public entry point |
 | M7 | Java options per plan: `-XX:+UseSerialGC` (recommendation R-3) after re-checking the contract tests | JAR workers scale |
-| M8 | `dev`'s C06 (freeze and replay) and C09 (resource limits) built once in the shared layer, recording the engine | features written once |
+| M8 | Freezing a feature set for exact replay, and limiting resources (`workers × memory_mb` against available memory), built once in the shared layer and recording the engine | features written once |
 
 Recommendations:
 

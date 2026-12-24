@@ -157,13 +157,12 @@ Enforce a hard timeout; generate `parameter.cfg`, `PropertyIndices.idx` and `gro
 
 C02: `pdc_doctor(timeout = )` is documented in milliseconds but was passed to a library expecting seconds; it is now converted. `read_pdc_project()` maps options fields 2 and 3 to the geometric and harmonic settings the engine actually uses. The tag parser still accepts only `NO` and `ES`; adding `AC<k>`, `GR<k>`, `KH<m>` and `IB` is C05 work.
 
-## 10. Unresolved after C03 (carried forward)
+## 10. Open questions about the JAR
 
-- **C05:** `KH`/`IB` with zero or negative values; independent formulas for `Gw(U)`, `Gs(U)`, `W(U)`, `Ap`, `L1-9`, `DHf`, `Xi`; `X/U/B` residues (refused for now); `PropertyIndices.idx` and `groups.gdm` edge cases, including chains.
-- **C06:** project behavior for short proteins with `KH` plus information content and with `IB`.
-- **C09/C10:** large inputs; whether the engine ever emits `NaN/Infinity`; non-Windows identifier encoding and file-listing order; `-v`.
-- **C07:** meaning of boolean `datasetType` for PDB, structural input rules, 3D tags (all still blocked).
-- **Licensing/distribution:** unchanged (see the status document).
+- **Sequence indices:** `KH`/`IB` with zero or negative values; independent formulas for `Gw(U)`, `Gs(U)`, `W(U)`, `Ap`, `L1-9`, `DHf`, `Xi`; `X/U/B` residues (refused for now); `PropertyIndices.idx` and `groups.gdm` edge cases, including chains.
+- **Projects:** project behavior for short proteins with `KH` plus information content and with `IB`.
+- **Scale and platforms:** large inputs; whether the engine ever emits `NaN/Infinity`; non-Windows identifier encoding and file-listing order; `-v`.
+- **Structures:** meaning of boolean `datasetType` for PDB, structural input rules, 3D tags (all still blocked).
 
 ## 11. Internal plan and workspace (checkpoint C03)
 
