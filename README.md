@@ -49,6 +49,24 @@ with [Rtools](https://cran.r-project.org/bin/windows/Rtools/) installed.
 Without Rtools, pak refuses on Windows to install packages from GitHub,
 even packages without compiled code such as these two; use remotes.
 
+### Dependencies
+
+| For | Needs | Comes from |
+|---|---|---|
+| Installing and running, both installations | R 4.1 or later, and the R packages digest, processx, ps and yaml (parallel, stats and utils come with R) | `install_github()` installs the R packages from CRAN; no compiler is needed, since the package has no compiled code |
+| The legacy engine | protdcaljar (ProtDCal 4.5 with the two libraries it loads, CDK and JAMA), and Java 8 or later (a runtime is enough) | protdcaljar from GitHub, as above; Java from the operating system or a distribution such as [Eclipse Temurin](https://adoptium.net) |
+| Parallel workers (`workers = 4`) | nothing more: the workers are R processes on the same machine, started with the parallel package, each loading the installed protdcal | R |
+| The tests | testthat 3 or later, withr, zip; with protdcaljar and Java, also the tests of the legacy engine and the comparisons of the R engine with it | `install.packages()` |
+| Rendering `docs/tables` | rmarkdown, knitr, pkgload, and pandoc | `install.packages()`; pandoc comes with RStudio or from [pandoc.org](https://pandoc.org) |
+
+What the R packages do: digest computes the SHA-256 fingerprints that every
+result records (the R engine's constants file; the JAR, its libraries and
+Java); yaml reads the constants file; processx starts Java with a time limit
+and in its own working folder; ps reads the machine's memory, which is
+checked before the legacy engine starts several Java runs at once. Each Java
+run may use up to `memory_mb` (1024 MB by default) of memory; the R engine
+needs no setting.
+
 ## Two engines, one interface
 
 - **R engine** (`pdc_engine_r()`, the default): ProtDCal re-implemented in R.
