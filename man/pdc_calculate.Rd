@@ -40,8 +40,10 @@ pdc_read_pdb(paths)
   \code{pdc_calculate()} calculated with \code{residues = TRUE}.}
 \item{descriptors}{Character vector of descriptor tags
   \code{INDEX_MODIFIER_GROUP_INVARIANT}, for example
-  \code{"Mw_AC2_NPR_MI50"} or \code{"wNc(HP)_NO_PRT_Ar"}. Supply either
-  \code{descriptors} or \code{project}.}
+  \code{"Mw_AC2_NPR_MI50"} or \code{"wNc(HP)_NO_PRT_Ar"}, or a feature set
+  frozen with \code{\link{pdc_freeze}}, which brings its own custom
+  resources, settings and engine. Supply either \code{descriptors} or
+  \code{project}.}
 \item{project}{A project (see \code{\link{pdc_project}}) or the path of a
   \code{.proj} file. Its descriptors, custom properties, groups and settings
   are used; explicit arguments take precedence. Its functions (\code{DGfold},
@@ -55,7 +57,9 @@ pdc_read_pdb(paths)
   or \code{"r"}) or \code{pdc_engine_jar()} (or \code{"jar"}: ProtDCal 4.5
   from the companion package \pkg{protdcaljar}); an engine description from
   \code{\link{pdc_engine}} is taken as the JAR engine. See
-  \code{\link{pdc_engine_r}}.}
+  \code{\link{pdc_engine_r}}. With a feature set, the engine it was frozen
+  with (the JAR of \pkg{protdcaljar}, or give \code{pdc_engine_jar()} with
+  another path); an engine given here must be the same.}
 \item{properties}{Custom residue properties: a named list of 20 finite
   values each, named by one- or three-letter residue codes, or the paths of
   property files (\code{\link{pdc_read_properties}}). Names start with a
@@ -69,11 +73,15 @@ pdc_read_pdb(paths)
   \code{percent_area} (\code{wSp}; \code{INT} and \code{SUP} carry their own
   threshold in tags), \code{dHSG} (water indices; their surface rule is a fixed
   5\%) and \code{n}.}
-\item{workers}{Number of parallel worker processes. The R engine splits the
-  proteins into four chunks per worker; the JAR engine into one per worker,
-  since each chunk starts Java.}
+\item{workers}{Number of parallel worker processes, at most one per chunk.
+  The R engine splits the proteins into four chunks per worker; the JAR
+  engine into one per worker, since each chunk starts Java. The JAR's heap
+  (\code{memory_mb}) times the runs at once is checked against the memory of
+  the machine: refused (\code{protdcal_insufficient_memory}) above its
+  total memory, with a warning (\code{protdcal_memory_warning}) above the
+  memory available now.}
 \item{cluster}{Optional cluster from \code{parallel::makeCluster()}, used
-  instead of \code{workers}.}
+  instead of \code{workers}. Its memory is not checked.}
 \item{drop_trivial}{\code{TRUE} removes the columns that carry no
   information about these proteins: without any defined value, or with all
   defined values equal (see \code{\link{pdc_trivial_columns}}, which also
@@ -152,7 +160,11 @@ with the protein identifiers as row names and the descriptors as column
 names; undefined values are \code{"-9999"}). With
 \code{drop_trivial = TRUE}, the attribute \code{trivial} names the columns
 removed. With \code{residues = TRUE}, the attribute \code{residues} holds
-the residue values (see Details), which \code{pdc_residues()} returns.
+the residue values (see Details), which \code{pdc_residues()} returns. The
+attribute \code{request} (the tags, project functions, custom resources and
+settings) and the element \code{identity} of \code{engine} (what makes two
+runs of the engine give the same values) are what \code{\link{pdc_freeze}}
+records.
 \code{pdc_catalog()}: a data frame with one row per identifier: its
 \code{type} (catalog part), \code{id}, \code{family}, whether it needs a
 structure (\code{structure}), the letter of its parameter if it takes one

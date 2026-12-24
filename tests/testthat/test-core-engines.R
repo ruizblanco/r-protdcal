@@ -47,8 +47,8 @@ test_that("the front end resolves engines and keeps the order of proteins and co
   expect_identical(names(got), c("id", tags))
   expect_identical(got$id, names(engine_seqs))
   expect_equal(unname(as.matrix(got[, -1L])), outer(nchar(engine_seqs, "chars"), 1:3), ignore_attr = TRUE)
-  # Default description, and the chunks' provenance reaches describe().
-  expect_identical(attr(got, "engine"), list(engine = "pdc_engine_test"))
+  # Default description and identity, and the chunks' provenance reaches describe().
+  expect_identical(attr(got, "engine"), list(engine = "pdc_engine_test", identity = list(engine = "pdc_engine_test")))
 
   bad <- register_test_engine(function(engine, job, proteins) matrix(1, length(proteins), 1L))
   expect_error(pdc_calculate(engine_seqs, tags, engine = bad), "wrong shape", class = "protdcal_engine_error")

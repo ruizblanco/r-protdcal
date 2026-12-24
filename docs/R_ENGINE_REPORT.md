@@ -188,20 +188,24 @@ with `cluster =`.
 Summary of `ARCHITECTURE.md`:
 
 - An engine is an S3 object with four methods (prepare, run a chunk, number
-  of chunks, provenance). The JAR plugin is 53 lines and reuses `dev`'s plan,
+  of chunks, provenance) and two optional ones (identity, memory). The JAR
+  plugin is about 60 lines and reuses `dev`'s plan,
   workspace, Java launch and output verification unchanged; its values are
   identical to those of the wrapper's own runner. Dispatch costs less than measurement noise.
 - The JAR gets parallel workers from the shared front end. The wrapper runs
   Java with `-XX:+UseSerialGC`, which gives the same values as the default
   parallel garbage collector with a quarter of the CPU, so that workers do
   not compete for cores.
-- About 420 lines of `dev` and 330 of the branch still do the same jobs twice
-  (custom resources, sequence checks, tag parsing, catalogs, project and IDL
-  files, project expansion). A staged migration (M1-M8) removes them, keeping
-  `dev`'s fail-closed allowlist inside the JAR plugin.
+- A staged migration (M1-M8, done on `dev`) removed the code that did the
+  same jobs twice (custom resources, sequence checks, tag parsing, catalogs,
+  project and IDL files, the public entry point), keeping `dev`'s fail-closed
+  allowlist inside the JAR plugin. What remains written twice is listed in
+  `ARCHITECTURE.md` section 4.2 (project expansion and settings, 46 lines of
+  the JAR wrapper against 34 shared).
 - The same tag can mean different values in the two engines, so every result
-  records its engine and constants, and a frozen feature set must do the
-  same.
+  records its engine and constants, and a frozen feature set
+  (`pdc_freeze()`) records them too; its replay with another engine or other
+  constants is refused.
 
 ## 6. Tests
 

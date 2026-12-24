@@ -68,7 +68,11 @@ even packages without compiled code such as these two; use remotes.
   changed.
 
 Both engines take the same request (descriptor tags or a project, custom
-properties and groups, settings) and return the same kind of table. On
+properties and groups, settings) and return the same kind of table. Every
+result records the engine that made it; `pdc_freeze(result)` keeps its
+columns, resources and engine, and `pdc_calculate(new_proteins, features)`
+calculates exactly those columns for new proteins, refusing an engine or
+constants file that would give other values. On
 request (`residues = TRUE`) they also return the residue values behind the
 descriptors: the R engine after the modifier, the JAR engine as ProtDCal 4.5
 writes them (unmodified). Projects

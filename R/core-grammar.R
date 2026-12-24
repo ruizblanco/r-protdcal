@@ -204,7 +204,7 @@ pdc_tag_fields <- function(tags) {
   pieces <- strsplit(tags, "_", fixed = TRUE)
   shaped <- lengths(pieces) == 4L & !endsWith(tags, "_") & vapply(pieces, function(p) all(nzchar(p)), logical(1))
   if (!all(shaped)) pdc_descriptor_error(tags[!shaped][[1L]], "it must have the form INDEX_MODIFIER_GROUP_INVARIANT.")
-  matrix(unlist(pieces, use.names = FALSE), nrow = 4L)
+  matrix(as.character(unlist(pieces, use.names = FALSE)), nrow = 4L)
 }
 
 # Weights accepted by contact indices: None (= 1) and any residue property.

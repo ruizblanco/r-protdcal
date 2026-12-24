@@ -15,7 +15,8 @@ steps to unify the two code paths.
 
 - **The plugin design works and costs almost nothing.** Both engines run
   through one front end, `pdc_calculate(x, descriptors | project, engine = )`.
-  An engine is an S3 object with four methods; the JAR plugin is 53 lines that
+  An engine is an S3 object with four methods (and two optional ones, for
+  frozen feature sets and memory); the JAR plugin is about 60 lines that
   translate the shared request into a plan of `dev`'s JAR wrapper and run it
   with `dev`'s own code, unchanged. Dispatch costs less than the measurement
   noise (about 0.5 ms per call); the JAR values through the front end are
@@ -200,6 +201,7 @@ reserve 4 GB of heap. R engine workers hold only their chunk and the job.
 | Tag parsing (M3) | `pdc_parse_tag()` (JAR) and `pdc_parse_descriptors()` (R engine), both public | `pdc_parse_descriptors()`, the one public parser, with a column `jar` from the plan's own allowlist (`pdc_jar_accepts()`); both parsers split tags with `pdc_tag_fields()`; `pdc_parse_tag()` is internal, the JAR wrapper's classifier that names the reason for a refusal |
 | Project and IDL files (M4) | `read_pdc_project()`, `read_pdc_idl()`, `write_pdc_idl()` (JAR) and `pdc_project_read()`, `pdc_idl_read()`, `pdc_project_write()`, `pdc_idl_write()` (R engine) | the shared readers and writers for both engines, with `dev`'s strictness where it protects a file's meaning (unknown and duplicate sections, empty list items, every tag checked before an IDL file is written); what the JAR cannot run is refused by its plan, which writes the engine's files itself |
 | Sequences and custom resources (M5) | the same rules written twice: `pdc_plan_sequences()`, `pdc_plan_property()`, `pdc_plan_group()` (JAR) and `pdc_proteins_from_sequences()`, `pdc_check_custom_*()` (R engine) | `pdc_check_sequences()` (`R/core-input.R`), `pdc_check_property_values()`, `pdc_check_group_ranges()` and `pdc_custom_name_ok()` (`R/core-request.R`) for both; the JAR plan raises their refusals as refusals of the plan and adds only its own rules: no -9999, no overlapping ranges, positions below 1,000,000, ranges as a matrix, no property name starting with a lowercase `w`, and names different from every name the JAR knows in any case |
+| Frozen feature sets and memory (M8) | neither | `R/core-features.R` for both: `pdc_freeze()` records the columns, resources, settings and the engine's identity (`pdc_plugin_identity()`); `pdc_calculate(x, <feature set>)` replays them and refuses another identity; `pdc_plugin_memory()` times the runs at once is checked against the machine's memory |
 | Catalog (M2) | `pdc_catalog()` (the JAR's evidence) and `pdc_catalog_r()` (the R engine's grammar) | `pdc_catalog()`: the R engine's grammar with a column per engine; the JAR's evidence per identifier stays in the internal `pdc_registry()`, and the JAR allowlist and the catalog's `jar` column come from one rule (`pdc_jar_usable_ids()`) |
 
 ### 4.2 Still written twice
@@ -226,10 +228,13 @@ wrapper characterizes those tags.
 
 1. **Same tag, different values.** `Z1_NO_PRT_N1` means the corrected value
    in one engine and the 4.0 value in the other. A result must say which engine
-   made it: `pdc_calculate()` attaches `attr(, "engine")`; a frozen feature set
-   (step M8) must record the engine and, for the R
-   engine, its constants file (version and SHA-256), and refuse to replay
-   with another engine.
+   made it: `pdc_calculate()` attaches `attr(, "engine")`. Since M8 a frozen
+   feature set (`pdc_freeze()`) records the engine's identity: for the R
+   engine its constants file (version and SHA-256), for the JAR engine the
+   JAR, the two libraries it loads and its decimals. Its replay,
+   `pdc_calculate(x, <feature set>)`, is refused before any calculation with
+   another engine or another identity, and warns when the package version
+   differs.
 2. **The allowlist must stay inside the JAR plugin.** `dev`'s rule is
    fail-closed: a tag runs on the JAR only if its output has been
    characterized. A shared catalog must keep the JAR's validation status per
@@ -242,15 +247,18 @@ wrapper characterizes those tags.
    `pdc_catalog()`, `pdc_parse_tag()`). They were unified before the first
    release, in M2, M3, M4 and M6: one catalog, one parser, one reader and
    writer per file format, and one entry point, `pdc_calculate()`.
-4. **Worker memory.** JAR workers multiply the JVM heap; the front end does
-   not yet limit `workers × memory_mb` against available memory (planned in
-   step M8).
+4. **Worker memory.** JAR workers multiply the JVM heap. Since M8 the front
+   end checks the runs at once times `memory_mb` against the memory of the
+   machine (`ps::ps_system_memory()`): refused above the total memory, a
+   warning above the memory available now. It starts at most one process
+   per chunk. A cluster given by the caller is not checked, since its nodes
+   may be other machines.
 
 ## 6. Approved migration
 
 Approved by the author on 2026-12-24. M1, the merge of the R engine into
-`dev`, was done the same day; M2-M8 follow on `dev`, before any fitting
-work. Each step is one commit with its tests; none changes a value.
+`dev`, and M2-M8 on `dev` were done the same day, before any fitting work.
+Each step is one commit with its tests; none changes a value.
 
 | Step | Change | Saves |
 |---|---|---|
@@ -261,18 +269,19 @@ work. Each step is one commit with its tests; none changes a value.
 | M5 | Custom resources and sequences validated once in `R/core-request.R`; the JAR plugin keeps only the JAR-specific restrictions. Done 2026-12-24 | ~70 lines |
 | M6 | `pdc_run()` becomes `pdc_calculate(engine = pdc_engine_jar())` plus `dev`'s raw-token output as an option; `protdcal_result` folded into the shared result. Done 2026-12-24 | one public entry point |
 | M7 | Java options per plan: `-XX:+UseSerialGC` (recommendation R-3) after re-checking the contract tests. Done 2026-12-24: in the fixed Java command of every plan | JAR workers scale |
-| M8 | Freezing a feature set for exact replay, and limiting resources (`workers × memory_mb` against available memory), built once in the shared layer and recording the engine | features written once |
+| M8 | Freezing a feature set for exact replay, and limiting resources (`workers × memory_mb` against available memory), built once in the shared layer and recording the engine. Done 2026-12-24: `pdc_freeze()`, replay through `pdc_calculate()`, and two optional plugin methods, `pdc_plugin_identity()` and `pdc_plugin_memory()` (`R/core-features.R`) | features written once |
 
 Recommendations:
 
-- **R-1** Keep the plugin interface small (four generics). Engine-specific
-  options belong in the engine constructor (`pdc_engine_r()`,
-  `pdc_engine_jar(jar = NULL, java, decimals, timeout, memory_mb)`, the JAR by default from the companion package protdcaljar), never in
-  `pdc_calculate()`.
+- **R-1** Keep the plugin interface small (four required generics, two
+  optional ones with defaults). Engine-specific options belong in the engine
+  constructor (`pdc_engine_r()`, `pdc_engine_jar(jar = NULL, java, decimals,
+  timeout, memory_mb, tokens)`, the JAR by default from the companion package
+  protdcaljar), never in `pdc_calculate()`.
 - **R-2** Every result and every frozen feature set records its engine; replay
-  with another engine is refused.
+  with another engine is refused. Done in M8.
 - **R-3** Run the JAR with `-XX:+UseSerialGC` (or `-XX:ActiveProcessorCount=1`):
   same values, a quarter of the CPU time, a faster single run and better
   parallel scaling. Done in M7.
 - **R-4** Do M2-M5 before the first release, so that the public interface
-  changes only once.
+  changes only once. Done: M2-M8 are on `dev`, which has not been released.

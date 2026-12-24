@@ -82,6 +82,17 @@ pdc_plugin_run.pdc_engine_jar <- function(engine, job, proteins) {
 # Each chunk starts a Java virtual machine: one chunk per worker.
 pdc_plugin_chunks.pdc_engine_jar <- function(engine, workers, proteins) workers
 
+# The JAR's values depend on the JAR, the two libraries a command-line run
+# loads and the decimals it prints; the libraries of the graphical interface
+# may be absent.
+pdc_plugin_identity.pdc_engine_jar <- function(engine, job) {
+  files <- job$fingerprint$files
+  list(engine = "jar", files = files[setdiff(names(files), pdc_jar_gui_libraries)], decimals = engine$decimals)
+}
+
+# Each run reserves at most its Java heap.
+pdc_plugin_memory.pdc_engine_jar <- function(engine, job) engine$memory_mb
+
 pdc_plugin_describe.pdc_engine_jar <- function(engine, job, runs) {
   pdc_warn_kurtosis(job$tags)
   first <- runs[[1L]]

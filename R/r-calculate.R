@@ -27,6 +27,9 @@ pdc_plugin_describe.pdc_engine_r <- function(engine, job, runs) {
   list(engine = "r", package_version = getNamespaceVersion("protdcal")[[1L]], constants = pdc_constants_provenance())
 }
 
+# The R engine's values depend on its code and on its constants file.
+pdc_plugin_identity.pdc_engine_r <- function(engine, job) list(engine = "r", constants = pdc_constants_provenance())
+
 # Calculation context: custom resources and settings shared by all proteins.
 pdc_context <- function(properties = list(), groups = list(), settings = list()) {
   c(list(properties = pdc_check_custom_properties(properties), groups = pdc_check_custom_groups(groups)),

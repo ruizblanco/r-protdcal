@@ -26,9 +26,19 @@
 #     Provenance of the whole calculation; `runs` holds the "provenance"
 #     attributes of the chunks.
 #
+# and two optional ones (R/core-features.R), with defaults:
+#
+#   pdc_plugin_identity(engine, job) -> list
+#     What makes two runs give the same values; element `engine` names the
+#     engine. A frozen feature set records it, and its replay is refused
+#     when it differs. Default: the engine's class.
+#   pdc_plugin_memory(engine, job) -> megabytes of one run
+#     Checked, times the runs at once, against the memory of the machine.
+#     Default: 0, not checked.
+#
 # Engines in this package: pdc_engine_r() (R/r-calculate.R) and
 # pdc_engine_jar() (R/jar-backend.R). A new engine needs only its
-# constructor and these four methods.
+# constructor and the four required methods.
 
 pdc_plugin_prepare <- function(engine, request, proteins) UseMethod("pdc_plugin_prepare")
 pdc_plugin_run <- function(engine, job, proteins) UseMethod("pdc_plugin_run")

@@ -4,13 +4,13 @@
 
 On the isolated Windows environment (R 4.4.3, the Conda OpenJDK 8 runtime, and the locally supplied ProtDCal 4.5 JAR), the complete suite on `dev` (both engines) last reported:
 
-- **30 files, 233 test blocks**
-- **6,676 passing expectations**
+- **31 files, 232 test blocks**
+- **7,349 passing expectations**
 - **0 failures, warnings, or skips** (native integration required)
 - Native test files run in parts, the others in one batch (`bash .local/suite.sh`)
 - With the JAR of the companion package protdcaljar instead of the full distribution (`PROTDCAL_TEST_JAR` unset) the same suite passes; only the test that compares the two layouts is skipped
-- R-only installation (no protdcaljar, no Java on the path, `PROTDCAL_TEST_*` unset): all 233 blocks run, 4,692 expectations pass, 0 failures; the 79 blocks that need ProtDCal and Java (the JAR engine and the comparisons of the R engine with it) are skipped
-- `R CMD check --no-manual`: Status OK (0 errors, 0 warnings, 0 notes); inside the check 6,655 expectations pass and 2 are skipped (the example structures are not part of the built package)
+- R-only installation (no protdcaljar, no Java on the path, `PROTDCAL_TEST_*` unset): all 232 blocks run, 5,340 expectations pass, 0 failures; the 80 blocks that need ProtDCal and Java (the JAR engine and the comparisons of the R engine with it) are skipped
+- `R CMD check --no-manual`: Status OK (0 errors, 0 warnings, 0 notes); inside the check 7,328 expectations pass and 2 are skipped (the example structures are not part of the built package)
 
 The count is useful as a regression signal, but coverage is also recorded by dimensions and actual engine runs. The semantic tag matrix checks **73,416 combinations**: 21 documented sequence index IDs × 38 groups × 2 documented tag modifiers × 23 invariants × 2 tag orders. Parsing is chunked into assertions to keep diagnostics manageable.
 
@@ -38,6 +38,7 @@ The real-engine matrix executes 18 sequence indices across all 32 FASTA-compatib
 - `test-jar-parsers.R`, `test-jar-specs.R`, `test-jar-tags.R`, `test-jar-parameters.R`: requests from files, semantic validation, parameter boundaries, and safety cases.
 - `test-core-environment.R`: validates the tracked Conda environment specification outside package builds.
 - `test-core-engines.R`: the shared front end `pdc_calculate()` with a test engine (order of proteins and columns, wrong shapes, non-finite values), both engines through the same interface, JAR values through the front end identical to those of the wrapper's runner, the JAR's printed numbers (`tokens`) in input order, a refusal on a parallel worker raised with its classes, residue values of both engines (in input order, also with workers; the R engine's after the modifier, summing to the protein values), JAR equal to the R engine where no documented difference applies, JAR with workers equal to serial, custom resources and settings, refusals before Java starts, one kurtosis warning per calculation.
+- `test-core-features.R`: frozen feature sets (`pdc_freeze()`): exact replay on new proteins with the recorded columns, resources and settings (also with workers, after `saveRDS()`, and with project functions); refusals before any calculation (another engine, other constants, another JAR or other decimals, a request given beside the feature set, damaged feature sets); the warning for another package version; the memory check of runs at once (refusal before any run, warning, engines and machines not checked).
 - `test-core-project.R`: projects and IDL files shared by both engines: building, both dialects, template (with the `wCLQ` time note), expansion, round trips, JAR runs of written files.
 - `test-r-engine.R` (also property files in every layout and their refusals), `test-r-structure.R`, `test-r-surface.R`, `test-r-energy.R`, `test-r-contacts.R`: the R engine against independent formulas and values read from the JAR; `test-r-engine-parity.R` against the JAR. See [R_ENGINE_REPORT.md](R_ENGINE_REPORT.md).
 - `test-r-constants.R`: the constants file `inst/constants/r-engine.yml` (complete, sourced, fitted constants 1 and 0, malformed files refused, edits take effect, provenance recorded).

@@ -89,7 +89,9 @@ number of descriptors with \code{pdc_project_summary(pdc_project_read("my.proj")
 and calculate with \code{pdc_calculate(x, project = "my.proj")}. In code,
 \code{pdc_project()} builds the same object directly. To run the selection
 with ProtDCal 4.0, write it with \code{pdc_project_write(dialect = "protdcal4")};
-to freeze an exact list of descriptors, use \code{pdc_project_to_idl()}.
+to write an exact list of descriptors, use \code{pdc_project_to_idl()}; to
+freeze the columns of a result with their resources and engine, use
+\code{\link{pdc_freeze}}.
 
 \strong{Annotated dialect.} Sections are headers ending in a colon. Items
 may be one per line or comma-separated (a line may end with a comma; an

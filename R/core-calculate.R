@@ -19,12 +19,13 @@ pdc_check_workers <- function(workers) {
 
 # Run the chunks with the engine, serially or on a cluster. Each worker loads
 # the package once and receives only the engine, the job and its chunk.
+# At most one process per chunk is started.
 pdc_parallel_map <- function(chunks, proteins, engine, job, workers, cluster) {
-  if (is.null(cluster) && workers <= 1L) {
+  if (is.null(cluster) && min(workers, length(chunks)) <= 1L) {
     return(lapply(chunks, function(chunk) pdc_plugin_run(engine, job, proteins[chunk])))
   }
   if (is.null(cluster)) {
-    cluster <- parallel::makePSOCKcluster(workers)
+    cluster <- parallel::makePSOCKcluster(min(workers, length(chunks)))
     on.exit(parallel::stopCluster(cluster), add = TRUE)
   }
   path <- getNamespaceInfo("protdcal", "path")
@@ -59,7 +60,8 @@ pdc_parallel_map <- function(chunks, proteins, engine, job, workers, cluster) {
 pdc_calculate <- function(x, descriptors = NULL, project = NULL, engine = pdc_engine_r(),
                           properties = list(), groups = list(), settings = list(), workers = 1L, cluster = NULL,
                           drop_trivial = FALSE, residues = FALSE) {
-  engine <- pdc_as_engine(engine)
+  features <- if (inherits(descriptors, "pdc_feature_set")) pdc_check_feature_set(descriptors)
+  engine <- if (is.null(features)) pdc_as_engine(engine) else pdc_feature_set_engine(features, if (!missing(engine)) engine)
   workers <- pdc_check_workers(workers)
   for (flag in c("drop_trivial", "residues")) {
     value <- get(flag)
@@ -67,12 +69,16 @@ pdc_calculate <- function(x, descriptors = NULL, project = NULL, engine = pdc_en
       pdc_abort(sprintf("`%s` must be TRUE or FALSE.", flag), class = "protdcal_invalid_argument", argument = flag)
     }
   }
-  request <- pdc_request(descriptors, project, properties, groups, settings)
+  request <- if (is.null(features)) pdc_request(descriptors, project, properties, groups, settings)
+             else pdc_feature_set_request(features, project, properties, groups, settings, drop_trivial)
   request$residues <- residues
   proteins <- pdc_as_proteins(x)
   job <- pdc_plugin_prepare(engine, request, proteins)
+  identity <- pdc_plugin_identity(engine, job)
+  if (!is.null(features)) pdc_check_replay(features, identity)
   count <- if (is.null(cluster)) workers else length(cluster)
   chunks <- pdc_chunks(proteins, if (count > 1L) pdc_plugin_chunks(engine, count, proteins) else 1L)
+  if (is.null(cluster)) pdc_check_memory(engine, job, min(workers, length(chunks)))
   parts <- pdc_parallel_map(chunks, proteins, engine, job, workers, cluster)
   columns <- c(request$tags, request$functions)
   for (part in parts) {
@@ -88,16 +94,18 @@ pdc_calculate <- function(x, descriptors = NULL, project = NULL, engine = pdc_en
   result <- cbind(result, as.data.frame(unname(values), stringsAsFactors = FALSE))
   names(result) <- c("id", columns)
   rownames(result) <- NULL
-  attr(result, "engine") <- pdc_plugin_describe(engine, job, lapply(parts, attr, "provenance"))
+  engine_info <- c(pdc_plugin_describe(engine, job, lapply(parts, attr, "provenance")), list(identity = identity))
   tokens <- pdc_token_table(engine, parts, chunks, names(proteins), columns)
   if (drop_trivial) {
-    trivial <- pdc_trivial_columns(result)
-    engine_info <- attr(result, "engine")
-    result <- result[, setdiff(names(result), trivial), drop = FALSE]
     attr(result, "engine") <- engine_info
+    trivial <- pdc_trivial_columns(result)
+    result <- result[, setdiff(names(result), trivial), drop = FALSE]
     attr(result, "trivial") <- trivial
     if (!is.null(tokens)) tokens <- tokens[, names(result)[-1L], drop = FALSE]
   }
+  attr(result, "engine") <- engine_info
+  # What pdc_freeze() needs to replay the columns.
+  attr(result, "request") <- request[c("tags", "functions", "properties", "groups", "settings")]
   if (!is.null(tokens)) attr(result, "tokens") <- tokens
   if (residues) attr(result, "residues") <- pdc_residue_table(engine, proteins, chunks, parts)
   result
