@@ -3,20 +3,26 @@ channels:
   - conda-forge
   - nodefaults
 dependencies:
-  # Package-development toolchain
   - r-base=4.4
-  - r-devtools
+  # Imports of the package
   - r-digest
-  - r-testthat
   - r-processx
-  - r-jsonlite
+  - r-ps
   - r-yaml
-  - r-zip
-  - r-cli
+  # Tests and package-development toolchain
+  - r-testthat
   - r-withr
+  - r-zip
+  - r-pkgload
+  - r-devtools
+  - r-jsonlite
+  - r-cli
   - r-covr
-  # ProtDCal runtime dependencies
+  # Rendering docs/tables
+  - r-rmarkdown
+  - r-knitr
+  - pandoc
+  # The legacy engine (ProtDCal 4.5 from protdcaljar)
   - openjdk=8
-  - perl=5.32
   # Reproducible command-line utility
   - git
