@@ -67,3 +67,9 @@ tests/testthat/_problems/
 
 # Rendered R engine tables (docs/tables/render.R)
 /docs/tables/_html/
+
+# Structures downloaded for the fitting of the R engine (data-raw/fitting)
+/data-raw/fitting/structures/raw/
+/data-raw/fitting/structures/chains/
+/data-raw/fitting/structures/decoys/
+/data-raw/fitting/structures/terms-batches/

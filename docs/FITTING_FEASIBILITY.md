@@ -1,0 +1,497 @@
+# Refitting the R engine's constants: feasibility
+
+This report covers the fitted constants of the R engine:
+`inst/constants/r-engine.yml`, the entries marked `fitted`. They are now 1
+(factors) and 0 (intercepts), until they are refitted for the R engine's
+formulation of each term. For each one, the report asks three questions:
+
+1. Which model and fit of the original work does the constant come from?
+2. Which data were used, and are they available today?
+3. How does the R engine's formulation differ from the one that was fitted?
+
+No constant is fitted here.
+
+The source is the doctoral thesis in which the models were developed, with
+its annexes:
+
+- Y. B. Ruiz-Blanco (2015). *Desarrollo de modelos energéticos reduccionistas
+  aplicados al plegamiento de proteínas globulares y su generalización en
+  descriptores para proteínas.* Universidad Central "Marta Abreu" de Las
+  Villas.
+
+Equation, table and annex numbers below are the thesis's. Section numbers
+written as "thesis 3.1.2" refer to the thesis. The ProtDCal article's
+supporting information cites the 2013 paper for its values and gives no data
+of its own, so the thesis is the only source of the fitting data.
+
+The data are in `data-raw/fitting/`. Its README describes the files and the
+scripts that fetch and check them.
+
+## 1. Summary
+
+| Constant (R engine) | Thesis model | Fitted there on | Target | Data today | Verdict |
+|---|---|---|---|---|---|
+| `klj` | eq. 14, ΔG_LJ | CD-2 (30) | GROMOS96 43B1 VdW energy (annex 6) | structures + annex 6 | **feasible** against the printed GROMOS values; better recomputed (§6, D073) |
+| `kel` | eq. 12–13, ΔG_el | CD-2 (30) | GROMOS96 43B1 electrostatic energy (annex 6) | structures + annex 6 | **feasible**, same caveat |
+| `ktor` | eq. 16, ΔG_tor | CD-2 (30) | GROMOS96 43B1 torsion energy (annex 6) | structures + annex 6 | **feasible but weakly determined**: R = 0.64 rests on six domain rows (§5); recompute the targets (D073) |
+| `knp`, `kw` | eq. 8–11, ΔG_w | CD-1 (1151) | −ΔG_conf of the same protein (eq. 11) | structures; the target is computed by the R engine | **feasible**, needs no experimental data |
+| `dgfold_w1`, `dgfold_w2`, `dgfold_w3` | eq. 1, ΔG_f | CD-2 (30); external CD-3 (63) | experimental ΔG_f (annexes 7, 10) | structures + annexes 7, 10 | **feasible**; 30 points for 3 constants: validate on CD-3 |
+| `lnkf` (4 values) | eq. 36, ln k_f | CD-4 (79); external CD-5 (17) | experimental ln k_f (annexes 3, 4) | structures + annexes 3, 4 | **feasible** once the formulation is chosen (D069) |
+| `dgscr_pack` | eq. 37, ΔG_scr | not fitted: it is ω_H of eq. 1 | decoy discrimination (CD-6, CD-7) | decoy sets downloaded | **derivable** from eq. 1; can be tuned on the decoys (D070) |
+
+The following constants are not fitted in the thesis and stay as they are:
+
+- `kconf` (2.08 RT, eq. 7);
+- the hydrogen-bond penalties c_N 2.931 and c_O 11.724 kJ/mol (eq. 15, taken from ab initio energies);
+- `psi_weight` 0.256 (Thukral et al.);
+- the contact criteria 4/6.4;
+- σ 3.965 Å.
+
+The reduced model (eq. 17–20) is not implemented in the R engine and is
+outside the scope of the refit.
+
+Every fit can be repeated with the data that are available:
+
+- all 1298 PDB entries of CD-1 to CD-5 are downloaded, and all are current;
+- the published targets of each fit are transcribed from the annexes;
+- the two decoy sets are downloaded.
+
+The obstacles are of three kinds:
+
+- **Formulation:** five terms differ from what was fitted (§3). That
+  difference is why the refit is needed, and it is not an obstacle to it.
+- **Defects of the printed tables** (§4.3).
+- **Rows that need a decision** before their structures can be used (§4.2):
+  - 15 rows are domains or fragments without a residue range, and 4 CD-4
+    rows are domains of the deposited chain (D068);
+  - 235 rows carry modified residues (D072).
+
+## 2. Fitting order
+
+The constants depend on each other through the composite terms (header of
+the constants file; `docs/tables/composites.Rmd`). The thesis fits them in
+this order, and the refit should follow it:
+
+1. **Base energies against a force field:** `klj`, `kel`, `ktor`, each by a
+   one-parameter regression through the origin on CD-2. The three are
+   independent of one another.
+2. **Hydrophobic effect:** `knp` and `kw` by a two-parameter regression
+   through the origin of ΔG_conf on the area term and the water term (eq.
+   11) on CD-1. This step uses only R engine quantities and does not depend
+   on step 1.
+3. **Stability:** `dgfold_w1`, `dgfold_w2` (and `dgfold_w3`, if an intercept
+   is kept, D071) on the CD-2 experimental ΔG_f, with the constants of steps
+   1 and 2 in place. The fit is validated by leave-one-out and on CD-3.
+4. **Folding rate:** the four `lnkf` values on CD-4 with the constants of
+   step 1 (and step 2, if the chosen formulation uses ΔG_w). Validated by
+   leave-one-out and on CD-5.
+5. **Decoy discrimination:** `dgscr_pack` set from step 3 (D070). It is then
+   checked on CD-6 and CD-7 against Table 3.5 (RMSD of the selected model:
+   I-TASSER 5.93 Å, ROSETTA 7.5 Å).
+
+## 3. Models, published fits and the R engine's formulation
+
+### 3.1 General stability model (eq. 1, thesis 3.1 and 3.2)
+
+**Thesis:**
+
+- ΔG_f = ω_H ΔG_cp + ω_S (ΔG_w + ΔG_conf), with ΔG_cp = ΔG_el + ΔG_VdW + ΔG_tor + ΔG_HBd.
+- Fitted through the origin on CD-2: ω_H = 0.01024, ω_S = −0.08016, R = 0.73.
+- Refitting annex 7 by least squares through the origin returns 0.01024 and −0.08015 (R = 0.77). The annex is therefore complete and consistent with the published fit.
+
+**R engine:**
+
+- DGfold = w1 DGpack + w2 (DGconf + DGwat) + w3.
+- DGpack is ΣDGLJ + ΣDGel + ΣDGtor + DGHBd, which is ΔG_cp.
+- The thesis has no intercept. The ProtDCal help has one (w3 = 10.21), with other weights (0.0899, 0.2838) that have no documented fit.
+
+**Deviation:** none in the form. The weights change because every term
+inside changes scale (§3.3–3.6).
+
+### 3.2 Conformational free energy (eq. 3–7, thesis 3.1.1)
+
+- **Thesis:** ΔG_conf = 2.08 RT N_eff. A pair is in contact when |j − i| / d_ij ≥ 4 / 6.4.
+- **R engine:** `kconf` = 5.15456 (2.08 × 2.47815) times the same count.
+- **Reproduction:** the R engine's DGconf equals annex 7 (§5). Not fitted.
+
+### 3.3 Hydrophobic effect (eq. 8–11, thesis 3.1.2)
+
+**Thesis:**
+
+- ΔG_w = k_np ΔA_np − RT k_p Σ δ_i^S γ_i, with γ_i = ln[C(g_i^F, N_i^w) / C(g_i^U, N_i^w)].
+- g_i counts the water molecules of residue i and of its neighbours within 9.4 Å.
+- δ^S marks residues whose accessible area exceeds 5 % of the area in the extended state (AAD-max, Table 3.1).
+- The constants are fitted by imposing ΔG_w = −ΔG_conf (eq. 11), a linear regression on CD-1: k_np = 0.0452, k_p = 0.2819, R = 0.99, σ = 71.68 kJ/mol.
+
+**R engine:**
+
+- DGwat = knp Σ_{np+arm} DAnp + Σ DGw, with DGw = kw (Gw(F) − Gw(U)).
+- The water term is the permutation form of γ. The N_w! of the binomial ratio cancels, so the two forms are the same quantity.
+
+**Deviations:**
+
+- The area term sums ΔA_np over the non-polar and aromatic residues only (`nonpolar_aromatic`). The thesis uses the protein's total ΔA_np.
+- Unfolded areas come from the R engine's own surface estimate (`data-raw/unfolded-areas.R`), not from Table 3.1.
+- The surface test uses the same 5 % rule against those areas.
+
+**Data:**
+
+- Annex 2 lists, for every CD-1 protein, ΔG_conf and the fitted −ΔG_w. It does not list the two regressors.
+- The refit therefore recomputes everything from the structures. This is possible because the target, ΔG_conf, is an R engine quantity that equals the thesis's (§5).
+- The refit needs no experimental value.
+
+**Other published values,** none with documented data:
+
+| Source | k_np | k_p |
+|---|---|---|
+| ProtDCal article SI | 0.054262 | 0.162562 |
+| ProtDCal 4.5 code | 0.078953 | 0.295857 |
+| ProtDCal help | 0.074095 | 0.459179 |
+
+### 3.4 Electrostatics (eq. 12–13, thesis 3.1.3)
+
+**Thesis:**
+
+- ΔG_el = −k_el Σ_{j>i+1} (r_i r_j / r̄²) q_i q_j / r_ij, with ECI charges q.
+- k_el = 7.608 is fitted to the GROMOS96 43B1 electrostatic energy (Swiss-PdbViewer) on CD-2, R = 0.75.
+
+**R engine:** the same sum with ⟨r²⟩, the mean of the squared radii. Pairs
+closer than 4 Å are left out.
+
+**Deviation:** the thesis text defines r̄² as the square of the mean radius,
+not the mean of the squares. The 4 Å exclusion is not in the thesis.
+
+**Reproduction:** annex 6's unscaled ΔG_el, column "raw", is reproduced
+(§5). The annex's fitted column is exactly k_el × the unscaled one.
+
+### 3.5 Van der Waals (eq. 14, thesis 3.1.4)
+
+**Thesis:**
+
+- ΔG_LJ is a Cα Lennard-Jones term with σ = 3.965 Å, truncated at 10 Å.
+- k_LJ = 63.981 is fitted to the GROMOS96 43B1 VdW energy on CD-2, R = 0.98.
+
+**R engine:** the same form (`klj`, `sigma`, `cutoff`, `min_separation`).
+
+**Reproduction:** ΣDGLJ × 63.981 reproduces annex 6's fitted column.
+
+**Table defect:** annex 6's unscaled VdW column is not consistent with its
+fitted column. The ratio is 22–29, not 63.981 (§4.3).
+
+### 3.6 Hydrogen-bond deficit (eq. 15, thesis 3.1.5)
+
+**Thesis:**
+
+- ΔG_HBd = c_N Σ δ^N + c_O Σ δ^O, counting buried backbone N and O atoms without a backbone hydrogen bond.
+- An atom is buried at zero accessible area.
+- c_N = 2.931 and c_O = 11.724 kJ/mol come from MP2 dimer enthalpies (Dixon et al.). They are not fitted.
+
+**R engine:** the same penalties (`energy_n`, `energy_o`). The differences
+are in the counting:
+
+- an atom counts as buried below 0.01 Å² of accessible area;
+- prolines are left out of the N count;
+- every bond of the residue is searched (D048, D064).
+
+**Deviation:** the counts differ substantially from annex 7 (§5).
+ΔG_HBd is the largest positive term of ΔG_cp, so this deviation moves
+`dgfold_w1` and `dgscr_pack` most. It does not stop the refit, because the
+refit absorbs it.
+
+### 3.7 Backbone torsion (eq. 16, thesis 3.1.6)
+
+**Thesis:**
+
+- ΔG_tor sums cosine terms in φ and ψ, with ψ weighted by 0.256.
+- k_tor = 1.219 is fitted to the GROMOS96 torsion energy on CD-2, R = 0.64.
+
+**R engine:** the same form (`ktor`, `psi_weight`, helix and sheet ranges).
+
+**Reproduction:** ΣDGtor reproduces annex 6's unscaled column, and the
+fitted column is exactly k_tor × the unscaled one.
+
+### 3.8 Reduced stability model (eq. 17–20, thesis 3.2)
+
+**Thesis:**
+
+- ΔG_f = β1 ΔA − β2 Σ C_i q_i q̄_i + β3 (ΔG_conf + ΔG_w).
+- Published β = 0.0015, 0.2417, −0.0146; R = 0.81, LOO Q² = 0.59.
+- External validation on CD-3: R = 0.74 after six outliers are removed (annex 10 flags them).
+
+**R engine:** not implemented, so there is nothing to fit.
+
+**Table defect:** annex 8's predictions are not reproduced with the
+published β (§4.3).
+
+### 3.9 Folding rate (eq. 21–36, thesis 3.3)
+
+**Thesis:**
+
+- Eq. 36: ln k_f = ε1 ln ΔG_s + ε2 ln L0 + ε3 ln(1/F_D − 1) + ε4.
+- ε = 6.76, −13.31, −416.92, 29.67, fitted on CD-4: R = 0.88, LOO 0.86.
+- External validation on CD-5: R = 0.74.
+- ΔG_s is the enthalpic part of the reduced model: ΔG_conf + β1 ΔA + β2 Σ C q q̄, to within 1–2 % on annex 3.
+- F_D is the degree of compaction.
+
+**What the tables use:** annex 3 lists −ln F_D × 100. The predictions in the
+annex are reproduced, for 72 of 79 rows, with ε3 × (−ln F_D) in place of
+ε3 ln(1/F_D − 1). Read literally, eq. 36 gives values near 1700 for 1ADW.
+
+**R engine (from the ProtDCal help):**
+
+- ln(kf) = a1 ln(DGconf + ΣDGLJ + ΣDGel + ΣDGtor) + a2 ln N + a3 ln Σ_i exp(lnFD_i) + a4.
+- The energy is ΔG_conf plus the full contact energy, instead of the reduced model's area and charge terms.
+- The compaction enters as the log of a sum over residues. The thesis uses the mean of −ln F_D.
+
+**Deviation:** large, in two of the three regressors. The R engine's per
+residue lnFD is the thesis's quantity: its mean reproduces annex 3 for 1UBQ
+(§5). Deciding which formulation to refit is D069.
+
+**Data:**
+
+- Annex 3: 45 two-state and 34 multi-state proteins.
+- Annex 4: 17 proteins.
+- Both list observed ln k_f, so the refit is possible with any formulation.
+
+### 3.10 Decoy discrimination function (eq. 37, thesis 3.4)
+
+**Thesis:**
+
+- ΔG_scr = ΔG_w + ω_H ΔG_cp, reusing ω_H from eq. 1. It is not fitted separately.
+- It is validated by the RMSD of the lowest-scoring model in CD-6 and CD-7 (Table 3.5).
+
+**R engine:** DGscr = DGwat + dgscr_pack DGpack.
+
+**Deviation:** eq. 37 does not carry ω_S on ΔG_w. With eq. 1 refitted,
+`dgscr_pack` is either w1 (literal eq. 37) or w1 / w2 (eq. 1 divided by ω_S,
+which keeps the ratio of the two terms). This choice is D070.
+
+### 3.11 Not used for fitting
+
+None of the following fits a constant of the R engine:
+
+- CD-8: CASP-ROLL dynamic sampling, 21 targets.
+- CD-9: 874 proteins, used for the PCA of the descriptors.
+- CD-10 and CD-11: N-glycosylation segments.
+
+## 4. Datasets
+
+### 4.1 Sources and what was fetched
+
+| Set | Size | Used for | Source in the thesis | Fetched |
+|---|---|---|---|---|
+| CD-1 | 1151 | eq. 11 | PISCES-like selection: monomers, 50–1000 residues, ≤ 2.0 Å, ≤ 30 % identity (annex 2) | 1151 X-ray entries, all single-chain |
+| CD-2 | 30 | eq. 1, 12–16, 17 | ΔG_f at Maxwell et al. standard conditions (annexes 6–8) | 27 PDB entries for 30 rows (3 entries split into domains) |
+| CD-3 | 63 | external, eq. 1 and 17 | ProTherm, near-standard conditions (annex 10) | 63 |
+| CD-4 | 79 | eq. 36 | Ouyang and Liang 2008 (annex 3) | 74 PDB entries for 79 rows |
+| CD-5 | 17 | external, eq. 36 | KineticDB (annex 4) | 17 |
+| CD-6 | 7440 decoys, 62 proteins | eq. 37 check | ROSETTA (Tsai et al. 2003) | Rosetta all-atom decoy set (Das et al. 2007), Zenodo doi:10.5281/zenodo.48780, CC0: 100 low-score plus 20 first decoys per protein for 62 proteins, which is 7440 |
+| CD-7 | 24706 decoys, 56 proteins | eq. 37 check | I-TASSER decoy set II (Zhang and Zhang 2010) | Zhang lab decoy set II: 56 proteins, with natives |
+
+Structures come from RCSB, unchanged and compressed (`structures/raw/`, 74
+MB):
+
+- 1298 entries cover the 1340 rows;
+- all are current;
+- all are in PDB format;
+- `structures/manifest.csv` records their SHA-256.
+
+The decoys take about 520 MB (`structures/decoys/`) and are not unpacked.
+These folders are git-ignored. The scripts fetch them again.
+
+### 4.2 Matching rows to chains
+
+`check-structures.R` matches each row to one chain (`structures/entries.csv`).
+It drops residues that have no Cα, because the distance terms need one per
+residue, and writes chain files to `structures/chains/`.
+
+Status of the rows:
+
+| Status | CD-1 | CD-2 | CD-3 | CD-4 | CD-5 |
+|---|---|---|---|---|---|
+| ok: one chain matches the thesis length within ±2 | 1151 | 18 | 59 | 67 | 16 |
+| length: differs by more than 2 | 0 | 5 | 4 | 3 | 0 |
+| first chain: chain chosen without a length match | 0 | 1 | 0 | 1 | 0 |
+| segment: a domain or fragment of the chain, range not given | 0 | 6 | 0 | 8 | 1 |
+
+**Segments** (D068). The thesis gives the length of these rows, not their
+residue range:
+
+- 1DIV_N and 1DIV_C (56 and 92 or 93 residues of 149);
+- 1FNF_9 and 1FNF_10 (fibronectin repeats 9 and 10 of a 7–10 fragment, residues 1142–1509);
+- 1PHP_N and 1PHP_C (175 and 219 of 394);
+- 1PGB_AB and 1PGB_B (56 and 16 residues: a β-hairpin peptide);
+- 1RLQ_A (the SH3 domain is chain C of the file).
+
+Ranges can be proposed from the domain boundaries, for example 1PHP 1–175 and
+176–394, or 1DIV 1–56 for its N-terminal domain. The user must confirm them.
+
+For the CD-2 rows, the annexes also allow a check. Since ΔG_conf, ΔG_tor and
+ΔG_LJ are reproduced exactly on whole chains (§5), the window of the stated
+length whose terms match annexes 6 and 7 identifies the range the thesis
+used. The CD-4 domains can be checked the same way against −ln F_D in annex
+3.
+
+**Lengths:**
+
+- In CD-4, 1FMK (57 of 437 residues: an SH3 domain), 1PIN (32 of 153: the WW domain) and 2PTL (62 of 78) are also domains of the deposited chain.
+- 1HNG (95 of 175) is the first domain of rat CD2.
+- The rest differ by 3–6 residues. These are not a problem: the thesis's
+  values are reproduced on the deposited chain (§5), so its length is that
+  of the construct. Examples are 1AEY 58/62, 1SHG 57/62, 1RIS 97/101, 1FKF 107/110, 1SCE 97/113 (chain C has 111), and in CD-3 1LVE, 1MAX, 1TGN and 2IMM, which are longer by 3–6.
+- 1LMB (λ repressor) uses chain 3 (87 residues for 80).
+
+**Modified residues:**
+
+- 235 rows carry modified amino acids as HETATM records: 227 in CD-1, 6 in CD-3, 1 each in CD-4 and CD-5.
+- 189 of them are selenomethionine (MSE). The others are PCA, MLY, CSO, SEP, OCS and a few more.
+- The R engine reads ATOM records only, so these residues are gaps in the chain.
+- Converting MSE to MET, and the common modifications to their parent residue, keeps the chain whole. This is D072.
+
+**Other properties:**
+
+- Five rows (four in CD-1, one in CD-4) have one or two residues without a Cα.
+- 74 rows of CD-2 to CD-5 are NMR ensembles. The first model is used, as the reader does.
+
+### 4.3 Defects of the printed tables
+
+These defects are kept as printed in the CSV files and recorded in the
+README:
+
+- **Annex 3:** for the last seven rows (2CI2 to 3CHY), the predicted and leave-one-out columns are shifted up by one row. The observed ln k_f and the terms are correct.
+- **Annex 6:** the unscaled VdW column is inconsistent with its fitted column (ratios 22–29 instead of 63.981). The torsion and electrostatic columns scale exactly. The GROMOS column itself is usable.
+- **Annex 6:** the PDF layout separates the PDB IDs from their rows. The IDs follow the order of annex 7.
+- **Annex 8:** the predicted ΔG_f does not follow from the published β1–β3. A regression on the annex gives about 0.00135, 0.394 and −0.0256, with residuals up to 3 kJ/mol. This is not needed for the refit.
+- **Annex 3:** the ln(1/F_D − 1) of eq. 36 versus −ln F_D in the table (§3.9).
+
+## 5. Reproduction with the R engine (constants at 1, no fit)
+
+The R engine was run on the chain files with every fitted constant at its
+current value (1, intercepts 0), and its terms were compared with the
+annexes. The comparisons reproduce existing quantities; nothing is fitted.
+
+Columns of the table:
+
+- **n**: number of proteins compared.
+- **r**: Pearson correlation.
+- **ratio**: the median of annex value / R engine value. It is 1 when the
+  R engine reproduces the annex quantity, or the published constant when the
+  annex column is scaled.
+- **largest deviation**: the largest relative deviation of a single ratio
+  from that median.
+
+CD-2 rows (24 of 30; the six domain rows of 1DIV, 1FNF and 1PHP wait for
+D068):
+
+| R engine term | Annex column | n | r | ratio | largest deviation |
+|---|---|---|---|---|---|
+| DGconf | 7, ΔG_conf | 24 | 0.998 | 1.000 | 9 % (1LMB), else ≤ 6 % |
+| ΣDGtor | 6, unscaled torsion | 24 | 0.998 | 1.000 | 8 % (1LMB) |
+| ΣDGel | 6, unscaled electrostatics | 24 | 0.9995 | 1.005 | 9 % |
+| ΣDGLJ | 6, fitted VdW | 24 | 0.999 | 63.98 (k_LJ) | 7 % (1LMB) |
+| ΣDGtor | 6, GROMOS torsion | 24 | 0.15 | 1.12 | — |
+| ΣDGel | 6, GROMOS electrostatics | 24 | 0.83 | 10.0 | — |
+| ΣDGLJ | 6, GROMOS VdW | 24 | 0.956 | 63.6 | — |
+| DGHBd | 7, ΔG_HBd | 24 | 0.62 | 2.34 | ratio 1.4–6.3 |
+| ΣDA | 8, ΔA | 24 | 0.976 | 0.588 | 19 % |
+| Σ_{np+arm} DAnp | 7, ΔG_w | 24 | 0.993 | — | — |
+| ΣDGw (kw = 1) | 7, ΔG_w | 24 | 0.77 | — | — |
+
+CD-4 (67 of 79 rows; the rest are segments or domains):
+
+| R engine term | Annex column | n | r | ratio | largest deviation |
+|---|---|---|---|---|---|
+| mean lnFD | 3, −ln F_D × 100 | 67 | −0.954 | −100.0 | 63 rows within 3 %; the four others are 1HNG, 1PIN and 2PTL (domains) and 1BRS (another chain) |
+
+CD-1 (1151 proteins):
+
+| R engine term | Annex column | n | r | Within 0.5 % | Within 2 % |
+|---|---|---|---|---|---|
+| DGconf | 2, ΔG_conf | 1151 | 0.9994 | 858 | 1066 |
+
+On CD-1, the proteins without modified residues reproduce better than those
+with them: 736 of 924 within 0.5 %, against 122 of 227. The remaining
+deviations are consistent with modified residues dropped from the chains
+(D072) and with entries re-refined since the thesis.
+
+**What this shows:**
+
+- The R engine computes the thesis's quantities for ΔG_conf, the unscaled
+  ΔG_tor, ΔG_el and ΔG_LJ, and F_D. They are computed on the deposited
+  chains, including the rows whose thesis length differs from the deposited
+  one: 1AEY, 1FKF, 1RIS and 1SHG reproduce to 1.000. The thesis's lengths
+  are those of the construct, not of the resolved chain. For 1UBQ:
+  - DGconf 356.03, as annex 7 (356.03);
+  - ΣDGtor −47.21, as the unscaled column of annex 6 (−47.21);
+  - ΣDGel −68.69, against −68.74;
+  - ΣDGLJ × 63.981 = −1478.3, against −1478.36;
+  - mean lnFD −0.01597, which annex 3 lists as 1.60.
+- Refitting annex 6 through the origin gives back the published k_tor 1.219
+  and k_el 7.608. The torsion fit, however, rests on the six domain rows,
+  which have the largest energies: without them, R falls from 0.64 to 0.17
+  and the slope from 1.219 to 0.98. A refit of `ktor` against these 30
+  values is poorly determined (D073).
+- **ΔG_HBd is not reproduced.** The R engine counts 1.4 to 6.3 times fewer
+  unbalanced groups than annex 7 (1UBQ: 64.4 against 298.74 kJ/mol), with r
+  = 0.62. Section 3.6 lists the counting differences; the burial threshold
+  and the surface algorithm are the likely main causes.
+- **ΔA follows a different scale.** The R engine's |ΔA| is about 0.59 of the
+  thesis's, because its unfolded areas are smaller than the AAD-max of Table
+  3.1. This changes the scale of `knp`, not the feasibility of the fit.
+- **ΔG_w:** annex 7's ΔG_w correlates with the R engine's area term (r =
+  0.993) and, more loosely, with its water term (r = 0.77). Both regressors
+  of eq. 11 are therefore present and informative.
+
+The full set of R engine terms for every chain is
+`data-raw/fitting/structures/r-engine-terms.csv`, written by
+`check-structures.R`.
+
+## 6. Force-field targets
+
+The thesis took its force-field targets from GROMOS96 43B1 energies computed
+in Swiss-PdbViewer. These are available as annex 6, but:
+
+- they cover only CD-2 (30 proteins);
+- the hydrogens, protonation states and minimization used are not stated.
+
+Two ways of fitting `klj`, `kel` and `ktor` are possible:
+
+1. Fit to the printed GROMOS columns of annex 6. This repeats the thesis's fit exactly, and is limited to its 30 proteins and to its unstated preparation.
+2. Recompute the targets with a documented force-field evaluation (GROMOS or another) on a larger set, for example CD-2 plus CD-3. The procedure becomes reproducible, but the scale changes with the force field.
+
+This is D073. Option 1 is the minimum: its data are complete.
+
+## 7. Decisions for the user
+
+Numbered after the last settled decision (D067):
+
+- **D068 — segment ranges:** the residue ranges of 1DIV_N/C, 1FNF_9/10, 1PHP_N/C, 1PGB_AB/B and 1RLQ_A, and of the CD-4 domains 1FMK, 1PIN, 1HNG and 2PTL. Alternatively, leave those rows out (14 of CD-2 to CD-5).
+- **D069 — ln(kf) formulation:** keep the R engine's formula (help) and refit it, or change it to the thesis model (ΔG_s from the reduced terms, the mean of −ln F_D). The second needs ΔA and ΣCqq̄ in the function, and changes the descriptor.
+- **D070 — `dgscr_pack`:** w1 (eq. 37 literally) or w1 / w2, or tuned on the decoys.
+- **D071 — `dgfold_w3`:** keep an intercept (help) or fit through the origin (thesis).
+- **D072 — modified residues:** convert MSE and other modified residues to their parent amino acid in the fitting copies, or drop the 235 rows.
+- **D073 — force-field targets:** annex 6 as printed, or recomputed (§6).
+
+## 8. R engine issues found
+
+**Alternate locations:** `pdc_pdb_atoms` (R/core-pdb.R) keeps, for each
+residue, the alternate location of the residue's first atom. When that atom
+(usually N) has none and later atoms have A and B, all the alternate atoms
+of the residue are dropped. Sometimes that includes the Cα, which then turns
+the residue's distance terms into NA.
+
+- Among the 1297 chains of CD-1 to CD-5, 356 have such residues. In 195 of
+  them DGconf is NA; in the others side-chain atoms are missing from the
+  areas.
+- The fitting scripts work around it: the chain files keep the first
+  alternate location of every atom and blank the column.
+- The reader should keep the first alternate location of each atom, as its
+  comment says. That fix belongs on dev.
+
+**ln(kf) on chains with missing Cα atoms:** `pdc_protein_functions`
+(R/r-energy.R) tests `if (energy > 0 && fd > 0)`. When a distance term is NA,
+the test errors ("missing value where TRUE/FALSE needed") instead of
+returning NA.
+
+The fitting scripts leave ln(kf) out and drop residues without a Cα. The
+function needs an NA guard, which should be fixed separately, on dev.

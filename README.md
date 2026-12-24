@@ -110,7 +110,8 @@ read, written and converted to `.idl` with `pdc_project_read()`,
   ProtDCal; `docs/ARCHITECTURE.md`: the two-engine layout and its costs;
   `docs/TESTING.md`: the test suite and its baseline;
   `docs/NATIVE_CONTRACT.md`: the observed behaviour of the ProtDCal JAR that
-  the JAR wrapper relies on.
+  the JAR wrapper relies on; `docs/FITTING_FEASIBILITY.md`: the data and plan
+  for refitting the R engine's fitted constants (`data-raw/fitting/`).
 
 ## JAR engine and wrapper
 
