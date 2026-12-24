@@ -19,7 +19,7 @@ write_constants <- function(lines) {
 test_that("the constants file is read when the package loads and every constant has a unit and a source", {
   table <- pdc_constants()
   expect_true(file.exists(attr(table, "file")))
-  expect_identical(attr(table, "version"), "3")
+  expect_identical(attr(table, "version"), "4")
   expect_identical(attr(table, "sha256"), digest::digest(attr(table, "file"), algo = "sha256", file = TRUE))
   expect_true(all(nzchar(table$source)))
   expect_false(anyDuplicated(table$constant) > 0)
@@ -77,7 +77,7 @@ test_that("editing the constants file changes the values: refitted constants nee
   lines <- constants_text()
   lines <- set_constant(lines, "kw", 2)
   lines <- set_constant(lines, "ktor", 2)
-  lines <- sub("^version: 3$", "version: 4", lines)
+  lines <- sub("^version: 4$", "version: 5", lines)
   refit <- write_constants(lines)
   on.exit(pdc_load_constants(), add = TRUE)
   pdc_load_constants(refit)
@@ -88,7 +88,7 @@ test_that("editing the constants file changes the values: refitted constants nee
   expect_identical(after[["A_NO_PRT_N1"]], before[["A_NO_PRT_N1"]])
   # The result records which constants it was calculated with.
   expect_identical(attr(result, "engine")$constants,
-                   list(version = "4", sha256 = digest::digest(refit, algo = "sha256", file = TRUE)))
+                   list(version = "5", sha256 = digest::digest(refit, algo = "sha256", file = TRUE)))
   pdc_load_constants()
-  expect_identical(attr(pdc_calculate(path, "A_NO_PRT_N1"), "engine")$constants$version, "3")
+  expect_identical(attr(pdc_calculate(path, "A_NO_PRT_N1"), "engine")$constants$version, "4")
 })

@@ -106,9 +106,20 @@ md_table(data.frame(
 A residue is its heavy atoms plus one amide hydrogen. The hydrogen is
 placed as in ProtDCal, by superposing a template of N, C$\alpha$, C and H
 on the residue: on its N and C$\alpha$ and the C of the previous residue,
-or on its own N, C$\alpha$ and C at the start of a chain and after a gap.
+or on its own N, C$\alpha$ and C at the start of a chain.
 The template puts H 1.01 Å from N, in the plane of the peptide bond, at
 120° from C$\alpha$, within 0.04 Å of the hydrogens of NMR structures.
+After a gap (residues missing from the file, or a broken chain) the previous
+C is unknown, and so is the plane of the peptide bond: the hydrogen can lie
+anywhere on a cone about the N–C$\alpha$ bond. It is placed as in a chain,
+on a virtual previous C at the backbone angle
+$\phi = `r num(pdc_constant("hydrogen_bond", "gap_phi"))`$° (`hydrogen_bond/gap_phi`),
+the angle that puts the hydrogens of the residues of the example structures
+closest to their place (`data-raw/amide-gap-phi.R`). On the NMR structures,
+with residues removed to make gaps, the hydrogen points a median 30° from the
+real one, whatever the size of the gap; a template fitted on the residue's
+own atoms points about 60° away. Only the residue after the gap is
+concerned.
 Proline has no N-H and gets no hydrogen, and neither does a residue that
 lacks one of the three atoms; the other residues are not affected. Hydrogens
 in the file are left out, so that structures with and without hydrogens give
@@ -279,8 +290,9 @@ polar part.
   every grid box, so that atom buries nothing: areas are 6-10 % too large,
   and they change when the structure is moved.
 - *Hydrogens.* The engine places the amide hydrogens with the same
-  template, but also on prolines and across gaps (on the C of the residue
-  before the gap); it keeps the hydrogens of the file, and adds none at all
+  template, but also on prolines and across gaps, on the C of the residue
+  before the gap however far it is (a median 45-63° from the real hydrogen
+  for 1 to 10 missing residues); it keeps the hydrogens of the file, and adds none at all
   when a backbone atom is missing anywhere in the structure.
 :::
 

@@ -110,7 +110,7 @@ column as a custom property to the R engine.
 |---|---|---|---|
 | `A`, and everything built on areas | every atom buries its neighbours | the first atom of every 9.4 Å grid box buries nothing: areas 6-10 % too large, changing when the structure is moved | D038 |
 | `DA`, `DAnp`, `INT`, `SUP`, `wSp`, `W(F)`, `Gw(F)`, `DGw`, `Gs(U)`, `DGs` and the functions | unfolded areas of maximum exposure (the residue between its flanking peptide units), never exceeded by a folded residue | a table of undocumented origin, 57-84 % of the R engine's, exceeded by folded residues | D066 |
-| areas, `HBd`, `wDHBd` | ProtDCal's amide-hydrogen template fitted to each residue: none for proline or for a residue without the atoms of the fit, which leaves the others unchanged; after a gap, the template of a chain start; hydrogens of the file left out | the same template, but for prolines too and across gaps; hydrogens of the file kept; no hydrogen at all if any residue lacks a backbone atom | D056 |
+| areas, `HBd`, `wDHBd` | ProtDCal's amide-hydrogen template fitted to each residue: none for proline or for a residue without the atoms of the fit, which leaves the others unchanged; after a gap, a virtual previous C at the backbone angle $\phi = `r num(pdc_constant("hydrogen_bond", "gap_phi"))`$° (`hydrogen_bond/gap_phi`); hydrogens of the file left out | the same template, but for prolines too and across gaps (on the C before the gap, however far); hydrogens of the file kept; no hydrogen at all if any residue lacks a backbone atom | D056 |
 | `wDHBd`, `DGHBd` | every hydrogen bond of a residue searched | the search stops at the first bond of either kind | D048 |
 | `W(F)`, `Gw(F)`, `DGw` | neighbours within `dHSG` | `dHSG` ignored, always 9.4 Å | D061 |
 

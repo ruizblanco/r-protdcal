@@ -133,8 +133,11 @@ pdc_residue_unfolded <- function(protein, table = NULL, part = "total") {
 
 # Amide hydrogens (D056): ProtDCal's template of N, CA, C and H superposed on
 # each residue. A residue bonded to the previous one is fitted on its N and
-# CA and the previous C (template_internal); the first residue of a chain
-# and a residue after a gap on its own N, CA and C (template_chain_start).
+# CA and the previous C (template_internal); the first residue of a chain on
+# its own N, CA and C (template_chain_start). After a gap the previous C is
+# unknown, and with it the direction of the hydrogen about N-CA: the residue
+# is fitted like a bonded one on a virtual previous C at the backbone angle
+# phi of hydrogen_bond/gap_phi (pdc_virtual_previous_c()).
 # The fit is the least-squares rotation of the template, centred with atomic
 # masses (template_mass), and the hydrogen is set from N. The four template
 # atoms lie in one plane, so the rotation is that of the plane of the three
@@ -148,11 +151,18 @@ pdc_amide_hydrogens <- function(protein) {
     bb <- protein$structure$backbone
     n <- nrow(bb$N)
     internal <- pdc_residue_ends(protein)$previous
+    chain <- protein$chain[seq_len(n)]
+    start <- c(TRUE, chain[-1L] != chain[-n])
+    gap <- !internal & !start
     third <- bb$C
     third[internal, ] <- bb$C[which(internal) - 1L, , drop = FALSE]
+    if (any(gap)) {
+      third[gap, ] <- pdc_virtual_previous_c(bb$N[gap, , drop = FALSE], bb$CA[gap, , drop = FALSE], bb$C[gap, , drop = FALSE],
+                                             pdc_constant("hydrogen_bond", "gap_phi"))
+    }
     h <- matrix(NA_real_, n, 3L)
     for (kind in c("internal", "chain_start")) {
-      at <- if (kind == "internal") internal else !internal
+      at <- if (kind == "internal") !start else start
       if (!any(at)) next
       h[at, ] <- pdc_fit_amide_template(bb$N[at, , drop = FALSE], bb$CA[at, , drop = FALSE], third[at, , drop = FALSE],
                                         pdc_constant("hydrogen_bond", paste0("template_", kind)))
@@ -160,6 +170,25 @@ pdc_amide_hydrogens <- function(protein) {
     ok <- stats::complete.cases(h) & protein$residues[seq_len(n)] != "P"
     list(xyz = h[ok, , drop = FALSE], residue = which(ok))
   })
+}
+
+# A virtual previous C for the rows of N, CA and C: at the C-N bond length
+# and C-N-CA angle of template_internal, and at the backbone angle phi
+# (C(i-1)-N-CA-C, IUPAC sign as in pdc_backbone_dihedrals()) of `phi`
+# degrees. Missing or collinear atoms give NA.
+pdc_virtual_previous_c <- function(N, CA, C, phi) {
+  t3 <- matrix(pdc_constant("hydrogen_bond", "template_internal"), 4L, 3L, byrow = TRUE)
+  bond <- t3[3L, ] - t3[1L, ]
+  ref <- t3[2L, ] - t3[1L, ]
+  len <- sqrt(sum(bond^2))
+  theta <- acos(sum(bond * ref) / (len * sqrt(sum(ref^2))))
+  unit <- function(v) v / sqrt(rowSums(v^2))
+  a <- unit(N - CA)
+  v <- C - CA
+  p <- unit(v - rowSums(v * a) * a)
+  q <- cbind(a[, 2] * p[, 3] - a[, 3] * p[, 2], a[, 3] * p[, 1] - a[, 1] * p[, 3], a[, 1] * p[, 2] - a[, 2] * p[, 1])
+  w <- phi * pi / 180
+  N + len * (-cos(theta) * a + sin(theta) * (cos(w) * p + sin(w) * q))
 }
 
 # Hydrogens of a planar template (`template`: x, y, z of N, CA, C and H)

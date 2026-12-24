@@ -5,10 +5,10 @@
 On the isolated Windows environment (R 4.4.3, the Conda OpenJDK 8 runtime, and the locally supplied ProtDCal 4.5 JAR), the complete suite of branch `feature/native-r-engine` (both engines) last reported:
 
 - **30 files, 230 test blocks**
-- **6,632 passing expectations**
+- **6,637 passing expectations**
 - **0 failures, warnings, or skips** (native integration required)
 - Native test files run in parts, the others in one batch (`bash .local/suite.sh`)
-- `R CMD check --no-manual`: 0 errors, 0 warnings, 1 NOTE (license stub); inside the check 6,611 expectations pass and 2 are skipped (the example structures are not part of the built package)
+- `R CMD check --no-manual`: 0 errors, 0 warnings, 1 NOTE (license stub); inside the check 6,616 expectations pass and 2 are skipped (the example structures are not part of the built package)
 
 `dev` alone (checkpoint C04) reported 157 blocks and 5,691 expectations.
 

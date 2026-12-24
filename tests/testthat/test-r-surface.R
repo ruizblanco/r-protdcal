@@ -289,15 +289,31 @@ test_that("amide hydrogens: ProtDCal's template fitted residue by residue (D056)
     writeLines(x, file)
     pdc_read_pdb(file)[[1L]]
   }
-  # A gap: residue 31 follows 29 and is fitted on its own N, CA and C; the
+  # A gap: residue 31 follows 29. Its hydrogen is fitted like a bonded one,
+  # on a virtual previous C at phi = gap_phi: the template's N-H, in the plane
+  # of N, CA and that C, so that H-N-CA-C is gap_phi + 180 degrees. The
   # others keep their hydrogens.
   gap <- write_pdb(lines[!grepl("^ATOM.{18}  30 ", lines)])
   hg <- pdc_amide_hydrogens(gap)
   at <- which(gap$structure$residue_number == 31L)
-  first <- pdc_fit_amide_template(gap$structure$backbone$N[at, , drop = FALSE], gap$structure$backbone$CA[at, , drop = FALSE],
-                                  gap$structure$backbone$C[at, , drop = FALSE],
-                                  pdc_constant("hydrogen_bond", "template_chain_start"))
-  expect_equal(hg$xyz[match(at, hg$residue), ], as.vector(first), tolerance = 1e-12)
+  gb <- lapply(gap$structure$backbone, function(m) m[at, , drop = FALSE])
+  phi0 <- pdc_constant("hydrogen_bond", "gap_phi")
+  virtual <- pdc_virtual_previous_c(gb$N, gb$CA, gb$C, phi0)
+  expect_equal(unname(pdc_pdb_dihedral(virtual, gb$N, gb$CA, gb$C)), phi0, tolerance = 1e-10)
+  t <- matrix(pdc_constant("hydrogen_bond", "template_internal"), 4L, byrow = TRUE)
+  expect_equal(sqrt(sum((virtual - gb$N)^2)), sqrt(sum((t[3L, ] - t[1L, ])^2)), tolerance = 1e-12)
+  ha <- matrix(hg$xyz[match(at, hg$residue), ], 1L)
+  expect_equal(sqrt(sum((ha - gb$N)^2)), sqrt(sum((t[4L, ] - t[1L, ])^2)), tolerance = 1e-12)
+  expect_equal(unname(pdc_pdb_dihedral(ha, gb$N, gb$CA, gb$C) - phi0) %% 360, 180, tolerance = 1e-10)
+  expect_equal(as.vector(ha), as.vector(pdc_fit_amide_template(gb$N, gb$CA, virtual, as.vector(t(t)))), tolerance = 1e-12)
+  # A second chain starts with the template of a chain start, not a gap.
+  chained <- lines
+  b <- which(grepl("^ATOM", chained))
+  b <- b[as.integer(substr(chained[b], 23, 26)) >= 31L]
+  substr(chained[b], 22, 22) <- "B"
+  hb <- pdc_amide_hydrogens(write_pdb(chained[!grepl("^ATOM.{18}  30 ", chained)]))
+  start <- pdc_fit_amide_template(gb$N, gb$CA, gb$C, pdc_constant("hydrogen_bond", "template_chain_start"))
+  expect_equal(hb$xyz[match(at, hb$residue), ], as.vector(start), tolerance = 1e-12)
   keep <- gap$structure$residue_number[hg$residue] %in% c(1:29, 32:76)
   expect_equal(hg$xyz[keep, ], h$xyz[match(gap$structure$residue_number[hg$residue[keep]], h$residue), ], tolerance = 1e-12)
   # A residue without CA gets no hydrogen; the others are unaffected.

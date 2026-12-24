@@ -76,7 +76,7 @@ composite <- list(
   list("`DGw`", "SM-1", "$k_w$ (`Gw(F)` − `Gw(U)`)", "`Gw(F)`, `Gw(U)`", "water/kw",
        c("thermodynamics/RT", "water/count", "water/unfolded_window", "water/surface_fraction", "surface/*", "unfolded_state/*")),
   list("`wDHBd`", "SM-3", "unpaired buried backbone N-H and O", "`HBd` bonds, atom areas",
-       "surface/buried_area", c("hydrogen_bond/template_internal", "hydrogen_bond/template_chain_start", "hydrogen_bond/template_mass", "hydrogen_bond/max_h_o", "hydrogen_bond/min_angle", "surface/*")),
+       "surface/buried_area", c("hydrogen_bond/template_internal", "hydrogen_bond/template_chain_start", "hydrogen_bond/gap_phi", "hydrogen_bond/template_mass", "hydrogen_bond/max_h_o", "hydrogen_bond/min_angle", "surface/*")),
   list("`DGHBd`", "SM-5", "$c_N n_N + c_O n_O$", "unpaired groups of `wDHBd`",
        c("hydrogen_bond/energy_n", "hydrogen_bond/energy_o"), c("surface/buried_area", "hydrogen_bond/*", "surface/*")),
   list("`DGconf`", "SM-5", "$\\sum$ `DGc(F)` = $k_{conf} \\Delta N$", "`DGc(F)`", character(), "conformation/*"),

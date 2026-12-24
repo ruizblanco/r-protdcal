@@ -92,7 +92,7 @@ A project, its file in either dialect and its IDL give identical values
 
 Every fixed constant (radii, probe, tessellation, hydrogen-bond geometry and
 energies, unfolded areas, energy constants, contact windows, the weights of
-the project functions) is in `inst/constants/r-engine.yml` (version 3). The
+the project functions) is in `inst/constants/r-engine.yml` (version 4). The
 constants that ProtDCal fitted to experimental data are 1 (factors) and 0
 (intercepts), with the published values in their sources: they were fitted
 to ProtDCal's own versions of the terms. A refit needs only a new version of
