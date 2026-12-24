@@ -30,15 +30,18 @@ pdc_parallel_map <- function(chunks, proteins, engine, job, workers, cluster) {
   path <- getNamespaceInfo("protdcal", "path")
   dev <- isNamespaceLoaded("pkgload") && pkgload::is_dev_package("protdcal")
   # Worker functions get the global environment: a closure over this frame
-  # would send every protein with every task.
-  setup <- function(path, dev) {
+  # would send every protein with every task. Workers search the libraries of
+  # this session first (a library added with .libPaths() is not inherited by
+  # a new R process); paths that do not exist on a worker are dropped.
+  setup <- function(path, dev, libraries) {
+    .libPaths(unique(c(libraries, .libPaths())))
     if (dev) pkgload::load_all(path, quiet = TRUE, export_all = FALSE, helpers = FALSE, attach_testthat = FALSE)
     else loadNamespace("protdcal")
     NULL
   }
   task <- function(part, engine, job) utils::getFromNamespace("pdc_plugin_run", "protdcal")(engine, job, part)
   environment(setup) <- environment(task) <- globalenv()
-  parallel::clusterCall(cluster, setup, path, dev)
+  parallel::clusterCall(cluster, setup, path, dev, .libPaths())
   parallel::clusterApply(cluster, lapply(chunks, function(chunk) proteins[chunk]), task, engine = engine, job = job)
 }
 

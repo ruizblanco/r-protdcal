@@ -402,3 +402,12 @@ test_that("parallel workers give exactly the serial result", {
   expect_identical(attr(serial, "engine")$constants, pdc_constants_provenance())
   expect_identical(attr(serial, "engine")$engine, "r")
 })
+
+test_that("parallel workers search the libraries of the session first", {
+  library <- withr::local_tempdir()
+  cluster <- parallel::makePSOCKcluster(1L)
+  on.exit(parallel::stopCluster(cluster), add = TRUE)
+  withr::with_libpaths(library, action = "prefix",
+                       expect_equal(pdc_calculate(c(p = "ACDEFGHIK"), "Mw_NO_PRT_N1", cluster = cluster)$Mw_NO_PRT_N1, 1000))
+  expect_identical(parallel::clusterEvalQ(cluster, .libPaths()[1L])[[1L]], normalizePath(library, "/"))
+})
