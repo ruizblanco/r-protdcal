@@ -25,7 +25,8 @@ pdc_constants(section = NULL)
 \item{jar}{Path of \file{ProtDCal.jar}, or an engine from
   \code{\link{pdc_engine}}. By default the JAR of the companion package
   \pkg{protdcaljar}, which distributes ProtDCal 4.5; install it with
-  \code{pak::pak("ruizblanco/protdcaljar")}. \code{engine = "jar"} in
+  \code{remotes::install_github("ruizblanco/protdcaljar")} (or
+  \code{pak::pak("ruizblanco/protdcaljar")}). \code{engine = "jar"} in
   \code{\link{pdc_calculate}} is the same as \code{pdc_engine_jar()}.}
 \item{java}{Java executable; by default the one found by
   \code{\link{pdc_doctor}}.}

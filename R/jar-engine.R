@@ -20,7 +20,9 @@ pdc_engine <- function(jar = NULL) {
 pdc_bundled_jar <- function(path = system.file("java", "ProtDCal.jar", package = "protdcaljar")) {
   if (!nzchar(path)) {
     pdc_abort(paste("ProtDCal is not installed. Install the companion package with",
-                    "pak::pak(\"ruizblanco/protdcaljar\"), or give the path of ProtDCal.jar."),
+                    "remotes::install_github(\"ruizblanco/protdcaljar\") (or",
+                    "pak::pak(\"ruizblanco/protdcaljar\")), or give the path of ProtDCal.jar.",
+                    "The R engine, pdc_engine_r(), needs neither ProtDCal nor Java."),
               class = "protdcal_missing_engine")
   }
   normalizePath(path, winslash = "/")

@@ -15,13 +15,39 @@ pdc_residues(x)
 
 ## Installation
 
+protdcal installs from GitHub. Choose one of two installations.
+
+**R engine only.** The package alone computes every descriptor with the R
+engine. It needs neither Java nor the ProtDCal program, and does not
+install them.
+
 ```r
-# install.packages("pak")
-pak::pak("ruizblanco/r-protdcal")     # the package and its R engine
-pak::pak("ruizblanco/protdcaljar")    # ProtDCal 4.5, only for the legacy engine
+install.packages("remotes")
+remotes::install_github("ruizblanco/r-protdcal")
 ```
 
-The legacy engine also needs Java 8 or later.
+**Both engines.** To also reproduce feature sets computed with ProtDCal 4,
+add the legacy engine: install the companion package
+[protdcaljar](https://github.com/ruizblanco/protdcaljar), which contains
+ProtDCal 4.5, and Java 8 or later.
+
+```r
+install.packages("remotes")
+remotes::install_github("ruizblanco/r-protdcal")
+remotes::install_github("ruizblanco/protdcaljar")
+```
+
+protdcal finds Java on the system path; otherwise give its location with
+`pdc_engine_jar(java = "path/to/java")`. `pdc_doctor(pdc_engine())` checks
+the legacy engine: the program, its libraries and the Java version.
+protdcaljar can be added to an R-only installation at any time, and
+removed again; the R engine does not change.
+
+`pak::pak()` takes the same names (`pak::pak("ruizblanco/r-protdcal")`,
+`pak::pak("ruizblanco/protdcaljar")`) on macOS and Linux, and on Windows
+with [Rtools](https://cran.r-project.org/bin/windows/Rtools/) installed.
+Without Rtools, pak refuses on Windows to install packages from GitHub,
+even packages without compiled code such as these two; use remotes.
 
 ## Two engines, one interface
 
