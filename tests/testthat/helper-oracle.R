@@ -5,10 +5,17 @@
 # extraction scripts in data-raw/. It is test and development tooling only:
 # the native engine never needs Java.
 #
-# Requires PROTDCAL_TEST_JAR and PROTDCAL_TEST_JAVA. Not part of the package API.
+# Requires PROTDCAL_TEST_JAVA, and PROTDCAL_TEST_JAR or the companion package
+# protdcaljar. Not part of the package API.
+
+# PROTDCAL_TEST_JAR, else the JAR of the companion package protdcaljar.
+oracle_jar <- function() {
+  jar <- Sys.getenv("PROTDCAL_TEST_JAR", unset = "")
+  if (nzchar(jar)) jar else system.file("java", "ProtDCal.jar", package = "protdcaljar")
+}
 
 oracle_available <- function() {
-  jar <- Sys.getenv("PROTDCAL_TEST_JAR", unset = "")
+  jar <- oracle_jar()
   java <- Sys.getenv("PROTDCAL_TEST_JAVA", unset = "")
   nzchar(jar) && nzchar(java) && file.exists(jar) && file.exists(java)
 }
@@ -21,7 +28,7 @@ oracle_env <- function() {
     if (exists("skip", mode = "function")) skip("Reference engine not configured")
     stop("Reference engine not configured")
   }
-  list(jar = normalizePath(Sys.getenv("PROTDCAL_TEST_JAR"), winslash = "/"),
+  list(jar = normalizePath(oracle_jar(), winslash = "/"),
        java = normalizePath(Sys.getenv("PROTDCAL_TEST_JAVA"), winslash = "/"))
 }
 

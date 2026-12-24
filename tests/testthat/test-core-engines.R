@@ -22,7 +22,15 @@ register_test_engine <- function(run = NULL) {
 test_that("the front end resolves engines and keeps the order of proteins and columns", {
   expect_s3_class(pdc_as_engine("r"), "pdc_engine_r")
   expect_s3_class(pdc_as_engine("R"), "pdc_engine_r")
-  expect_error(pdc_as_engine("jar"), "needs its file", class = "protdcal_invalid_argument")
+  local({
+    local_mocked_bindings(pdc_bundled_jar = function(...) "/opt/protdcaljar/java/ProtDCal.jar")
+    jar <- pdc_as_engine("jar")
+    expect_s3_class(jar, "pdc_engine_jar")
+    expect_match(jar$jar, "protdcaljar/java/ProtDCal.jar$")
+    expect_match(pdc_engine()$jar, "protdcaljar/java/ProtDCal.jar$")
+    expect_match(pdc_engine_jar(timeout = 5L)$jar, "protdcaljar/java/ProtDCal.jar$")
+  })
+  expect_error(pdc_bundled_jar(""), "pak::pak\\(\"ruizblanco/protdcaljar\"\\)", class = "protdcal_missing_engine")
   expect_error(pdc_as_engine(42), "must be", class = "protdcal_invalid_argument")
   expect_s3_class(pdc_as_engine(pdc_engine("ProtDCal.jar")), "pdc_engine_jar")
   expect_output(print(pdc_engine_r()), "constants from r-engine.yml")

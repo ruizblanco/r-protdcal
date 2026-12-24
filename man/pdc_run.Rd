@@ -7,7 +7,7 @@ Runs one isolated ProtDCal calculation on protein sequences and returns the
 table only if it is complete and exactly the one requested.
 }
 \usage{
-pdc_run(sequences, tags = NULL, project = NULL, engine, java = NULL,
+pdc_run(sequences, tags = NULL, project = NULL, engine = pdc_engine(), java = NULL,
         decimals = 3, geometric_zero = 0, harmonic_zero = 0,
         properties = list(), groups = list(), sentinel = "preserve",
         timeout = 600, memory_mb = 1024)
@@ -23,7 +23,8 @@ pdc_run(sequences, tags = NULL, project = NULL, engine, java = NULL,
   \code{modifier} (\code{"NO"} or \code{"ES"}; default \code{"NO"}) and
   \code{bins}, the bin count of \code{MI}, \code{SI} and \code{TI} (default
   50). Custom properties are listed after built-in indices.}
-\item{engine}{A \code{\link{pdc_engine}} object.}
+\item{engine}{A \code{\link{pdc_engine}} object; by default ProtDCal 4.5 from
+  the companion package \pkg{protdcaljar}.}
 \item{java}{Optional Java executable; by default \code{java} on the
   \code{PATH}.}
 \item{decimals}{Decimals of the output, 0 to 15, or -1 for unrounded values.}
@@ -127,7 +128,7 @@ and messages in its field \code{run}, together with one of:
 \code{\link{pdc_catalog}}}
 \examples{
 \dontrun{
-engine <- pdc_engine("path/to/ProtDCal.jar")
+engine <- pdc_engine()   # or pdc_engine("path/to/ProtDCal.jar")
 sequences <- c(protein1 = "ACDEFGHIK", protein2 = "MKWVTF")
 
 # Exact descriptors

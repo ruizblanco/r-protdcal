@@ -4,8 +4,14 @@
 # forever, so this bound is what keeps the suite from hanging.
 native_timeout_seconds <- 120
 
-native_environment <- function() {
+# The JAR under test: PROTDCAL_TEST_JAR, else the one of the companion package.
+native_jar_path <- function() {
   jar <- Sys.getenv("PROTDCAL_TEST_JAR", unset = "")
+  if (nzchar(jar)) jar else system.file("java", "ProtDCal.jar", package = "protdcaljar")
+}
+
+native_environment <- function() {
+  jar <- native_jar_path()
   java <- Sys.getenv("PROTDCAL_TEST_JAVA", unset = "")
   required <- identical(tolower(Sys.getenv("PROTDCAL_TEST_REQUIRED", "false")), "true")
   if (!nzchar(jar) || !nzchar(java)) {
@@ -26,7 +32,8 @@ stage_native_fixture <- function(env) {
   }
   resources <- c("parameter.cfg", "groups.gdm", "PropertyIndices.idx")
   source_root <- dirname(env$jar)
-  for (relative in c(basename(env$jar), report$manifest$classpath, resources)) {
+  classpath <- report$manifest$classpath[file.exists(file.path(source_root, report$manifest$classpath))]
+  for (relative in c(basename(env$jar), classpath, resources)) {
     source <- if (identical(relative, basename(env$jar))) env$jar else file.path(source_root, relative)
     target <- file.path(root, relative)
     dir.create(dirname(target), recursive = TRUE, showWarnings = FALSE)
@@ -135,7 +142,9 @@ native_workspace <- function(env, fasta = NULL, idl = NULL, files = list(), reso
   dir.create(root)
   for (dir in c("input", "projects", "idl", "out")) dir.create(file.path(root, dir))
   source_root <- dirname(env$jar)
-  engine_files <- c(basename(env$jar), report$manifest$classpath,
+  # Libraries of the graphical interface may be absent (pdc_jar_gui_libraries).
+  classpath <- report$manifest$classpath[file.exists(file.path(source_root, report$manifest$classpath))]
+  engine_files <- c(basename(env$jar), classpath,
                     if (resources) c("parameter.cfg", "groups.gdm", "PropertyIndices.idx"))
   for (relative in engine_files) {
     source <- if (identical(relative, basename(env$jar))) env$jar else file.path(source_root, relative)

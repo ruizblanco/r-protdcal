@@ -4,11 +4,12 @@
 
 On the isolated Windows environment (R 4.4.3, the Conda OpenJDK 8 runtime, and the locally supplied ProtDCal 4.5 JAR), the complete suite of branch `feature/native-r-engine` (both engines) last reported:
 
-- **30 files, 231 test blocks**
-- **6,660 passing expectations**
+- **30 files, 232 test blocks**
+- **6,673 passing expectations**
 - **0 failures, warnings, or skips** (native integration required)
 - Native test files run in parts, the others in one batch (`bash .local/suite.sh`)
-- `R CMD check --no-manual`: Status OK (0 errors, 0 warnings, 0 notes); inside the check 6,639 expectations pass and 2 are skipped (the example structures are not part of the built package)
+- With the JAR of the companion package protdcaljar instead of the full distribution (`PROTDCAL_TEST_JAR` unset) the same suite passes; only the test that compares the two layouts is skipped
+- `R CMD check --no-manual`: Status OK (0 errors, 0 warnings, 0 notes); inside the check 6,652 expectations pass and 2 are skipped (the example structures are not part of the built package)
 
 `dev` alone (checkpoint C04) reported 157 blocks and 5,691 expectations.
 
@@ -49,7 +50,7 @@ Fixtures in `tests/testthat/fixtures/` are small synthetic inputs and output exa
 
 Run unit tests in the `protdcal-dev` environment. To require the real engine tests (recommended for local release checkpoints and engine-enabled CI), set:
 
-- `PROTDCAL_TEST_JAR` to the external `ProtDCal.jar` path
+- `PROTDCAL_TEST_JAR` to the `ProtDCal.jar` path; without it the JAR of the companion package protdcaljar is used, if installed
 - `PROTDCAL_TEST_JAVA` to the Java executable path
 - `PROTDCAL_TEST_REQUIRED=true`
 

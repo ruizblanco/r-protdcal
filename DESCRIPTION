@@ -14,7 +14,8 @@ Description: Calculates the protein descriptors of ProtDCal (Ruiz-Blanco et
     weighted three-dimensional indices, accepts custom residue properties and
     groups, returns residue-level values on request and runs samples in
     parallel. The legacy engine runs the original ProtDCal 4.5 Java program,
-    supplied separately, and reproduces the values of ProtDCal 4. Project
+    distributed in the companion package 'protdcaljar', and reproduces the
+    values of ProtDCal 4. Project
     files (.proj) describe combinatorial explorations of descriptors and
     descriptor lists (.idl) fix an exact feature set for inference.
 License: MIT + file LICENSE
@@ -30,12 +31,15 @@ Imports:
     yaml
 Suggests:
     pkgload,
+    protdcaljar,
     testthat (>= 3.0.0),
     withr,
     zip
 Config/testthat/edition: 3
 Config/testthat/parallel: true
-SystemRequirements: Java 8 or later and the ProtDCal 4.5 JAR, only for the
-    legacy engine (pdc_engine_jar()); the R engine needs neither.
+SystemRequirements: Java 8 or later, only for the legacy engine
+    (pdc_engine_jar()), which runs ProtDCal 4.5 from the companion package
+    'protdcaljar'; the R engine needs neither.
+Remotes: ruizblanco/protdcaljar
 URL: https://github.com/ruizblanco/r-protdcal
 BugReports: https://github.com/ruizblanco/r-protdcal/issues

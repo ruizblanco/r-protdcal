@@ -22,8 +22,13 @@ objects are marked as not verified for execution. An IDL file does not record
 all parameters or resources needed for inference. Sequence descriptors are
 calculated with \code{\link{pdc_run}}.
 
-\code{pdc_doctor()} reads and fingerprints the JAR, manifest class-path files,
-and expected resources, and probes the Java version. Passing those diagnostics
+\code{pdc_engine(jar = NULL)} describes a ProtDCal installation; by default
+the one of the companion package \pkg{protdcaljar}, which distributes the
+JAR, the two libraries that command-line runs load (CDK and JAMA) and the
+resource files. \code{pdc_doctor()} reads and fingerprints the JAR, manifest
+class-path files and expected resources, and probes the Java version. The
+eight libraries of the manifest that serve only the graphical interface may
+be absent. Passing those diagnostics
 does not validate the engine or its numerical results. The JAR is never run by
 the diagnostic.
 

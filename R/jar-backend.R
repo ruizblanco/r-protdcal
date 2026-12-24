@@ -10,7 +10,7 @@
 # returned as NA.
 
 # The JAR engine (help: pdc_engine). `decimals = -1` asks for unrounded values.
-pdc_engine_jar <- function(jar, java = NULL, decimals = -1L, timeout = 600L, memory_mb = 1024L) {
+pdc_engine_jar <- function(jar = NULL, java = NULL, decimals = -1L, timeout = 600L, memory_mb = 1024L) {
   engine <- if (inherits(jar, "protdcal_engine")) jar else pdc_engine(jar)
   if (!is.null(java)) pdc_require_scalar_character(java, "java")
   structure(list(jar = engine$jar, java = java, decimals = pdc_plan_integer(decimals, "decimals", -1L, 15L),

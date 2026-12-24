@@ -266,7 +266,7 @@ Recommendations:
 
 - **R-1** Keep the plugin interface small (four generics). Engine-specific
   options belong in the engine constructor (`pdc_engine_r()`,
-  `pdc_engine_jar(jar, java, decimals, timeout, memory_mb)`), never in
+  `pdc_engine_jar(jar = NULL, java, decimals, timeout, memory_mb)`, the JAR by default from the companion package protdcaljar), never in
   `pdc_calculate()`.
 - **R-2** Every result and every frozen feature set records its engine; replay
   with another engine is refused.

@@ -36,17 +36,14 @@ pdc_plugin_describe <- function(engine, job, runs) UseMethod("pdc_plugin_describ
 pdc_plugin_chunks.pdc_engine <- function(engine, workers, proteins) workers
 pdc_plugin_describe.pdc_engine <- function(engine, job, runs) list(engine = class(engine)[[1L]])
 
-# An engine object from what the user gave: an engine, "r", or the JAR
-# description of pdc_engine().
+# An engine object from what the user gave: an engine, "r", "jar" (the JAR of
+# the companion package protdcaljar), or the JAR description of pdc_engine().
 pdc_as_engine <- function(engine) {
   if (inherits(engine, "pdc_engine")) return(engine)
   if (inherits(engine, "protdcal_engine")) return(pdc_engine_jar(engine$jar))
   if (is.character(engine) && length(engine) == 1L && tolower(engine) == "r") return(pdc_engine_r())
-  if (is.character(engine) && length(engine) == 1L && tolower(engine) == "jar") {
-    pdc_abort("The JAR engine needs its file: engine = pdc_engine_jar(\"path/to/ProtDCal.jar\").",
-              class = "protdcal_invalid_argument", argument = "engine")
-  }
-  pdc_abort("`engine` must be pdc_engine_r(), pdc_engine_jar(jar) or \"r\".", class = "protdcal_invalid_argument",
+  if (is.character(engine) && length(engine) == 1L && tolower(engine) == "jar") return(pdc_engine_jar())
+  pdc_abort("`engine` must be pdc_engine_r(), pdc_engine_jar(), \"r\" or \"jar\".", class = "protdcal_invalid_argument",
             argument = "engine")
 }
 

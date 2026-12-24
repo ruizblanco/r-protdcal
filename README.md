@@ -8,10 +8,20 @@ Development is in progress.
 seqs <- c(protein1 = "ACDEFGHIK", protein2 = "MKTAYIAKQR")
 pdc_calculate(seqs, c("Mw_NO_PRT_N1", "HP_AC2_NPR_Ar"))            # R engine
 pdc_calculate("structures/", project = "exploration.proj", workers = 4)
-pdc_calculate(seqs, "Mw_NO_PRT_N1", engine = pdc_engine_jar("path/to/ProtDCal.jar"))
+pdc_calculate(seqs, "Mw_NO_PRT_N1", engine = pdc_engine_jar())    # legacy engine
 x <- pdc_calculate(seqs, "HP_AC2_PRT_N1", residues = TRUE)            # with residue values
 pdc_residues(x)
 ```
+
+## Installation
+
+```r
+# install.packages("pak")
+pak::pak("ruizblanco/r-protdcal")     # the package and its R engine
+pak::pak("ruizblanco/protdcaljar")    # ProtDCal 4.5, only for the legacy engine
+```
+
+The legacy engine also needs Java 8 or later.
 
 ## Two engines, one interface
 
@@ -24,7 +34,9 @@ pdc_residues(x)
   the documented quantity, so some values differ from ProtDCal 4 by design.
   Undefined values are `NA`.
 - **JAR engine** (`pdc_engine_jar()`, the legacy engine): the original
-  ProtDCal 4.5 program run through the package's JAR wrapper, to reproduce
+  ProtDCal 4.5 program, distributed in the companion package
+  [protdcaljar](https://github.com/ruizblanco/protdcaljar), run through the
+  package's JAR wrapper, to reproduce
   feature sets computed with ProtDCal 4. Sequences only, and only
   descriptors whose JAR output has been characterized; values are never
   changed.
@@ -58,7 +70,7 @@ read, written and converted to `.idl` with `pdc_project_read()`,
 The JAR wrapper can also be used directly:
 
 ```r
-engine <- pdc_engine("path/to/ProtDCal.jar")
+engine <- pdc_engine()      # ProtDCal 4.5 from protdcaljar; or pdc_engine("path/to/ProtDCal.jar")
 result <- pdc_run(c(protein1 = "ACDEFGHIK"), tags = "Mw_NO_PRT_N1", engine = engine)
 result$data
 result$residues
@@ -78,14 +90,16 @@ SHA-256 fingerprints and the Java version. It does not execute the JAR, and
 a successful diagnostic does not establish numerical correctness.
 
 The JAR engine needs only these files of the ProtDCal 4.5 distribution, in
-its layout: `ProtDCal.jar`, the ten JARs of `lib/` named in its manifest
-(the wrapper refuses to run if one is missing), and `parameter.cfg`,
+its layout: `ProtDCal.jar`, the two libraries that command-line runs load
+(`lib/cdk-1-5-10.jar` and `lib/Jama-1.0.2.jar`), and `parameter.cfg`,
 `groups.gdm` and `PropertyIndices.idx`, which `pdc_doctor()` checks (each run
-generates its own copies). The example structures of
-`Datasets/Pdb_Protein_Format` are used by tests and benchmarks, and
-`Help/pages` by the documentation; the rest of the distribution is not
-needed. ProtDCal and the reference articles are not bundled in the R
-package.
+generates its own copies). The other eight libraries named in the JAR's
+manifest serve only the graphical interface; the results are byte-identical
+without them, and they are fingerprinted when present. The companion package
+protdcaljar ships exactly these six files. For development, the full
+distribution in `ProtDCal_v4.5/` (git-ignored) also provides the example
+structures of `Datasets/Pdb_Protein_Format`, used by tests and benchmarks,
+and `Help/pages`, used by the documentation.
 
 ## Development
 
@@ -95,7 +109,8 @@ The test suite includes synthetic FASTA calculations with the real JAR in
 both project and IDL modes. Each test copies the engine and its declared
 dependencies into a disposable workspace; the original installation is never
 used as a working directory. Set `PROTDCAL_TEST_JAR` to the JAR and
-`PROTDCAL_TEST_JAVA` to a Java executable to enable these tests, and
+`PROTDCAL_TEST_JAVA` to a Java executable to enable these tests (without
+`PROTDCAL_TEST_JAR` the JAR of protdcaljar is used, if installed), and
 `PROTDCAL_TEST_REQUIRED=true` in engine-enabled CI to fail instead of
 skipping when either is missing. These tests validate the exercised build
 and fixtures, not every descriptor or platform; `docs/TESTING.md` gives the
@@ -112,7 +127,8 @@ The package is released under the MIT license (`LICENSE.md`), copyright
 Bruno Ruiz-Blanco, with the agreement of all authors of ProtDCal. The MIT
 license covers the whole package: the R engine, the JAR wrapper, the
 residue tables and the documentation. The package's R dependencies are
-distributed under licenses compatible with it (MIT, BSD, GPL). The ProtDCal
-4.5 distribution used by the JAR engine is not part of the package: it is
-obtained separately, and its bundled Java libraries (among them CDK,
-JFreeChart and JCommon, under the LGPL) keep their own licenses.
+distributed under licenses compatible with it (MIT, BSD, GPL). ProtDCal 4.5,
+used by the JAR engine, is distributed in the companion package protdcaljar,
+also under the MIT license; the two Java libraries it ships keep their own
+licenses (CDK under the LGPL, with the libraries it bundles; JAMA in the
+public domain).

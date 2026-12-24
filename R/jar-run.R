@@ -221,7 +221,7 @@ pdc_run_request <- function(tags, project) {
 #'
 #' The help page is maintained by hand in man/pdc_run.Rd.
 #' @export
-pdc_run <- function(sequences, tags = NULL, project = NULL, engine, java = NULL, decimals = 3,
+pdc_run <- function(sequences, tags = NULL, project = NULL, engine = pdc_engine(), java = NULL, decimals = 3,
                     geometric_zero = 0, harmonic_zero = 0, properties = list(), groups = list(),
                     sentinel = "preserve", timeout = 600, memory_mb = 1024) {
   if (is.character(properties)) properties <- pdc_jar_properties(pdc_read_properties(properties))

@@ -44,7 +44,10 @@ Two engines behind one front end, `pdc_calculate()`:
   `utils`, `parallel`), sequences and structures, weighted 3D indices,
   project functions.
 - **JAR engine** (`pdc_engine_jar()`): `dev`'s wrapper of the ProtDCal 4.5
-  JAR, kept as the legacy engine to reproduce ProtDCal 4 feature sets.
+  JAR, kept as the legacy engine to reproduce ProtDCal 4 feature sets. The
+  JAR, the two libraries command-line runs load (CDK, JAMA) and the resource
+  files are distributed in the companion package protdcaljar, found by
+  default.
   Sequences only, and only descriptors whose JAR output has been
   characterized; it never changes a value.
 
@@ -69,7 +72,7 @@ Two engines behind one front end, `pdc_calculate()`:
   one column per `INDEX_MODIFIER` of the request; the R engine applies the
   modifier, the JAR engine returns ProtDCal 4.5's residue table (unmodified
   values, `INDEX_NO`).
-- `pdc_engine_r()`, `pdc_engine_jar(jar, java, decimals = -1, timeout, memory_mb)`, `pdc_constants(section)`.
+- `pdc_engine_r()`, `pdc_engine_jar(jar = NULL, java, decimals = -1, timeout, memory_mb)`, `pdc_constants(section)`.
 - `pdc_catalog_r(type)`, `pdc_parse_descriptors()`, `pdc_read_fasta()`, `pdc_read_pdb()`, `pdc_trivial_columns()`.
 - `pdc_read_properties(path)`: custom residue properties from delimited files (one line per residue or per property, as ProtDCal's `PropertyIndices.idx`); every `properties` argument also takes the paths directly.
 - Projects: `pdc_project()`, `pdc_project_template()`, `pdc_project_read()`, `pdc_project_write()`, `pdc_project_descriptors()`, `pdc_project_summary()`; IDL: `pdc_project_to_idl()`, `pdc_idl_read()`, `pdc_idl_write()`.

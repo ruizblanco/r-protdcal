@@ -525,12 +525,19 @@ test_that("project mode: infrastructure failures all exit 0 and may leave no tab
   expect_identical(result$stderr, "")
   expect_true(file.exists(file.path(nested, "p", "p_Prot.txt")))
   unlink(ws$root, recursive = TRUE)
-  # Omitting -p/-o starts the GUI path (headless here) yet still exits 0.
+  # Omitting -p/-o starts the GUI path. With the GUI libraries it fails headless
+  # yet still exits 0; without them (the layout of protdcaljar) it stops at the
+  # missing help system with status 1. The wrapper always gives -p or -o.
   ws <- fresh()
   result <- native_exec(ws, character())
-  expect_identical(result$status, 0L)
   expect_match(result$stdout, "Starting GUI mode", fixed = TRUE)
-  expect_match(result$stderr, "HeadlessException", fixed = TRUE)
+  if (file.exists(file.path(dirname(env$jar), "lib", "jh.jar"))) {
+    expect_identical(result$status, 0L)
+    expect_match(result$stderr, "HeadlessException", fixed = TRUE)
+  } else {
+    expect_identical(result$status, 1L)
+    expect_match(result$stderr, "NoClassDefFoundError: javax/help/HelpSetException", fixed = TRUE)
+  }
   unlink(ws$root, recursive = TRUE)
 })
 

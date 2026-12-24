@@ -16,14 +16,17 @@ legacy engine, to reproduce feature sets computed with ProtDCal 4.
 \usage{
 pdc_engine_r()
 
-pdc_engine_jar(jar, java = NULL, decimals = -1L, timeout = 600L,
+pdc_engine_jar(jar = NULL, java = NULL, decimals = -1L, timeout = 600L,
                memory_mb = 1024L)
 
 pdc_constants(section = NULL)
 }
 \arguments{
 \item{jar}{Path of \file{ProtDCal.jar}, or an engine from
-  \code{\link{pdc_engine}}.}
+  \code{\link{pdc_engine}}. By default the JAR of the companion package
+  \pkg{protdcaljar}, which distributes ProtDCal 4.5; install it with
+  \code{pak::pak("ruizblanco/protdcaljar")}. \code{engine = "jar"} in
+  \code{\link{pdc_calculate}} is the same as \code{pdc_engine_jar()}.}
 \item{java}{Java executable; by default the one found by
   \code{\link{pdc_doctor}}.}
 \item{decimals}{Decimals written by the JAR; -1 for unrounded values.}
@@ -90,7 +93,7 @@ pdc_engine_r()
 pdc_constants("functions")
 seqs <- c(p1 = "MKTAYIAKQRQISFVKSHFSRQ")
 \dontrun{
-jar <- pdc_engine_jar("ProtDCal.jar")
+jar <- pdc_engine_jar()   # ProtDCal 4.5 from the package protdcaljar
 pdc_calculate(seqs, c("Mw_NO_PRT_N1", "HP_NO_NPR_Ar"), engine = jar)
 }
 }

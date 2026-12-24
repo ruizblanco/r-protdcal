@@ -1,17 +1,37 @@
-#' Describe an external ProtDCal installation
+#' Describe a ProtDCal installation
 #'
 #' This constructor records a path but does not execute or validate the JAR.
 #' Run [pdc_doctor()] for read-only diagnostics. Engine compatibility and
 #' descriptor correctness are not established by either function.
-#' @param jar Path to an externally installed `ProtDCal.jar`.
+#' @param jar Path to `ProtDCal.jar`; by default the one of the companion
+#'   package protdcaljar.
 #' @return An object of class `protdcal_engine`.
 #' @export
-pdc_engine <- function(jar) {
+pdc_engine <- function(jar = NULL) {
+  if (is.null(jar)) jar <- pdc_bundled_jar()
   pdc_require_scalar_character(jar, "jar")
   jar <- normalizePath(jar, winslash = "/", mustWork = FALSE)
   structure(list(jar = jar, exists = file.exists(jar) && !dir.exists(jar)),
             class = "protdcal_engine")
 }
+
+# ProtDCal is distributed in the companion package protdcaljar: the JAR, the
+# two libraries command-line runs load, and the resource files.
+pdc_bundled_jar <- function(path = system.file("java", "ProtDCal.jar", package = "protdcaljar")) {
+  if (!nzchar(path)) {
+    pdc_abort(paste("ProtDCal is not installed. Install the companion package with",
+                    "pak::pak(\"ruizblanco/protdcaljar\"), or give the path of ProtDCal.jar."),
+              class = "protdcal_missing_engine")
+  }
+  normalizePath(path, winslash = "/")
+}
+
+# Libraries named in the manifest of ProtDCal 4.5 that serve only its
+# graphical interface (help system, charts, look and feel). Command-line runs
+# never load them: the tables are byte-identical without them, so they may be
+# absent. When present they are fingerprinted like the others.
+pdc_jar_gui_libraries <- c("lib/jcommon-1.0.15.jar", "lib/jfreechart-1.0.12.jar", "lib/jh.jar", "lib/jhall.jar",
+                           "lib/jhbasic.jar", "lib/jsearch.jar", "lib/liquidlnf.jar", "lib/AbsoluteLayout.jar")
 
 pdc_sha256 <- function(path) {
   digest::digest(path, algo = "sha256", file = TRUE, serialize = FALSE)
@@ -69,9 +89,10 @@ pdc_java_probe <- function(java, timeout) {
                 timeout = timeout / 1000, windows_hide_window = TRUE, cleanup_tree = TRUE)
 }
 
-#' Diagnose an external ProtDCal installation
+#' Diagnose a ProtDCal installation
 #'
-#' Reads and hashes the JAR, its relative manifest class-path entries, and three
+#' Reads and hashes the JAR, its relative manifest class-path entries (those of
+#' the graphical interface may be absent), and three
 #' configuration resources beside it, and runs only `java -version`. Does not
 #' execute the JAR or modify the installation. `available` means these checks
 #' passed, not that the engine is compatible or its results are correct. Review
@@ -132,6 +153,8 @@ pdc_doctor <- function(engine, java = NULL, timeout = 10000) {
         }
         if (!startsWith(resolved, prefix)) {
           add_check(paste0("classpath:", entry), "error", "Resolved path leaves engine directory")
+        } else if (entry %in% pdc_jar_gui_libraries && !file.exists(dependency)) {
+          add_check(paste0("classpath:", entry), "ok", "Absent; used only by the graphical interface")
         } else {
           fingerprint(paste0("classpath:", entry), dependency)
         }

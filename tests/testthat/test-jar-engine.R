@@ -194,7 +194,7 @@ test_that("doctor validates malformed inputs before probing", {
 })
 
 test_that("installed external engine and real Java can be diagnosed", {
-  jar <- Sys.getenv("PROTDCAL_TEST_JAR", unset = "")
+  jar <- native_jar_path()
   java <- Sys.getenv("PROTDCAL_TEST_JAVA", unset = "")
   skip_if(!nzchar(jar) || !nzchar(java), "External ProtDCal and Java test paths are not configured")
   expect_true(file.exists(jar))
@@ -205,6 +205,39 @@ test_that("installed external engine and real Java can be diagnosed", {
   expect_identical(report$engine_compatibility, "unverified")
   expect_true(length(report$manifest$classpath) > 0L)
   expect_true(all(grepl("^[0-9a-f]{64}$", report$files$sha256)))
+})
+
+test_that("the JAR runs with only the libraries command-line runs load", {
+  env <- native_environment()
+  full <- dirname(env$jar)
+  if (!all(file.exists(file.path(full, pdc_jar_gui_libraries)))) skip("The full ProtDCal distribution is not configured")
+  # The layout of the companion package protdcaljar: the JAR, CDK, JAMA and
+  # the three resource files.
+  slim <- file.path(withr::local_tempdir(), "protdcal")
+  dir.create(file.path(slim, "lib"), recursive = TRUE)
+  needed <- c("ProtDCal.jar", "lib/cdk-1-5-10.jar", "lib/Jama-1.0.2.jar", "parameter.cfg", "groups.gdm",
+              "PropertyIndices.idx")
+  expect_true(all(file.copy(file.path(full, needed), file.path(slim, needed))))
+  report <- pdc_doctor(pdc_engine(file.path(slim, "ProtDCal.jar")), java = env$java)
+  expect_true(report$available, info = paste(report$checks$detail[report$checks$status != "ok"], collapse = "; "))
+  gui <- report$checks[report$checks$check %in% paste0("classpath:", pdc_jar_gui_libraries), ]
+  expect_identical(nrow(gui), 8L)
+  expect_true(all(gui$detail == "Absent; used only by the graphical interface"))
+  expect_setequal(report$files$role, c("jar", "classpath:lib/cdk-1-5-10.jar", "classpath:lib/Jama-1.0.2.jar",
+                                       paste0("resource:", c("parameter.cfg", "groups.gdm", "PropertyIndices.idx"))))
+
+  seqs <- c(p1 = "MKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQ", p2 = "GSKDEWRTAL")
+  tags <- c("Mw_NO_PRT_N1", "HP_ES_NPR_Ar", "Gw(U)_NO_PRT_V", "Z1_ES_ARM_MX", "ISA_NO_PLR_G")
+  a <- pdc_run(seqs, tags, engine = pdc_engine(env$jar), java = env$java, decimals = -1)
+  b <- pdc_run(seqs, tags, engine = pdc_engine(file.path(slim, "ProtDCal.jar")), java = env$java, decimals = -1)
+  expect_identical(b$raw_tokens, a$raw_tokens)
+  expect_identical(b$residues, a$residues)
+
+  # A library that command-line runs need may not be missing.
+  file.remove(file.path(slim, "lib", "cdk-1-5-10.jar"))
+  report <- pdc_doctor(pdc_engine(file.path(slim, "ProtDCal.jar")), java = env$java)
+  expect_false(report$available)
+  expect_true(any(report$checks$check == "classpath:lib/cdk-1-5-10.jar" & report$checks$status == "error"))
 })
 
 test_that("the Java probe converts its millisecond timeout to processx seconds", {

@@ -52,7 +52,8 @@ pdc_read_pdb(paths)
   (and added constants 0) until refitted, so they are sums of their terms
   (\code{\link{pdc_constants}}).}
 \item{engine}{The calculation engine: \code{pdc_engine_r()} (the default,
-  or \code{"r"}) or \code{pdc_engine_jar(jar)}; an engine description from
+  or \code{"r"}) or \code{pdc_engine_jar()} (or \code{"jar"}: ProtDCal 4.5
+  from the companion package \pkg{protdcaljar}); an engine description from
   \code{\link{pdc_engine}} is taken as the JAR engine. See
   \code{\link{pdc_engine_r}}.}
 \item{properties}{Custom residue properties: a named list of 20 finite
@@ -158,7 +159,7 @@ pdc_calculate(seqs, "Mw_NO_tail_N1", groups = list(tail = c(18, 25)))
 x <- pdc_calculate(seqs, c("HP_NO_PRT_N1", "HP_AC2_PRT_N1"), residues = TRUE)
 head(pdc_residues(x))
 \dontrun{
-pdc_calculate(seqs, "Mw_NO_PRT_N1", engine = pdc_engine_jar("ProtDCal.jar"),
+pdc_calculate(seqs, "Mw_NO_PRT_N1", engine = pdc_engine_jar(),
               workers = 2)
 }
 }
