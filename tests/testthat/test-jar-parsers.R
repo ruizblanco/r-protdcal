@@ -163,8 +163,8 @@ test_that("project values and 3D modification operators are checked", {
 test_that("public IDL entry points accept only forms the characterized engine honours", {
   path <- tempfile(fileext = ".idl")
   on.exit(unlink(path), add = TRUE)
-  groups <- pdc_catalog("group")$id
-  indices <- pdc_catalog("index")
+  groups <- pdc_registry("group")$id
+  indices <- pdc_registry("index")
   indices <- indices$id[indices$category == "sequence"]
   # Every index-first tag with a complete invariant is accepted; the same tag in
   # group-first order is rejected even though pdc_parse_tag() can parse it.
@@ -211,7 +211,7 @@ test_that("configuration files beginning with a byte order mark are rejected", {
 test_that("no weighted 3D form enters a project or an IDL list, for any index and weight", {
   weights <- c("Mw", "HP", "IP", "ECI", "L1-9", "Z1", "Z2", "Z3", "ISA", "Xi", "NumAtoms", "DHf", "Ap", "TopDist", "Psi", "Phi",
                "None", "custom", "")
-  indices <- pdc_catalog("index")
+  indices <- pdc_registry("index")
   indices <- indices$id[indices$category == "topographic_contact"]
   expect_length(indices, 18L)
   base <- readLines(test_path("fixtures", "minimal.proj"), warn = FALSE)

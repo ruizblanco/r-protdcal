@@ -1,5 +1,4 @@
 \name{protdcal-api}
-\alias{pdc_catalog}
 \alias{pdc_doctor}
 \alias{pdc_engine}
 \alias{pdc_parameters}
@@ -12,12 +11,12 @@
 \alias{read_pdc_protein_output}
 \title{ProtDCal specification and configuration interfaces}
 \description{
-Experimental helpers for inspecting a preliminary ProtDCal catalog, describing
-configurations, and parsing a limited subset of native project and IDL files.
+Helpers of the JAR engine: describing a ProtDCal installation and
+configurations, and parsing the native project and IDL files it runs.
 }
 \details{
-The catalog records identifiers found in v4 documentation and examples; it is
-not an exhaustive, runtime-verified capability registry. Parsed IDL and project
+The identifiers, and what each engine does with them, are listed by
+\code{\link{pdc_catalog}}. Parsed IDL and project
 objects are marked as not verified for execution. An IDL file does not record
 all parameters or resources needed for inference. Sequence descriptors are
 calculated with \code{\link{pdc_run}}.
@@ -44,7 +43,7 @@ It preserves original numerical tokens and a sentinel mask; conversion of
 -9999 to NA is opt-in. Parsing does not establish descriptor safety.
 }
 \value{
-Catalog and tag helpers return data frames. Constructors and readers return
+Tag helpers return data frames. Constructors and readers return
 classed lists; the writer returns the destination path invisibly.
 }
 \seealso{\code{testthat::test_dir}}

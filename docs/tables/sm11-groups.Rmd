@@ -145,7 +145,7 @@ unmodified, over `PRT`, `NPR`, `UFR`, `ALA` and `TRP`, with every invariant:
 set.seed(11)
 seqs <- vapply(1:20, function(i) paste(sample(pdc_aa1, sample(60:200, 1L), TRUE), collapse = ""), "")
 names(seqs) <- sprintf("p%02d", 1:20)
-invariants <- setdiff(pdc_catalog_r("invariant")$id, c("SI", "TI"))
+invariants <- setdiff(pdc_catalog("invariant")$id, c("SI", "TI"))
 project <- pdc_project(c("Mw", "HP", "Gw(U)", "W(U)"), groups = c("PRT", "NPR", "UFR", "ALA", "TRP"),
                        invariants = invariants, modifier = "NO")
 full <- pdc_calculate(seqs, project = project)

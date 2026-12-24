@@ -44,15 +44,16 @@ test_that("malformed or unknown tags are refused with the reason", {
 })
 
 test_that("the catalog lists every family and the residue tables are complete", {
-  index <- pdc_catalog_r("index")
+  index <- pdc_catalog("index")
+  index <- index[index$r, , drop = FALSE]
   expect_identical(as.vector(table(index$family)[c("property", "sequence_thermo", "structure_thermo", "topographic", "contact")]),
                    c(15L, 3L, 10L, 6L, 17L))
   expect_setequal(unique(index$family), c("property", "sequence_thermo", "structure_thermo", "topographic", "contact"))
   expect_false(anyNA(index$description))
   expect_false(anyDuplicated(index$id) > 0)
   expect_true(all(lengths(pdc_residue_properties) == 20L))
-  expect_identical(nrow(pdc_catalog_r("invariant")), 23L)
-  expect_identical(nrow(pdc_catalog_r("group")), 20L + 11L + 1L + 6L)
+  expect_identical(nrow(pdc_catalog("invariant")), 23L)
+  expect_identical(sum(pdc_catalog("group")$r), 20L + 11L + 1L + 6L)
   expect_identical(unname(pdc_constant("water", "count")), c(0, 5, 4, 4, 0, 4, 4, 0, 2, 0, 0, 3, 0, 0, 0, 3, 3, 1, 2, 0))
   expect_equal(pdc_constant("thermodynamics", "RT"), 8.314 * 298.15 / 1000, tolerance = 1e-4)
   # Gs(U) = HP * A^U, with the unfolded areas of D066: those of the chain

@@ -14,7 +14,7 @@ lengths <- pmax(30L, round(stats::rlnorm(n_seq, log(250), 0.5)))
 sequences <- vapply(lengths, function(n) paste(sample(pdc_aa1, n, replace = TRUE), collapse = ""), "")
 names(sequences) <- sprintf("s%05d", seq_len(n_seq))
 
-catalog <- pdc_catalog_r("index")
+catalog <- pdc_catalog("index"); catalog <- catalog[catalog$r, ]
 seq_indices <- catalog$id[!catalog$structure]
 seq_tags <- pdc_project_descriptors(pdc_project(seq_indices, groups = c("PRT", "NPR", "ALR", "UFR", "ALA", "LYS"),
                                                 invariants = c("N1", "N2", "Ar", "V", "MX", "MN", "I50", "MI", "S", "K")))

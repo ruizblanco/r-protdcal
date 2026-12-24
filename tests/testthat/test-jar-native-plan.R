@@ -16,7 +16,7 @@ plan_table <- function(run) {
 
 test_that("IDL and project plans run in isolation and return exactly the planned columns", {
   project <- list(indices = c("HP", "Gw(U)", "z", "Mw"), groups = c("PRT", "ARM", "g1"),
-                  invariants = pdc_catalog("invariant")$id, modifier = "NO", bins = 7)
+                  invariants = pdc_registry("invariant")$id, modifier = "NO", bins = 7)
   custom <- list(properties = list(z = stats::setNames(c(1e-5, -2.5e10, 1 / 3, 4:20), pdc_property_order)),
                  groups = list(g1 = rbind(c(2, 4), c(7, 7))))
   parent <- file.path(tempdir(), "pdc p\u00e1rent \u00f1")
@@ -44,7 +44,7 @@ test_that("IDL and project plans run in isolation and return exactly the planned
 })
 
 test_that("every descriptor the plan accepts is emitted, in order, and nothing else", {
-  catalog <- pdc_catalog()
+  catalog <- pdc_registry()
   ids <- function(type, category) {
     catalog$id[catalog$type == type & catalog$category %in% category & catalog$validation_status != "engine_unavailable"]
   }

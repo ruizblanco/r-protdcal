@@ -130,9 +130,7 @@ pdc_plan_tags <- function(tags, resources) {
   shaped <- grepl("^[!-^`-~]+(_[!-^`-~]+){3}\\z", tags, perl = TRUE, useBytes = TRUE)
   if (!all(shaped)) pdc_refuse_tag(tags[!shaped][[1L]])
   field <- matrix(unlist(strsplit(tags, "_", fixed = TRUE)), nrow = 4L)
-  catalog <- pdc_registry()
-  usable <- catalog[catalog$validation_status != "engine_unavailable", , drop = FALSE]
-  ids <- function(type, category) usable$id[usable$type == type & usable$category %in% category]
+  ids <- pdc_jar_usable_ids
   residue <- field[3L, ] %in% ids("group", "residue")
   builtin <- field[1L, ] %in% ids("index", "sequence")
   plain <- setdiff(ids("invariant", "aggregation"), c("MI", "SI", "TI"))

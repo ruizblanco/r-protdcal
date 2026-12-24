@@ -1,4 +1,4 @@
-pdc_catalog_version <- "0.2.0"
+pdc_catalog_version <- "0.3.0"
 pdc_registry_cache <- new.env(parent = emptyenv())
 pdc_fasta_unavailable_index_group <- data.frame(
   index = "Gw(U)",
@@ -17,7 +17,14 @@ pdc_catalog_rows <- function(type, category, ids, source, policy = "not_applicab
   )
 }
 
-pdc_registry <- function() {
+# The JAR wrapper's evidence per identifier; `type` keeps one catalog part.
+pdc_registry <- function(type = NULL) {
+  if (!is.null(type)) {
+    result <- pdc_registry()
+    result <- result[result$type == type, , drop = FALSE]
+    rownames(result) <- NULL
+    return(result)
+  }
   if (exists("value", envir = pdc_registry_cache, inherits = FALSE)) {
     return(get("value", envir = pdc_registry_cache, inherits = FALSE))
   }
@@ -31,7 +38,7 @@ pdc_registry <- function() {
     pdc_catalog_rows("index", "sequence", c("L1-9", "DHf", "Xi"),
       "v4 example project", "sequence_operator"),
     pdc_catalog_rows("index", "structure", c("DGc(F)", "Gw(F)", "Gs(F)", "W(F)",
-      "DGs", "HBd", "DGel", "DGw", "DGLJ", "DGtor", "A", "DA", "DAnp", "lnfd", "Phi", "Psi"),
+      "DGs", "HBd", "DGel", "DGw", "DGLJ", "DGtor", "A", "DA", "DAnp", "lnFD", "Phi", "Psi"),
       "v4 project help", "no_modification_operator"),
     pdc_catalog_rows("index", "topographic_contact", c("wSp", "wR2", "wDHBd", "wNc", "wFLC", "wNLC", "wCO", "wLCO", "wRWCO", "wCTP", "wCLQ", "wPsiH", "wPsiS", "wPsiI", "wPhiH", "wPhiS", "wPhiI"),
       "v4 project help", "unit_contact_syntax_unverified"),
@@ -66,24 +73,14 @@ pdc_registry <- function() {
   result
 }
 
-#' ProtDCal capability catalog
-#'
-#' Lists identifiers found in the v4 documentation and supplied examples. This
-#' preliminary catalog is not exhaustive and does not establish engine support,
-#' descriptor correctness, or permission to execute a configuration. Custom
-#' groups and properties are not yet modeled.
-#'
-#' @param type Optional registry type: `index`, `group`, `invariant`, `modifier`, or `compatibility`.
-#' @return A data frame of evidence-labeled catalog records.
-#' @export
-pdc_catalog <- function(type = NULL) {
-  if (!is.null(type) && (!is.character(type) || length(type) != 1L ||
-      is.na(type) || !type %in% c("index", "group", "invariant", "modifier", "compatibility"))) {
-    pdc_abort("`type` must be NULL, index, group, invariant, modifier, or compatibility.",
-              class = "protdcal_invalid_argument")
-  }
-  result <- pdc_registry()
-  if (!is.null(type)) result <- result[result$type == type, , drop = FALSE]
-  rownames(result) <- NULL
-  result
+# The JAR engine's allowlist by catalog part: the registry categories it runs
+# for sequence input. Identifiers the characterized JAR does not define
+# (engine_unavailable) are never usable. Some combinations of usable
+# identifiers are still refused (pdc_plan_tags()).
+pdc_jar_allowed_categories <- list(index = "sequence", modifier = c("none", "electrotopological"),
+                                   group = c("residue", "property", "whole_protein"), invariant = "aggregation")
+
+pdc_jar_usable_ids <- function(type, category = pdc_jar_allowed_categories[[type]]) {
+  catalog <- pdc_registry()
+  catalog$id[catalog$type == type & catalog$category %in% category & catalog$validation_status != "engine_unavailable"]
 }

@@ -297,7 +297,7 @@ test_that("short proteins break modifiers differently in IDL and project mode", 
 test_that("project headers replay byte-identically as IDL for every modifier", {
   env <- native_contract_environment()
   spec <- function(id) list(indices = c("Mw", "HP", "Gw(U)", "Gs(U)", "Xi"), groups = c("PRT", "ALA", "ARM"),
-                            invariants = pdc_catalog("invariant")$id, parameters = "4.0,8.0,5.0,9.4,3.0,20,2,3",
+                            invariants = pdc_registry("invariant")$id, parameters = "4.0,8.0,5.0,9.4,3.0,20,2,3",
                             options = sprintf("4,0,0,%d,fasta,true", id))
   projects <- lapply(stats::setNames(-1:4, paste0("w", 0:5)), spec)
   original <- native_batch(env, context_fasta, projects = projects)

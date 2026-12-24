@@ -61,9 +61,9 @@ test_that("native project computes every supported sequence-index by FASTA-group
   env <- native_environment()
   stage <- stage_native_fixture(env)
   on.exit(unlink(stage$root, recursive = TRUE), add = TRUE)
-  index_catalog <- pdc_catalog("index")
+  index_catalog <- pdc_registry("index")
   indices <- index_catalog$id[index_catalog$category == "sequence" & index_catalog$validation_status != "engine_unavailable"]
-  group_catalog <- pdc_catalog("group")
+  group_catalog <- pdc_registry("group")
   groups <- group_catalog$id[!group_catalog$category %in% "structure"]
   blocked <- pdc_fasta_unavailable_index_group
   gw_groups <- setdiff(groups, blocked$group)
@@ -107,9 +107,9 @@ test_that("native project reports documented invariant availability by FASTA gro
   env <- native_environment()
   stage <- stage_native_fixture(env)
   on.exit(unlink(stage$root, recursive = TRUE), add = TRUE)
-  group_catalog <- pdc_catalog("group")
+  group_catalog <- pdc_registry("group")
   groups <- group_catalog$id[!group_catalog$category %in% "structure"]
-  invariants <- pdc_catalog("invariant")$id
+  invariants <- pdc_registry("invariant")$id
   plan <- native_matrix_run(stage, indices = "Mw", name = "group-invariant")
   result <- plan$result
   expect_false(isTRUE(result$timeout))

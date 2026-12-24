@@ -28,7 +28,7 @@ indices <- list(c("DGc(F)", NA), c("A", NA), c("DA", NA), c("DAnp", NA), c("W(F)
                 c("wCTP", "None"), c("wCLQ", "None"), c("wFLC", "None"), c("wNLC", "None"), c("wR2", "None"), c("Mw", NA),
                 c("HP", NA), c("Gw(U)", NA), c("W(U)", NA))
 label <- vapply(indices, function(i) paste0(i[[1L]], if (!is.na(i[[2L]])) paste0("(", i[[2L]], ")") else ""), "")
-catalog <- pdc_catalog_r("index")
+catalog <- pdc_catalog("index"); catalog <- catalog[catalog$r, ]
 ctx <- pdc_context()
 
 read_residue_table <- function(path) {

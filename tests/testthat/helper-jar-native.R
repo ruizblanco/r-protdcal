@@ -71,11 +71,11 @@ native_fixture_run <- function(stage, mode, launch = processx::run) {
 }
 
 native_matrix_run <- function(stage, indices = NULL, groups = NULL, invariants = NULL, name = "matrix") {
-  index_catalog <- pdc_catalog("index")
+  index_catalog <- pdc_registry("index")
   if (is.null(indices)) indices <- index_catalog$id[index_catalog$category == "sequence" & index_catalog$validation_status != "engine_unavailable"]
-  group_catalog <- pdc_catalog("group")
+  group_catalog <- pdc_registry("group")
   if (is.null(groups)) groups <- group_catalog$id[!group_catalog$category %in% "structure"]
-  if (is.null(invariants)) invariants <- pdc_catalog("invariant")$id
+  if (is.null(invariants)) invariants <- pdc_registry("invariant")$id
   source <- readLines(test_path("fixtures", "minimal.proj"), warn = FALSE)
   if (!identical(source[[1L]], "directory:")) stop("Unexpected project fixture format")
   source[[2L]] <- normalizePath(file.path(stage$root, "input"), winslash = "/")

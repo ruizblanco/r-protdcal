@@ -42,8 +42,9 @@ example `HP_AC2_NPR_Ar`:
 
 `HP_AC2_NPR_Ar` is thus the mean, over the non-polar residues, of the
 product of each residue's hydrophobicity with that of the residues two
-positions away. `pdc_catalog_r()` lists every index, modifier, group and
-invariant, and `pdc_parse_descriptors()` splits tags into their parts.
+positions away. `pdc_catalog()` lists every index, modifier, group,
+invariant and weight, with what each engine calculates, and
+`pdc_parse_descriptors()` splits tags into their parts.
 
 ```r
 library(protdcal)

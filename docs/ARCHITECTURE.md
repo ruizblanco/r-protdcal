@@ -189,6 +189,7 @@ reserve 4 GB of heap. R engine workers hold only their chunk and the job.
 | Request: tags or project, custom resources, settings | inside the R engine | `R/core-request.R`, validated once for both |
 | Result | `data.frame` (R) or `protdcal_result` (JAR) | `data.frame` with attribute `engine` from `pdc_calculate()`; `pdc_run()` unchanged |
 | Input | FASTA and PDB readers of the R engine; named vectors in `dev` | `R/core-input.R`, `R/core-pdb.R` for both |
+| Catalog (M2) | `pdc_catalog()` (the JAR's evidence) and `pdc_catalog_r()` (the R engine's grammar) | `pdc_catalog()`: the R engine's grammar with a column per engine; the JAR's evidence per identifier stays in the internal `pdc_registry()`, and the JAR allowlist and the catalog's `jar` column come from one rule (`pdc_jar_usable_ids()`) |
 
 ### 4.2 Still written twice
 
@@ -200,11 +201,10 @@ source, comments included):
 | Custom properties and groups | 54 (`pdc_plan_*`) | 52 (`pdc_check_custom_*`) | the JAR also refuses -9999, overlapping ranges, names that start with `w` or a digit and names equal to any built-in name in any case (all caused by JAR behaviour) |
 | Sequence checks | 19 | 18 | the same rules |
 | Tag parsing | 74 (`pdc_parse_tag`) | 84 (`pdc_parse_descriptors`) | the JAR parser knows the catalog of characterized identifiers (`AC2` is unknown to it); the shared parser knows the whole grammar, weights and structure parts |
-| Catalog | 69 (`pdc_catalog`, `pdc_registry`) | 43 (`pdc_catalog_r`) | the JAR catalog records evidence and validation status per identifier; the shared one records what the R engine calculates |
 | Project and IDL files | 162 (`read_pdc_project`, `read_pdc_idl`, `write_pdc_idl`) | 98 (`pdc_project_read`, `pdc_idl_*`, `pdc_project_write`) plus the expansion and template code | both read the 4.0 format; the shared reader also reads the annotated dialect, weights, functions and custom resources and writes files the JAR runs unchanged |
 | Project expansion | 39 | 17 | the same order (custom properties after built-in indices) |
 | Settings | 7 | 17 | the same ranges for the zero treatments |
-| **Total** | **424** | **329** | |
+| **Total** | **355** | **286** | |
 
 Tests mirror this: the JAR tests of these parts (`test-jar-parsers`,
 `test-jar-tags`, `test-jar-catalog*`) and the shared ones (`test-core-project`)
@@ -248,7 +248,7 @@ work. Each step is one commit with its tests; none changes a value.
 | Step | Change | Saves |
 |---|---|---|
 | M1 | Merge the R engine into `dev` with this layout (both engines, shared front end). Done 2026-12-24 | — |
-| M2 | One catalog: the R engine's grammar plus, per identifier, the JAR's evidence and validation status; `pdc_catalog()` gains a column per engine; `pdc_catalog_r()` removed | ~70 lines, one source of truth for identifiers |
+| M2 | One catalog: the R engine's grammar plus, per identifier, the JAR's evidence and validation status; `pdc_catalog()` gains a column per engine; `pdc_catalog_r()` removed. Done 2026-12-24 | one source of truth for identifiers |
 | M3 | One tag parser (`pdc_parse_descriptors()`), the JAR's IDL-form rules kept as a check inside the JAR plugin; `pdc_parse_tag()` becomes a thin alias or is removed | ~70 lines |
 | M4 | One project/IDL reader and writer (`pdc_project_read()` etc.), with `dev`'s strictness (the 4.0 dialect, unknown sections refused); `read_pdc_project()`/`read_pdc_idl()`/`write_pdc_idl()` removed or aliased | ~160 lines, one set of format tests |
 | M5 | Custom resources and sequences validated once in `R/core-request.R`; the JAR plugin keeps only the JAR-specific restrictions | ~70 lines |

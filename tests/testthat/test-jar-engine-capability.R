@@ -1,5 +1,5 @@
 test_that("documented IDs remain visible with observed engine limitations", {
-  indices <- pdc_catalog("index")
+  indices <- pdc_registry("index")
   observed <- indices[indices$validation_status == "engine_unavailable", , drop = FALSE]
   expect_setequal(observed$id, c("Vm", "Anp", "At"))
   expect_true(all(nzchar(observed$limitations)))
@@ -10,7 +10,7 @@ test_that("documented IDs remain visible with observed engine limitations", {
 })
 
 test_that("observed FASTA index/group gaps are documented, not generic prohibitions", {
-  compatibility <- pdc_catalog("compatibility")
+  compatibility <- pdc_registry("compatibility")
   expect_equal(nrow(compatibility), 11L)
   expect_true(all(compatibility$validation_status == "engine_unavailable"))
   expect_true(all(compatibility$evidence_jar_sha256 == "ac3bb20911deeb4cce6b57026300e516cd4bed1e7526ed831a568c4e188e6a3c"))
@@ -21,7 +21,7 @@ test_that("observed FASTA index/group gaps are documented, not generic prohibiti
 })
 
 test_that("residue-type group aggregation observations are visible", {
-  groups <- pdc_catalog("group")
+  groups <- pdc_registry("group")
   residue <- groups[groups$category == "residue", , drop = FALSE]
   property <- groups[groups$category == "property", , drop = FALSE]
   expect_length(residue$id, 20L)

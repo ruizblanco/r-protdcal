@@ -162,7 +162,7 @@ md_table(data.frame(Residue = pdc_aa3,
 ```
 
 `Ap` is shown to six significant digits; the package stores the full values
-of the legacy engine. `pdc_catalog_r("index")` lists every index.
+of the legacy engine. `pdc_catalog("index")` lists every index.
 
 ## Custom properties
 

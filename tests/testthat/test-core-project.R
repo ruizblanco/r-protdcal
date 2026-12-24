@@ -120,7 +120,7 @@ test_that("the comprehensive templates parse and cover the catalog", {
     catalog <- pdc_index_catalog()
     expected <- catalog$id[if (input == "fasta") !catalog$structure else TRUE]
     expect_setequal(p$indices, expected)
-    expect_identical(p$invariants, pdc_catalog_r("invariant")$id)
+    expect_identical(p$invariants, pdc_catalog("invariant")$id)
     expect_identical(p$input, input)
     # A user selection: delete lines.
     keep <- !grepl("^  (HP|Z[123]|ALA|ARG|K|S) ", lines)

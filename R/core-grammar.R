@@ -100,27 +100,27 @@ pdc_builtin_groups <- function() {
 pdc_plain_invariants <- c("N1", "N2", "N3", "Ar", "P2", "P3", "M", "G", "V", "CV", "Q3", "S", "RA", "MN", "K",
                           "Q1", "MX", "DE", "Q2", "I50")
 
-#' Catalog of the R engine
-#'
-#' Lists the indices, modifiers, groups and invariants that the R engine
-#' calculates, with their families and whether they need a structure.
-#'
-#' @param type `"index"`, `"modifier"`, `"group"` or `"invariant"`.
-#' @return A data frame.
-#' @export
-pdc_catalog_r <- function(type = c("index", "modifier", "group", "invariant", "weight")) {
+# The grammar of the R engine by catalog part: id, family, structure,
+# parameter and description of every identifier it calculates.
+pdc_grammar_catalog <- function(type = c("index", "modifier", "group", "invariant", "weight")) {
   type <- match.arg(type)
-  switch(type,
+  result <- switch(type,
     weight = {
       ids <- pdc_contact_weights()
       data.frame(id = ids, family = ifelse(ids == "None", "none", ifelse(ids == "TopDist", "pair", "property")),
+                 structure = TRUE, parameter = "",
                  description = ifelse(ids == "None", "Unweighted (weight 1)",
                                       ifelse(ids == "TopDist", "Topological distance of the two residues: difference of residue numbers; between chains the shorter of the two chain orders (pair-weighted contact indices only)",
                                              "Product of the property values of the two residues in contact")),
                  stringsAsFactors = FALSE)
     },
-    index = pdc_index_catalog(),
-    modifier = data.frame(id = names(pdc_modifier_descriptions), parameter = c("", "k", "k", "m", "", ""),
+    index = {
+      index <- pdc_index_catalog()
+      data.frame(id = index$id, family = index$family, structure = index$structure, parameter = "",
+                 description = index$description, stringsAsFactors = FALSE)
+    },
+    modifier = data.frame(id = names(pdc_modifier_descriptions), family = "modifier", structure = FALSE,
+                          parameter = c("", "k", "k", "m", "", ""),
                           description = unname(pdc_modifier_descriptions), stringsAsFactors = FALSE),
     group = {
       ids <- c(pdc_builtin_groups(), "INT", "SUP")
@@ -133,8 +133,61 @@ pdc_catalog_r <- function(type = c("index", "modifier", "group", "invariant", "w
                  stringsAsFactors = FALSE)
     },
     invariant = data.frame(id = names(pdc_invariant_families), family = unname(pdc_invariant_families),
+                           structure = FALSE,
                            parameter = ifelse(names(pdc_invariant_families) %in% c("MI", "SI", "TI"), "k", ""),
                            description = unname(pdc_invariant_descriptions), stringsAsFactors = FALSE))
+  rownames(result) <- NULL
+  result
+}
+
+pdc_catalog_types <- c("index", "modifier", "group", "invariant", "weight", "compatibility")
+
+# One part of the catalog: the R engine's grammar, the identifiers that only
+# the JAR's catalog lists, and per identifier what each engine does with it.
+pdc_catalog_part <- function(type) {
+  jar <- pdc_registry(type)
+  empty <- data.frame(id = character(), family = character(), structure = logical(), parameter = character(),
+                      description = character(), stringsAsFactors = FALSE)
+  rows <- if (type == "compatibility") empty else pdc_grammar_catalog(type)
+  r_ids <- rows$id
+  extra <- jar[!jar$id %in% rows$id, , drop = FALSE]
+  if (nrow(extra)) {
+    combination <- type == "compatibility"
+    parts <- strsplit(extra$id, "@", fixed = TRUE)
+    rows <- rbind(rows, data.frame(
+      id = extra$id, family = if (combination) "combination" else NA_character_,
+      structure = if (combination) FALSE else extra$category %in% c("structure", "topographic_contact"),
+      parameter = "",
+      description = if (combination) {
+        vapply(parts, function(p) sprintf("Index %s over group %s", p[[1L]], p[[2L]]), "")
+      } else "Listed in the ProtDCal 4 help; calculated by neither engine",
+      stringsAsFactors = FALSE))
+    # The R engine calculates every index over every group.
+    if (combination) r_ids <- extra$id
+  }
+  m <- match(rows$id, jar$id)
+  rows$r <- rows$id %in% r_ids
+  rows$jar <- rows$id %in% pdc_jar_usable_ids(type)
+  rows$jar_status <- jar$validation_status[m]
+  rows$jar_source <- jar$source[m]
+  rows$jar_limitations <- jar$limitations[m]
+  rows$jar_evidence_sha256 <- jar$evidence_jar_sha256[m]
+  cbind(data.frame(type = rep(type, nrow(rows)), stringsAsFactors = FALSE), rows)
+}
+
+#' Catalog of identifiers
+#'
+#' The help page is maintained by hand in man/pdc_calculate.Rd.
+#' @export
+pdc_catalog <- function(type = NULL) {
+  if (!is.null(type) && (!is.character(type) || length(type) != 1L || is.na(type) || !type %in% pdc_catalog_types)) {
+    pdc_abort(paste0("`type` must be NULL or one of ", paste(pdc_catalog_types, collapse = ", "), "."),
+              class = "protdcal_invalid_argument")
+  }
+  result <- do.call(rbind, lapply(if (is.null(type)) pdc_catalog_types else type, pdc_catalog_part))
+  rownames(result) <- NULL
+  attr(result, "version") <- pdc_catalog_version
+  result
 }
 
 pdc_descriptor_error <- function(tag, message) {

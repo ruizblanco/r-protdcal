@@ -1,9 +1,9 @@
 test_that("all documented sequence tags parse across catalog, modifier, invariant, and tag-order cross-products", {
-  index_catalog <- pdc_catalog("index")
+  index_catalog <- pdc_registry("index")
   indices <- index_catalog$id[index_catalog$category == "sequence"]
-  groups <- pdc_catalog("group")$id
-  modifiers <- pdc_catalog("modifier")$id
-  invariants <- pdc_catalog("invariant")$id
+  groups <- pdc_registry("group")$id
+  modifiers <- pdc_registry("modifier")$id
+  invariants <- pdc_registry("invariant")$id
   grid <- expand.grid(index = indices, group = groups, modifier = modifiers,
                       invariant = invariants, KEEP.OUT.ATTRS = FALSE,
                       stringsAsFactors = FALSE)
@@ -31,11 +31,11 @@ test_that("all documented sequence tags parse across catalog, modifier, invarian
 })
 
 test_that("every catalog identifier is rejected when mutated in its own tag field", {
-  indices <- pdc_catalog("index")
+  indices <- pdc_registry("index")
   indices <- indices$id[indices$category == "sequence"]
-  groups <- pdc_catalog("group")$id
-  modifiers <- pdc_catalog("modifier")$id
-  invariants <- pdc_catalog("invariant")$id
+  groups <- pdc_registry("group")$id
+  modifiers <- pdc_registry("modifier")$id
+  invariants <- pdc_registry("invariant")$id
   invalid_mutant <- function(value, valid_ids) {
     candidate <- paste0(value, "X")
     if (candidate %in% valid_ids) candidate <- paste0(value, "Z")

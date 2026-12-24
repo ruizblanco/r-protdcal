@@ -383,8 +383,8 @@ pdc_project_annotated_lines <- function(project, describe = TRUE) {
     if (index %in% names(project$properties)) desc <- "custom property (section `property` below)"
     note(index, desc)
   }), use.names = FALSE)
-  groups <- pdc_catalog_r("group")
-  invariants <- pdc_catalog_r("invariant")
+  groups <- pdc_grammar_catalog("group")
+  invariants <- pdc_grammar_catalog("invariant")
   gdesc <- groups$description[match(project$groups, groups$id)]
   gdesc[project$groups %in% names(project$custom_groups)] <- "custom group (section `group` below)"
   lines <- c(
@@ -439,9 +439,9 @@ pdc_project_template <- function(path = NULL, input = c("fasta", "pdb")) {
   input <- match.arg(input)
   catalog <- pdc_index_catalog()
   keep <- if (input == "fasta") !catalog$structure else rep(TRUE, nrow(catalog))
-  groups <- pdc_catalog_r("group")
+  groups <- pdc_grammar_catalog("group")
   groups <- groups$id[if (input == "fasta") !groups$structure else rep(TRUE, nrow(groups))]
-  project <- pdc_project(indices = catalog$id[keep], groups = groups, invariants = pdc_catalog_r("invariant")$id,
+  project <- pdc_project(indices = catalog$id[keep], groups = groups, invariants = pdc_grammar_catalog("invariant")$id,
                          functions = if (input == "pdb") pdc_project_functions else character(), input = input)
   weights <- setdiff(pdc_contact_weights(), "None")
   guide <- c(

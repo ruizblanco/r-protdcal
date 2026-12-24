@@ -29,8 +29,8 @@ pdb_dir <- "ProtDCal_v4.5/Datasets/Pdb_Protein_Format"
 set.seed(42)
 sequences <- vapply(c(31, 47, 60, 85, 120, 150, 210, 333), function(n) paste(sample(pdc_aa1, n, replace = TRUE), collapse = ""), "")
 names(sequences) <- sprintf("p%02d", seq_along(sequences))
-invariants <- setdiff(pdc_catalog_r("invariant")$id, c("SI", "TI"))
-catalog <- pdc_catalog_r("index")
+invariants <- setdiff(pdc_catalog("invariant")$id, c("SI", "TI"))
+catalog <- pdc_catalog("index"); catalog <- catalog[catalog$r, ]
 
 # Combinations that ProtDCal 4.0 leaves out of its output (D022). In an IDL
 # run a left-out tag shifts the labels of the next columns (D010), so they

@@ -19,7 +19,7 @@ native_error_messages <- function(lines) {
 test_that("contract observations are tied to the characterized JAR fingerprint", {
   env <- native_contract_environment()
   expect_identical(digest::digest(env$jar, algo = "sha256", file = TRUE), native_characterized_jar_sha256)
-  evidence <- pdc_catalog()$evidence_jar_sha256
+  evidence <- pdc_registry()$evidence_jar_sha256
   expect_true(all(evidence[!is.na(evidence)] == native_characterized_jar_sha256))
 })
 

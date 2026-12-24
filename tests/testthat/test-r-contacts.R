@@ -124,7 +124,7 @@ test_that("weights: TopDist only for residue pairs; properties and modifiers all
   expect_error(pdc_parse_descriptors("wNc(NumAtoms)_NO_PRT_N1"), class = "protdcal_descriptor_error")
   x <- pdc_calculate(contacts_ubq(), c("wNc(ISA)_NO_PRT_N1", "wNc(None)_AC2_PRT_N1", "wNc(Z1)_NO_HEX_N1"))
   expect_true(all(is.finite(unlist(x[1, -1L]))))
-  expect_true("TopDist" %in% pdc_catalog_r("weight")$id)
+  expect_true("TopDist" %in% pdc_catalog("weight")$id)
 })
 
 test_that("the chain identifier does not change contact indices (D032)", {

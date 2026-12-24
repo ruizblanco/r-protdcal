@@ -33,5 +33,5 @@ test_that("every accepted IDL tag contains ordered semantic metadata", {
   idl <- read_pdc_idl(test_path("fixtures", "minimal.idl"))
   expect_identical(idl$metadata$tag, idl$tags)
   expect_false(idl$execution_verified)
-  expect_true(all(idl$metadata$catalog_version == "0.2.0"))
+  expect_true(all(idl$metadata$catalog_version == pdc_catalog_version))
 })

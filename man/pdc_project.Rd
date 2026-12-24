@@ -43,7 +43,7 @@ pdc_idl_read(path, properties = character(), groups = character())
 pdc_idl_write(tags, path)
 }
 \arguments{
-\item{indices}{Index identifiers (see \code{pdc_catalog_r("index")}) and
+\item{indices}{Index identifiers (see \code{pdc_catalog("index")}) and
   names of custom properties. Contact indices (names starting
   with \code{w}) take weights, either as \code{"wNc(HP)"} or through
   \code{weights}; without a weight they are unweighted (\code{None}).}

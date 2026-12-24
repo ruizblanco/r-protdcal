@@ -1,7 +1,7 @@
 \name{pdc_calculate}
 \alias{pdc_calculate}
 \alias{pdc_residues}
-\alias{pdc_catalog_r}
+\alias{pdc_catalog}
 \alias{pdc_parse_descriptors}
 \alias{pdc_read_fasta}
 \alias{pdc_read_pdb}
@@ -25,7 +25,7 @@ pdc_calculate(x, descriptors = NULL, project = NULL, engine = pdc_engine_r(),
 
 pdc_residues(x)
 
-pdc_catalog_r(type = c("index", "modifier", "group", "invariant", "weight"))
+pdc_catalog(type = NULL)
 
 pdc_parse_descriptors(tags, properties = character(), groups = character())
 
@@ -81,7 +81,9 @@ pdc_read_pdb(paths)
   names are kept in the attribute \code{trivial}.}
 \item{residues}{\code{TRUE} also returns the residue values, in the
   attribute \code{residues}; read them with \code{pdc_residues()}.}
-\item{type}{Catalog part to list.}
+\item{type}{Catalog part to list: \code{"index"}, \code{"modifier"},
+  \code{"group"}, \code{"invariant"}, \code{"weight"} or
+  \code{"compatibility"}; \code{NULL} (the default) lists all parts.}
 \item{tags}{Descriptor tags to parse.}
 \item{paths}{File or directory paths.}
 }
@@ -95,7 +97,7 @@ it is aggregated over (the whole protein \code{PRT}, a residue type, a
 property class, a secondary-structure class, the surface or core
 \code{SUP<p>}, \code{INT<p>}, or a custom group) and the invariant that
 aggregates it (norms, means, statistics, information content).
-\code{pdc_catalog_r()} lists every part. Every combination is calculated; a
+\code{pdc_catalog()} lists every part. Every combination is calculated; a
 column without information for the proteins at hand can be removed with
 \code{drop_trivial = TRUE}.
 
@@ -146,8 +148,20 @@ and output. Undefined values are \code{NA} with either engine. With
 \code{drop_trivial = TRUE}, the attribute \code{trivial} names the columns
 removed. With \code{residues = TRUE}, the attribute \code{residues} holds
 the residue values (see Details), which \code{pdc_residues()} returns.
-\code{pdc_catalog_r()}: a data frame of
-identifiers. \code{pdc_parse_descriptors()}: a data frame with one row per tag
+\code{pdc_catalog()}: a data frame with one row per identifier: its
+\code{type} (catalog part), \code{id}, \code{family}, whether it needs a
+structure (\code{structure}), the letter of its parameter if it takes one
+(\code{parameter}, as \code{k} in \code{AC<k>}) and a \code{description};
+then what each engine does with it: \code{r} (the R engine calculates it)
+and \code{jar} (the JAR engine accepts it; some combinations of accepted
+identifiers are still refused, as \code{jar_limitations} explains), and the
+evidence of the JAR wrapper: \code{jar_status}, \code{jar_source},
+\code{jar_limitations} and \code{jar_evidence_sha256} (the ProtDCal JAR the
+observation was made on). The part \code{"compatibility"} lists index and
+group combinations that ProtDCal 4 leaves out of its output. A few
+identifiers of the ProtDCal 4 help are calculated by neither engine
+(\code{r} and \code{jar} both \code{FALSE}). The attribute \code{version}
+is the version of the catalog. \code{pdc_parse_descriptors()}: a data frame with one row per tag
 and its parts. \code{pdc_read_fasta()}: a named character vector.
 }
 \examples{
