@@ -346,6 +346,19 @@ test_that("custom properties and position-range groups work, but labels do not i
   shadowing <- resources(1:20, extra = c(property_row("Mw", rep(1, 20)), property_row("myP", rep(1, 20))))
   shadow <- native_batch(env, context_fasta, list(a = c("Mw_NO_PRT_N1", "myP_NO_PRT_N1")), resources = shadowing)
   expect_identical(unname(shadow$tables$a["alpha", ]), c("2,375.000", "210.000"))
+  # A table property (HP, the TAE Fuk) may instead be replaced by a custom
+  # property of the same name, depending on the other custom properties,
+  # again without a message (D023): a custom HP replaces HP, but not when a
+  # custom Fuk is defined too, which then replaces Fuk.
+  pair <- c("HP_NO_PRT_N1", "Fuk_NO_PRT_N1")
+  stock <- native_batch(env, context_fasta, list(a = pair), resources = resources(1:20))
+  expect_identical(unname(stock$tables$a["alpha", ]), c("-9.800", "18.362"))
+  hp <- native_batch(env, context_fasta, list(a = pair), resources = resources(1:20, extra = property_row("HP", rep(1, 20))))
+  expect_identical(unname(hp$tables$a["alpha", ]), c("20.000", "18.362"))
+  both <- native_batch(env, context_fasta, list(a = pair),
+                       resources = resources(1:20, extra = c(property_row("HP", rep(1, 20)), property_row("Fuk", rep(1, 20)))))
+  expect_length(both$stderr, 0L)
+  expect_identical(unname(both$tables$a["alpha", ]), c("-9.800", "20.000"))
   # Projects need a `user-defined:` section, and then replay exactly with the same resources.
   project <- list(user_defined = "myP", groups = c("PRT", "MYG"), invariants = c("N1", "Ar"))
   original <- native_batch(env, context_fasta, projects = list(a = project), resources = resources(1:20))

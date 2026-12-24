@@ -45,7 +45,7 @@ Files are grouped by role, and tests carry the same prefix:
 
 | Prefix | Role | R files | Code lines (no comments or blank lines) | Tests |
 |---|---|---|---|---|
-| `core-` | shared by both engines: conditions, residue data, input (FASTA, PDB), descriptor grammar, projects and IDL, request, engine interface, front end | 9 | 1,457 | `test-core-*` (3 files) |
+| `core-` | shared by both engines: conditions, residue data, input (FASTA, PDB), descriptor grammar, projects and IDL, request, engine interface, front end | 9 | 1,462 | `test-core-*` (3 files) |
 | `jar-` | the JAR engine: `dev`'s wrapper (catalog, tags, files, specs, engine diagnostics, plan, workspace, run, output) and its plugin adapter | 10 | 1,303 | `test-jar-*` (20 files) |
 | `r-` | the R engine: indices, modifiers, groups, operators, structures, surface, energies, contacts, constants, plugin | 10 | 938 | `test-r-*` (7 files) |
 

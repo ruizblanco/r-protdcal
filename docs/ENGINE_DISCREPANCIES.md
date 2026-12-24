@@ -10,23 +10,8 @@
 
 | ID | Subject | R engine now | Needed |
 |---|---|---|---|
-| D026 | -9999 as a value | an ordinary number; undefined is `NA` | confirm |
-| D050 | `wCLQ` denominator | all pairs of contacts (help) | confirm |
-| D052 | `wRWCO` | the help's formula | confirm |
-| D063 | Topological distance | difference of residue numbers, as the JAR | confirm |
-| D021 | `t_cont` and `s_cont` on the help page *wCO* | — | documentation only; suspected |
-| D023 | TAE names shadowing custom properties | the package refuses such names | documentation only; suspected |
+| D023 | Custom properties named like built-in or TAE indices | the package stops with an error naming the property | choose: error (now) or a warning |
 
-## Corrections awaiting confirmation
+## Decision needed
 
-The R engine applies these already; a confirmation moves them to the legacy page.
-
-- **D026 - -9999 is both a value and the code for undefined.** The JAR skips a residue whose custom value is −9999 but counts it in the group size, and prints a calculated −9999 like an undefined value. `[R]` The R engine treats −9999 as an ordinary number and uses `NA` for undefined results; the JAR wrapper refuses −9999 as a property value.
-- **D050 - `wCLQ` denominator.** The JAR sums the denominator over the connected pairs only, so the unweighted index is 1 for every residue with a triangle (1UBQ: 16 ones) and mixed-sign weights can almost cancel it (1SHG `wCLQ(HP)` 4.6e17). `[S]`, `[D]` The R engine divides by all pairs, as the help (`NA` when that sum is 0).
-- **D052 - `wRWCO`.** The JAR stores −9999 for every residue (a `ClassCastException` in `wRWCO.execute`), so its sums are 0 and order statistics −9999. `[S]`, `[D]` The R engine computes the help's formula, Σ_j δ_ij w_ij / N.
-- **D063 - Topological distance.** The JAR uses the difference of PDB residue numbers, so missing residues count (1UBQ without residues 30-34: `wNc(TopDist)` 3677; file positions would give 3392) and insertion codes are ignored. `[E]` The R engine follows; between chains it uses the shorter concatenation (D062, settled).
-
-## Documentation points, suspected
-
-- **D021 - `t_cont` and `s_cont`.** Help *Projects* and the tutorial: `t_cont` the sequence separation, `s_cont` the spatial cut-off; help *wCO* states the reverse. Both engines use the first meaning; only the help page needs checking.
-- **D023 - Hidden built-in names.** A custom property named like a built-in one is ignored by the JAR without a message `[P]`; that the ~140 TAE names shadow custom properties too is assumed, not tested. The package refuses such names in both engines.
+- **D023 - Custom properties with built-in names.** ProtDCal 4.5 neither refuses nor reports a custom property named like one of its indices. Depending on the index and on the other custom properties in the file, the custom values replace the built-in ones or are ignored: a custom `HP` replaces `HP`, but not when a custom `Fuk` (a TAE index) is defined too, which then replaces `Fuk`; a custom `Mw` is always ignored. `[P]` 104 of the 146 TAE names are valid custom names. Both engines share one check (`pdc_check_custom_properties()`): a custom property whose name is a built-in or TAE index stops the calculation with an error that names it (class `protdcal_invalid_resource`), before anything runs. A warning instead would leave the R engine with two properties under one tag (`HP_NO_PRT_N1`), so the output column could not say which one it holds; the error is kept unless decided otherwise.

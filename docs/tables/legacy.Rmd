@@ -193,7 +193,7 @@ reach a feature table:
 | `parameter.cfg` is read by position, not by key | writes the file itself | D012 |
 | Project options `datasetType`, `outputOrder`, `-v` behave other than documented | sets them itself | D014 |
 | The help's description of `t_cont` and `s_cont` is reversed on one page | names the settings explicitly | D021 |
-| Custom properties are shadowed by built-in and TAE names | refuses such names | D023 |
+| A custom property named like a built-in or TAE index silently replaces it or is silently ignored, depending on the index and on the other custom properties (a custom `HP` replaces `HP`, but not when a custom `Fuk` is defined too; a custom `Mw` is ignored) | refuses such names | D023 |
 | Custom property names starting with `w` abort IDL runs | refuses such names | D025 |
 | -9999 as a property value is skipped but counted | refuses -9999 as a value | D026 |
 | Contact indices with a modifier lose the protein; `Gc(F)` in an IDL stops the 4.5 residue table | calculates sequences only | D037, D055 |

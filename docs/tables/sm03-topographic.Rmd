@@ -45,9 +45,9 @@ $w_{ij} = p_i p_j$ for a residue property $p$, 1 for `None` and $s_{ij}$ for
 | `wNc` | $\tfrac{1}{2} \sum_j \delta_{ij} w_{ij}$ | Number of contacts, each shared by its two residues. |
 | `wCO` | $\dfrac{1}{2 N N_c} \sum_j \delta_{ij} w_{ij}$ | Contact order (below); with `TopDist`, Plaxco's relative contact order. |
 | `wLCO` | $\dfrac{1}{N n_i} \sum_j \delta_{ij} w_{ij}$, $n_i$ the contacts of $i$ (0 without contacts) | Local contact order: the mean weight of the contacts of $i$, divided by $N$. |
-| `wRWCO` | $\dfrac{1}{N} \sum_j \delta_{ij} w_{ij}$ | Residue-wise contact order. |
+| `wRWCO` | $\dfrac{1}{N} \sum_j \delta_{ij} w_{ij}$ | Residue-wise contact order: `wCO` times $2N_c$ (below). |
 | `wCTP` | $\dfrac{1}{2 N N_c} \sum_j \delta_{ij} w_{ij}^2$ | Contact-order second moment: like `wCO` with squared weights. |
-| `wCLQ` | $\dfrac{\sum_{j \lt l} \delta_{ij}\delta_{il}\delta_{jl}\, w_{ij} w_{il} w_{jl}}{\sum_{j \lt l} \delta_{ij}\delta_{il}\, w_{ij} w_{il}}$ | Cliquishness (clustering coefficient): how many of the contacts of $i$ are in contact with each other; 0 with fewer than two contacts. |
+| `wCLQ` | $\dfrac{\sum_{j \lt l} \delta_{ij}\delta_{il}\delta_{jl}\, w_{ij} w_{il} w_{jl}}{\sum_{j \lt l} \delta_{ij}\delta_{il}\, w_{ij} w_{il}}$ | Cliquishness (clustering coefficient): how many of the contacts of $i$ are in contact with each other; 0 with fewer than two contacts. The slowest contact index (below). |
 | `wNLC` | $\tfrac{1}{2} \sum_{j:\, `r num(pdc_constant("contacts", "local_min"))` \le s_{ij} \le `r num(pdc_constant("contacts", "local_max"))`,\ d_{ij} \le s_{cont}} w_{ij}$ | Number of local contacts (close in sequence and in space). |
 | `wFLC` | $\dfrac{\sum_{j:\, `r num(pdc_constant("contacts", "local_min"))` \le s_{ij} \le `r num(pdc_constant("contacts", "local_max"))`,\ d_{ij} \le s_{cont}} w_{ij}}{\sum_{k,l:\, s_{kl} \ge `r num(pdc_constant("contacts", "local_min"))`,\ d_{kl} \le s_{cont}} w_{kl}}$ | Fraction of local contacts. |
 | `wR2` | $\dfrac{w_i \, \lvert \mathbf{r}_i - \bar{\mathbf{r}}_w \rvert^2}{\sum_k w_k}$, $\bar{\mathbf{r}}_w$ the weighted centroid of the C$\alpha$ atoms | Contribution to the squared radius of gyration: the sum over the protein is the (weighted) $R_g^2$. |
@@ -410,6 +410,51 @@ md_table(data.frame(
   test fails and every residue value is undefined: the residue table shows
   -9999, `N1` and `Ar` print 0 and the other invariants -9999, for every
   weight. IDL runs set the parameters per tag and are not affected.
+:::
+
+### `wRWCO` and `wCO`
+
+The residue-wise contact order has the numerator of `wCO` without the
+division by the $2N_c$ contact ends of the protein:
+$\mathrm{wRWCO}_i = 2N_c \, \mathrm{wCO}_i$ for every residue and every
+weight, with $N_c$ the number of contacts (`wNc(None)_NO_PRT_N1`). Within a
+protein the two indices carry the same information: invariants that do not
+depend on the scale (`CV`, `S`, `K`, ...) are equal, and the others differ by
+a power of $2N_c$. Between proteins they differ by that factor, so either one
+together with the number of contacts gives the other's sums.
+
+```{r rwco}
+tags <- c("wCO(TopDist)_NO_PRT_N1", "wRWCO(TopDist)_NO_PRT_N1", "wNc(None)_NO_PRT_N1",
+          "wCO(HP)_NO_PRT_CV", "wRWCO(HP)_NO_PRT_CV")
+x <- pdc_calculate(ubq, tags, residues = TRUE)
+r <- pdc_residues(x)
+k <- r[["wCO(TopDist)_NO"]] != 0
+stopifnot(isTRUE(all.equal(r[["wRWCO(TopDist)_NO"]][k] / r[["wCO(TopDist)_NO"]][k], rep(2 * x[[4L]], sum(k)))),
+          isTRUE(all.equal(x[[5L]], x[[6L]])))
+md_table(data.frame(Descriptor = tags, `1UBQ` = num(signif(unlist(x[1, tags]), 7)), check.names = FALSE))
+```
+
+`wCO` and `wRWCO` of 1UBQ: with $N_c$ = `r x[[4L]]`, `wRWCO` is
+`r 2 * x[[4L]]` times `wCO`; their coefficients of variation are equal.
+
+### Computation time of `wCLQ`
+
+`wCLQ` is the most expensive contact index. For each residue the R engine
+looks at every pair of its contacts, so its time grows with the square of
+the number of contacts per residue, which the spatial cut-off `s_cont`
+sets, and not faster than the other contact indices with the length of the
+protein. At the default `s_cont` of 8 Å (about 4 contacts per residue) it
+takes about as long as `wNc`; at 20 Å (about 60 contacts per residue) about
+seven times as long (`benchmarks/wclq-time.R`).
+
+::: {.legacy}
+**Legacy engine.** ProtDCal checks every pair of residues of the chain for
+each residue, so the time of `wCLQ` grows with the cube of the chain length,
+against the square for the other contact indices: each doubling of a chain
+multiplies it by about eight. For one chain of 864 residues it takes about
+67 s, against 4 s for `wNc` or `wCO` (ProtDCal 4.5, `s_cont` 8 Å,
+`benchmarks/wclq-time.R`). Long chains and large data sets are much slower
+with `wCLQ` in the project.
 :::
 
 ## Torsion angles and their classes

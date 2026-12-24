@@ -130,6 +130,14 @@ test_that("the comprehensive templates parse and cover the catalog", {
     expect_false(any(c("ALA", "ARG") %in% small$groups))
     expect_false(any(c("K", "S") %in% small$invariants))
   }
+  # wCLQ is marked as slow in the structure template and in annotated files.
+  pdb <- pdc_project_template(input = "pdb")
+  expect_true(any(grepl("^# \\* wCLQ is the slowest index", pdb)))
+  expect_length(grep("^  wCLQ\\(None\\) .*# .*SLOW", pdb), 1L)
+  annotated <- pdc_project_annotated_lines(pdc_project(c("wNc", "wCLQ"), weights = list(wCLQ = c("None", "HP")),
+                                                       groups = "PRT", invariants = "N1", input = "pdb"))
+  expect_length(grep("SLOW", annotated), 2L)
+  expect_length(grep("^  wNc.*SLOW", annotated), 0L)
   expect_true(length(pdc_project_template(tae = FALSE)) < length(pdc_project_template()))
   s <- pdc_project_summary(pdc_project_read(project_file(pdc_project_template(input = "fasta"))))
   expect_identical(s$descriptors, (15L + 3L + 146L) * 32L * 23L)

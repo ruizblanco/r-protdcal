@@ -200,7 +200,7 @@ Checks, in order; the first failure raises an error that carries the raw run and
 3. no NUL bytes and a final `\r\n`, so a cut inside the last number is found;
 4. the strict reader: `FASTA_NAME`, exact columns, exact identifiers and order, a complete row for every protein, a valid finite number in every cell.
 
-A verified table that contains `K` columns is returned unchanged with one warning of class `protdcal_kurtosis_warning`, because the engine's `K` is not a kurtosis (ENGINE_DISCREPANCIES.md D017, D027). A refused run gives the error only.
+A verified table that contains `K` columns is returned unchanged with one warning of class `protdcal_kurtosis_warning`, because the engine's `K` is not a kurtosis (D017, D027 in tables/legacy.Rmd). A refused run gives the error only.
 
 *Any* text on stderr is a refusal. Java 8 printed none; newer Java versions may print harmless warnings, which would then have to be examined.
 
@@ -208,7 +208,7 @@ A verified table that contains `K` columns is returned unchanged with one warnin
 
 The package's characterized JAR is now ProtDCal 4.5 (`ProtDCal_v4.5/ProtDCal.jar`, git-ignored like 4.0). Its libraries, `parameter.cfg`, `PropertyIndices.idx`, `groups.gdm`, help pages and example projects are byte-identical to those of 4.0; 18 of its 399 classes differ (the command-line runner, tasks, workers, output writers, `BasicProperties`, `IndexTools`, some GUI classes). Release notes: the residue output can now be obtained from the command line; "small updates to improve the performance".
 
-**Same numbers.** Every test of sections 1-12 passes unchanged on 4.5 (`bash .local/suite.sh` with `PROTDCAL_TEST_JAR` set to 4.5). The 172,152 values of `benchmarks/parity-r-engine.R` (8 sequences, every sequence index, modifier, group and invariant; 6 structures, every structure index and weight) are identical, bit for bit, in 4.0 and 4.5; so are the residue tables read by `data-raw/residue-tables.R`. The errors of ENGINE_DISCREPANCIES.md are all still present. A compiled development build of ProtDCal (`.local/old_java_code/protdcal_code1`, git-ignored; same 399 class names, different bytes from both releases, no residue output) gives the same 172,152 values as well.
+**Same numbers.** Every test of sections 1-12 passes unchanged on 4.5 (`bash .local/suite.sh` with `PROTDCAL_TEST_JAR` set to 4.5). The 172,152 values of `benchmarks/parity-r-engine.R` (8 sequences, every sequence index, modifier, group and invariant; 6 structures, every structure index and weight) are identical, bit for bit, in 4.0 and 4.5; so are the residue tables read by `data-raw/residue-tables.R`. The errors listed in tables/legacy.Rmd are all still present. A compiled development build of ProtDCal (`.local/old_java_code/protdcal_code1`, git-ignored; same 399 class names, different bytes from both releases, no residue output) gives the same 172,152 values as well.
 
 **Speed.** No measurable change: 60 sequences x 900 descriptors 25.0-27.0 s (4.0) and 28.7-30.3 s (4.5); six structures 5.8-6.0 s in both.
 

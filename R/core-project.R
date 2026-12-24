@@ -380,7 +380,9 @@ pdc_project_annotated_lines <- function(project, describe = TRUE) {
   }
   index_lines <- unlist(lapply(pdc_project_index_order(project), function(index) {
     if (index %in% pdc_contact_indices) {
-      return(note(paste0(index, "(", project$weights[[index]], ")"), catalog$description[match(index, catalog$id)]))
+      desc <- catalog$description[match(index, catalog$id)]
+      if (index == "wCLQ") desc <- paste(desc, "- SLOW, see the guidelines")
+      return(note(paste0(index, "(", project$weights[[index]], ")"), desc))
     }
     desc <- catalog$description[match(index, catalog$id)]
     if (index %in% names(project$properties)) desc <- "custom property (section `property` below)"
@@ -465,6 +467,9 @@ pdc_project_template <- function(path = NULL, input = c("fasta", "pdb"), tae = T
     "#   in parentheses: None (unweighted) or a residue property:",
     paste0("#     ", strwrap(paste(weights, collapse = " "), 70)),
     "#   Repeat a contact index to use several weights, e.g. wNc(None) and wNc(HP).",
+    "# * wCLQ is the slowest index. Legacy engine: its time grows with the cube of",
+    "#   the chain length (about 67 s for 864 residues, against 4 s for wNc). R",
+    "#   engine: with the square of the contacts per residue, which s_cont sets.",
     "# * Modifier: NO (none), AC<k> or GR<k> (autocorrelation or gravitational at",
     "#   distance k), KH<m> (Kier-Hall subgraphs up to m residues), IB",
     "#   (Ivanciuc-Balaban) or ES (electrotopological state). One per project.",
