@@ -18,6 +18,8 @@
 #     attribute "provenance". When request$residues is TRUE, it carries the
 #     attribute "residues": a numeric matrix with one row per residue of the
 #     chunk's proteins, in order, and named columns, the same in every chunk.
+#     It may carry the attribute "tokens": a character matrix of the same
+#     shape, the values as the engine printed them.
 #   pdc_plugin_chunks(engine, workers, proteins) -> number of chunks
 #     How finely to split the proteins (startup cost against balance).
 #   pdc_plugin_describe(engine, job, runs) -> list

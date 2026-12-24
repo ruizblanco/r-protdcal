@@ -1,5 +1,6 @@
-# Public sequence-only runner: a table is returned only after
-# the output has been reconciled with the plan (NATIVE_CONTRACT.md section 12).
+# The runner of the JAR wrapper, used by the JAR engine for each chunk: a
+# table is returned only after the output has been reconciled with the plan
+# (NATIVE_CONTRACT.md section 12).
 
 pdc_run_table <- "request/request_Prot.txt"
 pdc_run_log <- "request/request.log"
@@ -171,7 +172,7 @@ pdc_warn_kurtosis <- function(descriptors) {
     "The kurtosis `K` of ProtDCal 4.0 and 4.5 is not a kurtosis (", shown, "). The engine sums squared running totals ",
     "instead of fourth powers, so the value grows with about the square of the group size, depends on the order ",
     "of residue types, and hardly reflects the shape of the distribution; groups of more than 1,292 residues are further ",
-    "corrupted by integer overflow. The values are returned as the engine calculated them. See ?pdc_run.")
+    "corrupted by integer overflow. The values are returned as the engine calculated them. See ?pdc_engine_jar.")
   warning(structure(class = c("protdcal_kurtosis_warning", "protdcal_warning", "warning", "condition"),
                     list(message = message, call = NULL, descriptors = kurtosis)))
   invisible(NULL)
@@ -188,6 +189,10 @@ pdc_provenance <- function(run, started, elapsed) {
        started = started, elapsed_seconds = elapsed)
 }
 
+# Execute a plan and verify its output: the wrapper's runner, used by the JAR
+# engine for each chunk (R/jar-backend.R). Returns a list: the table as
+# numbers (`data`, column FASTA_NAME first) and as printed (`raw_tokens`), the
+# cells with -9999 (`sentinel_mask`), the residue table and the provenance.
 # `...` reaches pdc_execute_plan() and exists for tests only.
 pdc_run_plan <- function(plan, sentinel = "preserve", ...) {
   if (!is.character(sentinel) || length(sentinel) != 1L || !sentinel %in% c("preserve", "na")) {
@@ -199,42 +204,7 @@ pdc_run_plan <- function(plan, sentinel = "preserve", ...) {
   pdc_check_engine_messages(run)
   table <- pdc_check_table(run, sentinel)
   pdc_warn_kurtosis(run$plan$descriptors)
-  structure(list(data = table$data, raw_tokens = table$raw_tokens, sentinel_mask = table$sentinel_mask,
-                 sentinel = sentinel, residues = pdc_read_residue_table(run, sentinel),
-                 provenance = pdc_provenance(run, started, elapsed)),
-            class = "protdcal_result")
-}
-
-pdc_run_request <- function(tags, project) {
-  if (is.null(tags) == is.null(project)) {
-    pdc_plan_error("Supply either `tags` or `project`, not both.", argument = "tags")
-  }
-  if (is.null(project)) return(list(tags = tags))
-  if (!is.list(project) || is.null(names(project))) {
-    pdc_plan_error("`project` must be a named list.", argument = "project")
-  }
-  defaults <- list(modifier = "NO", bins = 50L)
-  c(project, defaults[setdiff(names(defaults), names(project))])
-}
-
-#' Calculate sequence descriptors with an external ProtDCal engine
-#'
-#' The help page is maintained by hand in man/pdc_run.Rd.
-#' @export
-pdc_run <- function(sequences, tags = NULL, project = NULL, engine = pdc_engine(), java = NULL, decimals = 3,
-                    geometric_zero = 0, harmonic_zero = 0, properties = list(), groups = list(),
-                    sentinel = "preserve", timeout = 600, memory_mb = 1024) {
-  if (is.character(properties)) properties <- pdc_jar_properties(pdc_read_properties(properties))
-  plan <- pdc_plan(sequences, pdc_run_request(tags, project), engine, java = java, decimals = decimals,
-                   geometric_zero = geometric_zero, harmonic_zero = harmonic_zero, properties = properties,
-                   groups = groups, timeout = timeout, memory_mb = memory_mb)
-  pdc_run_plan(plan, sentinel)
-}
-
-#' @export
-print.protdcal_result <- function(x, ...) {
-  cat(sprintf("<ProtDCal result: %d proteins x %d descriptors>\n", nrow(x$raw_tokens), ncol(x$raw_tokens)))
-  cat(sprintf("Undefined values (-9999): %d%s\n", sum(x$sentinel_mask), if (x$sentinel == "na") ", shown as NA" else ""))
-  cat("Table in $data; residue values in $residues; engine, settings and file fingerprints in $provenance.\n")
-  invisible(x)
+  list(data = table$data, raw_tokens = table$raw_tokens, sentinel_mask = table$sentinel_mask,
+       sentinel = sentinel, residues = pdc_read_residue_table(run, sentinel),
+       provenance = pdc_provenance(run, started, elapsed))
 }

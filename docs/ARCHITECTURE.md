@@ -19,7 +19,9 @@ steps to unify the two code paths.
   translate the shared request into a plan of `dev`'s JAR wrapper and run it
   with `dev`'s own code, unchanged. Dispatch costs less than the measurement
   noise (about 0.5 ms per call); the JAR values through the front end are
-  identical to `pdc_run()`'s, and its run time is the same.
+  identical to those of the wrapper's own runner (`pdc_run_plan()`), and its
+  run time is the same. Since M6 the front end is the only public way to run
+  the JAR.
 - **The JAR gains parallel runs for free**: the
   front end's chunking and workers apply to any engine. On the test laptop (4
   physical cores) four workers make a large JAR request 1.8 times faster.
@@ -98,10 +100,14 @@ the input order and returns a data frame with the attribute `engine`.
 - `describe` gives the kurtosis warning of `dev` once per calculation (the
   chunks suppress theirs) and collects the provenance of every run.
 
-What differs from calling `pdc_run()` directly: the result is the front end's
-data frame (`id` column, `NA` for -9999) instead of `protdcal_result` (raw
-tokens and sentinel mask), and the default precision is unrounded
-(`decimals = -1`) so that values can be compared with the R engine.
+The result is the front end's data frame (`id` column, `NA` for -9999).
+The numbers as the JAR printed them come with `pdc_engine_jar(tokens =
+TRUE)`, in the attribute `tokens` (`"-9999"` marks the undefined values),
+and the default precision is unrounded (`decimals = -1`) so that values can
+be compared with the R engine. The provenance holds the fingerprints, the
+settings, custom resources and limits, and the SHA-256 of each run's input
+files, protein table and residue table. A refusal on a parallel worker is
+raised in the calling process with its classes and fields.
 
 ## 3. Runtime
 
@@ -120,7 +126,7 @@ wall-clock seconds.
 |---|---|---|
 | R engine | 1 | 12.1 |
 | R engine | 4 | 8.7 |
-| JAR, `pdc_run()` called directly | 1 | 242.6 |
+| JAR, wrapper runner called directly | 1 | 242.6 |
 | JAR through `pdc_calculate()` | 1 | 237.7 |
 | JAR through `pdc_calculate()` | 2 | 172.7 |
 | JAR through `pdc_calculate()` | 4 | 130.2 |
@@ -185,9 +191,9 @@ reserve 4 GB of heap. R engine workers hold only their chunk and the job.
 
 | Part | Before the merge | Since the merge |
 |---|---|---|
-| Front end, chunks, parallel workers | R engine only (`pdc_calculate()`), JAR none (`pdc_run()` single process) | `R/core-calculate.R` for both |
+| Front end, chunks, parallel workers | R engine only (`pdc_calculate()`), JAR none (`pdc_run()`, single process) | `R/core-calculate.R` for both |
 | Request: tags or project, custom resources, settings | inside the R engine | `R/core-request.R`, validated once for both |
-| Result | `data.frame` (R) or `protdcal_result` (JAR) | `data.frame` with attribute `engine` from `pdc_calculate()`; `pdc_run()` unchanged |
+| Result and entry point (M6) | `pdc_calculate()` returning a `data.frame` (R); `pdc_run()` returning a `protdcal_result` with raw tokens, sentinel mask and residues (JAR) | `pdc_calculate()` for both, a `data.frame` with attribute `engine`; the JAR's printed numbers on request (`pdc_engine_jar(tokens = TRUE)`, attribute `tokens`); `pdc_run()` and `protdcal_result` removed; the wrapper's runner `pdc_run_plan()` is internal, and the contract tests call it through the test helper `jar_run()` for what the front end does not show (the JAR's project mode, -9999 kept) |
 | Input | FASTA and PDB readers of the R engine; named vectors in `dev` | `R/core-input.R`, `R/core-pdb.R` for both |
 | Tag parsing (M3) | `pdc_parse_tag()` (JAR) and `pdc_parse_descriptors()` (R engine), both public | `pdc_parse_descriptors()`, the one public parser, with a column `jar` from the plan's own allowlist (`pdc_jar_accepts()`); both parsers split tags with `pdc_tag_fields()`; `pdc_parse_tag()` is internal, the JAR wrapper's classifier that names the reason for a refusal |
 | Project and IDL files (M4) | `read_pdc_project()`, `read_pdc_idl()`, `write_pdc_idl()` (JAR) and `pdc_project_read()`, `pdc_idl_read()`, `pdc_project_write()`, `pdc_idl_write()` (R engine) | the shared readers and writers for both engines, with `dev`'s strictness where it protects a file's meaning (unknown and duplicate sections, empty list items, every tag checked before an IDL file is written); what the JAR cannot run is refused by its plan, which writes the engine's files itself |
@@ -229,10 +235,11 @@ wrapper characterizes those tags.
    it. The JAR plugin keeps this: the plugin calls `dev`'s plan builder,
    so the allowlist is applied unchanged (tested: `Mw_AC2_PRT_N1` and residue
    groups with invariants other than `N1`-`N3` are refused before Java starts).
-3. **API churn.** `dev` has public functions with overlapping jobs
-   (`pdc_run()`, `read_pdc_project()`, `read_pdc_idl()`, `pdc_catalog()`,
-   `pdc_parse_tag()`). Unifying them changes a public interface; it should
-   happen once, before the first release, not piecemeal.
+3. **API churn.** `dev` had public functions with overlapping jobs
+   (`pdc_run()`, `read_pdc_project()`, `read_pdc_idl()`, `write_pdc_idl()`,
+   `pdc_catalog()`, `pdc_parse_tag()`). They were unified before the first
+   release, in M2, M3, M4 and M6: one catalog, one parser, one reader and
+   writer per file format, and one entry point, `pdc_calculate()`.
 4. **Worker memory.** JAR workers multiply the JVM heap; the front end does
    not yet limit `workers × memory_mb` against available memory (planned in
    step M8).
@@ -250,7 +257,7 @@ work. Each step is one commit with its tests; none changes a value.
 | M3 | One tag parser (`pdc_parse_descriptors()`), the JAR's IDL-form rules kept as a check inside the JAR plugin; `pdc_parse_tag()` becomes a thin alias or is removed. Done 2026-12-24: `pdc_parse_tag()` is internal | one public parser |
 | M4 | One project/IDL reader and writer (`pdc_project_read()` etc.), with `dev`'s strictness (the 4.0 dialect, unknown sections refused); `read_pdc_project()`/`read_pdc_idl()`/`write_pdc_idl()` removed or aliased. Done 2026-12-24: removed, with `R/jar-files.R` | 200 lines, one set of format tests |
 | M5 | Custom resources and sequences validated once in `R/core-request.R`; the JAR plugin keeps only the JAR-specific restrictions. Done 2026-12-24 | ~70 lines |
-| M6 | `pdc_run()` becomes `pdc_calculate(engine = pdc_engine_jar())` plus `dev`'s raw-token output as an option; `protdcal_result` folded into the shared result | one public entry point |
+| M6 | `pdc_run()` becomes `pdc_calculate(engine = pdc_engine_jar())` plus `dev`'s raw-token output as an option; `protdcal_result` folded into the shared result. Done 2026-12-24 | one public entry point |
 | M7 | Java options per plan: `-XX:+UseSerialGC` (recommendation R-3) after re-checking the contract tests | JAR workers scale |
 | M8 | Freezing a feature set for exact replay, and limiting resources (`workers × memory_mb` against available memory), built once in the shared layer and recording the engine | features written once |
 

@@ -93,22 +93,23 @@ read, written and converted to `.idl` with `pdc_project_read()`,
 
 ## JAR engine and wrapper
 
-The JAR wrapper can also be used directly:
+The JAR engine takes the same requests as the R engine:
 
 ```r
-engine <- pdc_engine()      # ProtDCal 4.5 from protdcaljar; or pdc_engine("path/to/ProtDCal.jar")
-result <- pdc_run(c(protein1 = "ACDEFGHIK"), tags = "Mw_NO_PRT_N1", engine = engine)
-result$data
-result$residues
+jar <- pdc_engine_jar()     # ProtDCal 4.5 from protdcaljar; or pdc_engine_jar("path/to/ProtDCal.jar")
+result <- pdc_calculate(c(protein1 = "ACDEFGHIK"), "Mw_NO_PRT_N1", engine = jar, residues = TRUE)
+pdc_residues(result)
+# The numbers as the JAR printed them
+attr(pdc_calculate(c(protein1 = "ACDEFGHIK"), "Mw_NO_PRT_N1",
+                   engine = pdc_engine_jar(decimals = 3, tokens = TRUE)), "tokens")
 ```
 
-`pdc_run()` accepts exact tags or a combination of indices, groups and
-invariants. It works with the characterized ProtDCal 4.5 JAR only (4.0 gives
-the same values), was tested on Windows only, and returns a table only if it
-is complete and exactly the one requested. See `?pdc_run` for its scope,
-checks and errors. Its catalog covers the documented identifiers whose JAR
-output has been characterized and rejects unknown or ambiguous inputs; 3D
-indices are not run through the JAR.
+It works with the characterized ProtDCal 4.5 JAR only (4.0 gives the same
+values), was tested on Windows only, and uses a table only if it is complete
+and exactly the one requested. See `?pdc_engine_jar` for its scope, checks
+and errors. Its catalog covers the documented identifiers whose JAR output
+has been characterized and rejects unknown or ambiguous inputs; 3D indices
+are not run through the JAR.
 
 `pdc_engine()` records an external JAR location; `pdc_doctor()` checks the
 JAR manifest, its declared class-path files, configuration resources,

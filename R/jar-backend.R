@@ -9,13 +9,17 @@
 # included; -9999 is
 # returned as NA.
 
-# The JAR engine (help: pdc_engine). `decimals = -1` asks for unrounded values.
-pdc_engine_jar <- function(jar = NULL, java = NULL, decimals = -1L, timeout = 600L, memory_mb = 1024L) {
+# The JAR engine (help: pdc_engine_r). `decimals = -1` asks for unrounded
+# values; `tokens = TRUE` keeps the numbers as the JAR printed them.
+pdc_engine_jar <- function(jar = NULL, java = NULL, decimals = -1L, timeout = 600L, memory_mb = 1024L, tokens = FALSE) {
   engine <- if (inherits(jar, "protdcal_engine")) jar else pdc_engine(jar)
   if (!is.null(java)) pdc_require_scalar_character(java, "java")
+  if (!is.logical(tokens) || length(tokens) != 1L || is.na(tokens)) {
+    pdc_abort("`tokens` must be TRUE or FALSE.", class = "protdcal_invalid_argument", argument = "tokens")
+  }
   structure(list(jar = engine$jar, java = java, decimals = pdc_plan_integer(decimals, "decimals", -1L, 15L),
                  timeout = pdc_plan_integer(timeout, "timeout", 1L, 604800L),
-                 memory_mb = pdc_plan_integer(memory_mb, "memory_mb", 64L, 1048576L)),
+                 memory_mb = pdc_plan_integer(memory_mb, "memory_mb", 64L, 1048576L), tokens = tokens),
             class = c("pdc_engine_jar", "pdc_engine"))
 }
 
@@ -71,6 +75,7 @@ pdc_plugin_run.pdc_engine_jar <- function(engine, job, proteins) {
     # index (IDL run).
     attr(values, "residues") <- as.matrix(result$residues[, -(1:3), drop = FALSE])
   }
+  if (isTRUE(engine$tokens)) attr(values, "tokens") <- unname(result$raw_tokens)
   structure(values, provenance = result$provenance)
 }
 
@@ -79,8 +84,11 @@ pdc_plugin_chunks.pdc_engine_jar <- function(engine, workers, proteins) workers
 
 pdc_plugin_describe.pdc_engine_jar <- function(engine, job, runs) {
   pdc_warn_kurtosis(job$tags)
-  list(engine = "jar", package_version = getNamespaceVersion("protdcal")[[1L]],
+  first <- runs[[1L]]
+  list(engine = "jar", package_version = getNamespaceVersion("protdcal")[[1L]], catalog_version = first$catalog_version,
        fingerprint = job$fingerprint, settings = list(decimals = engine$decimals, geometric_zero = job$geometric_zero,
                                                      harmonic_zero = job$harmonic_zero),
-       runs = lapply(runs, function(run) run[c("input_sha256", "output_sha256", "started", "elapsed_seconds")]))
+       resources = first$resources, limits = first$limits,
+       runs = lapply(runs, function(run) run[c("input_sha256", "output_sha256", "residue_sha256", "started",
+                                               "elapsed_seconds")]))
 }

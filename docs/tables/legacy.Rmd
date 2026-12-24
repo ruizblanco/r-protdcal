@@ -184,7 +184,7 @@ computed.
 ## Behaviour of ProtDCal 4 that the JAR wrapper guards against
 
 The legacy engine runs the original program unchanged. Its JAR wrapper
-(`pdc_run()`, used by `pdc_engine_jar()`) never alters a value, but it
+(used by `pdc_engine_jar()`) never alters a value, but it
 checks every input and output so that a silent failure of the program cannot
 reach a feature table:
 
@@ -200,7 +200,7 @@ reach a feature table:
 | Custom property names starting with `w` abort IDL runs | refuses such names | D025 |
 | -9999 as a property value is skipped but counted | refuses -9999 as a value | D026 |
 | Contact indices with a modifier lose the protein; `Gc(F)` in an IDL stops the 4.5 residue table | calculates sequences only | D037, D055 |
-| The residue table labels columns by index and modifier only | checks its columns against the request and returns each index once (`pdc_residues()`, `$residues` of `pdc_run()`) | D054 |
+| The residue table labels columns by index and modifier only | checks its columns against the request and returns each index once (`pdc_residues()`) | D054 |
 | `KH<m>` fails on proteins shorter than $m$, `IB` on two or three residues | offers the modifiers `NO` and `ES` only | D007 |
 | Its `K` is not a kurtosis | returns the values with a warning | D017 |
 

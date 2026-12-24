@@ -187,7 +187,7 @@ moment_run <- function(sequences, tags, properties, groups = list()) {
   env <- native_contract_environment()
   warned <- 0L
   result <- withCallingHandlers(
-    pdc_run(sequences, tags = tags, engine = pdc_engine(env$jar), java = env$java, decimals = -1,
+    jar_run(sequences, tags = tags, engine = pdc_engine(env$jar), java = env$java, decimals = -1,
             properties = properties, groups = groups),
     protdcal_kurtosis_warning = function(w) {
       warned <<- warned + 1L

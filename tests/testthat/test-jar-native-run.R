@@ -1,8 +1,8 @@
-# Real-engine runs through the public runner.
+# Real-engine runs through the JAR wrapper's own runner (pdc_run_plan()), without the front end.
 
 run_native <- function(sequences = c(alpha = "ACDE", "b|2 x" = "WWYK", one = "A"), ...) {
   env <- native_contract_environment()
-  pdc_run(sequences, ..., engine = pdc_engine(env$jar), java = env$java)
+  jar_run(sequences, ..., engine = pdc_engine(env$jar), java = env$java)
 }
 native_run_plan <- function(sequences, tags, launch, ...) {
   env <- native_contract_environment()

@@ -16,8 +16,7 @@ pdc_trivial_columns(x, tolerance = 1e-10)
 }
 \arguments{
 \item{x}{A result of \code{\link{pdc_calculate}} (column \code{id}, then
-  descriptors; undefined values \code{NA}) or of \code{\link{pdc_run}}
-  (undefined values -9999, as marked by the JAR's output, or \code{NA}).}
+  descriptors; undefined values \code{NA}), from either engine.}
 \item{tolerance}{Relative tolerance: a column whose defined values span at
   most \code{tolerance} times their largest absolute value is constant. The
   default absorbs rounding, for example a mean of identical values summed in

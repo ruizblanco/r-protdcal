@@ -299,3 +299,17 @@ native_batch <- function(env, fasta, idls = NULL, projects = NULL,
   list(result = result, stderr = native_nonblank(result$stderr),
        lines = read(function(path) readLines(path, warn = FALSE)), tables = read(native_raw_table))
 }
+
+# The JAR wrapper called directly, without the front end: a plan from a tags
+# or project request, executed and verified by pdc_run_plan(). The contract
+# tests use it for what the front end does not show: the project mode, the
+# engine's -9999 and the full provenance of one run.
+jar_run <- function(sequences, tags = NULL, project = NULL, engine, java = NULL, decimals = 3, geometric_zero = 0,
+                    harmonic_zero = 0, properties = list(), groups = list(), sentinel = "preserve", timeout = 600,
+                    memory_mb = 1024) {
+  stopifnot(xor(is.null(tags), is.null(project)))
+  request <- if (is.null(project)) list(tags = tags) else utils::modifyList(list(modifier = "NO", bins = 50L), project)
+  pdc_run_plan(pdc_plan(sequences, request, engine, java = java, decimals = decimals, geometric_zero = geometric_zero,
+                        harmonic_zero = harmonic_zero, properties = properties, groups = groups, timeout = timeout,
+                        memory_mb = memory_mb), sentinel)
+}

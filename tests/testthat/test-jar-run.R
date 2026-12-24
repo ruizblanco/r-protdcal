@@ -43,12 +43,11 @@ expect_refused <- function(run, class, pattern = NULL) {
 test_that("a complete run returns the exact table with sentinels and provenance", {
   run <- raw_run()
   result <- reconcile(run)
-  expect_s3_class(result, "protdcal_result")
+  expect_named(result, c("data", "raw_tokens", "sentinel_mask", "sentinel", "residues", "provenance"))
   expect_identical(result$data, data.frame(FASTA_NAME = c("a", "b c", "d"), Mw_NO_PRT_N1 = c(2418, 71, 0),
                                            HP_NO_PRT_N1 = c(-2.7, 1.8, 0), Mw_NO_PRT_V = c(500.75, -9999, 1)))
   expect_identical(result$raw_tokens[1L, ], c(Mw_NO_PRT_N1 = "2,418.000", HP_NO_PRT_N1 = "-2.700", Mw_NO_PRT_V = "500.750"))
   expect_identical(which(result$sentinel_mask), 8L)
-  expect_output(print(result), "3 proteins x 3 descriptors.*Undefined values \\(-9999\\): 1")
   missing <- reconcile(run, sentinel = "na")
   expect_identical(missing$data$Mw_NO_PRT_V, c(500.75, NA, 1))
   expect_identical(missing$sentinel_mask, result$sentinel_mask)
@@ -79,7 +78,7 @@ test_that("engine messages, status and missing success lines are failures even w
                                   status = 1L), "protdcal_out_of_memory", "limit 512 MB")
   expect_s3_class(error, "protdcal_engine_failure")
   # Blank output is not a message.
-  expect_s3_class(reconcile(raw_run(stderr = " \r\n", log = charToRaw("\r\n"))), "protdcal_result")
+  expect_type(reconcile(raw_run(stderr = " \r\n", log = charToRaw("\r\n")))$data, "list")
 })
 
 test_that("missing and additional output files are refused", {
@@ -105,7 +104,7 @@ test_that("an incomplete residue table is refused (ProtDCal 4.5)", {
   expect_refused(raw_run(residues = crlf(replace(run_residues, 8L, "b c_A_GLY_1\t71.000\t1.800\t71.000"))), incomplete)
   expect_refused(raw_run(residues = c(charToRaw(paste0(run_residues[2:3], "\n", collapse = "")), crlf(run_residues[-(1:3)]))), incomplete)
   # CRLF throughout is accepted as well.
-  expect_s3_class(reconcile(raw_run(residues = crlf(run_residues))), "protdcal_result")
+  expect_type(reconcile(raw_run(residues = crlf(run_residues)))$residues, "list")
   # The residue table is fingerprinted with the protein table.
   expect_match(reconcile(raw_run())$provenance$residue_sha256, "^[0-9a-f]{64}$")
 })
@@ -167,36 +166,49 @@ test_that("tables that are complete but not the planned ones are refused", {
   expect_refused(raw_run(bytes = damaged), mismatch, "damaged")
 })
 
-test_that("pdc_run accepts exactly one request and passes every argument to the plan", {
+test_that("the JAR engine passes the request, its resources and its settings to the plan", {
   sequences <- c(a = "ACDE")
   seen <- NULL
   local_mocked_bindings(
     pdc_fingerprint_engine = function(engine, java) plan_engine(java = java),
-    pdc_run_plan = function(plan, sentinel) { seen <<- list(plan = plan, sentinel = sentinel); "result" })
-  expect_error(pdc_run(sequences, engine = "e", java = "j"), class = "protdcal_invalid_plan")
-  expect_error(pdc_run(sequences, tags = run_tags, project = list(indices = "Mw"), engine = "e", java = "j"),
-               class = "protdcal_invalid_plan")
-  for (project in list("Mw", list("Mw"), list(indices = "Mw"),
-                       list(indices = "Mw", groups = "PRT", invariants = "N1", extra = 1))) {
-    expect_error(pdc_run(sequences, project = project, engine = "e", java = "j"), class = "protdcal_invalid_plan")
-  }
+    pdc_run_plan = function(plan, sentinel) {
+      seen <<- list(plan = plan, sentinel = sentinel)
+      columns <- plan$descriptors
+      list(data = data.frame(FASTA_NAME = "a", matrix(1, 1L, length(columns), dimnames = list(NULL, columns)),
+                             check.names = FALSE),
+           raw_tokens = matrix("1.00000", 1L, length(columns), dimnames = list(NULL, columns)),
+           residues = NULL, provenance = list(catalog_version = plan$catalog, resources = plan$resources,
+                                              limits = plan$limits, input_sha256 = "i", output_sha256 = "o",
+                                              residue_sha256 = "r"))
+    })
+  jar <- pdc_engine_jar(pdc_engine("/e"), java = "/j", decimals = 5, timeout = 9, memory_mb = 99)
   for (tag in c("wCO_NO_PRT_N1", "wCO(Mw)_NO_PRT_N1", "A_NO_PRT_N1", "Vm_NO_PRT_N1")) {
-    expect_error(pdc_run(sequences, tags = tag, engine = "e", java = "j"), class = "protdcal_error", info = tag)
+    expect_error(pdc_calculate(sequences, tag, engine = jar), class = "protdcal_error", info = tag)
   }
   expect_null(seen)
 
-  expect_identical(pdc_run(sequences, project = list(indices = "Mw", groups = "PRT", invariants = c("N1", "MI")),
-                           engine = "e", java = "/j"), "result")
-  expect_identical(seen$plan, build_plan(request = list(indices = "Mw", groups = "PRT", invariants = c("N1", "MI"),
-                                                        modifier = "NO", bins = 50), engine = plan_engine(java = "/j"),
-                                         timeout = 600, memory_mb = 1024))
+  # A project reaches the JAR as its tags.
+  project <- pdc_project(indices = "Mw", groups = "PRT", invariants = c("N1", "MI"))
+  got <- pdc_calculate(sequences, project = project, engine = jar)
+  expect_identical(seen$plan, build_plan(request = list(tags = pdc_project_descriptors(project)),
+                                         engine = plan_engine(java = "/j"), decimals = 5, timeout = 9, memory_mb = 99))
+  expect_identical(seen$sentinel, "na")
+  expect_null(attr(got, "tokens"))
   z <- list(z = custom_property())
   g <- list(g1 = cbind(1, 2))
-  pdc_run(sequences, tags = "z_ES_g1_MI7", engine = "e", java = "/j", decimals = 5, geometric_zero = 1, harmonic_zero = 2,
-          properties = z, groups = g, sentinel = "na", timeout = 9, memory_mb = 99)
+  got <- pdc_calculate(sequences, "z_ES_g1_MI7", engine = pdc_engine_jar(pdc_engine("/e"), java = "/j", decimals = 5,
+                                                                          timeout = 9, memory_mb = 99, tokens = TRUE),
+                       properties = z, groups = g, settings = list(geometric_zero = 1, harmonic_zero = 2))
   expect_identical(seen, list(plan = build_plan(request = list(tags = "z_ES_g1_MI7"), engine = plan_engine(java = "/j"),
                                                 decimals = 5, geometric_zero = 1, harmonic_zero = 2, properties = z,
                                                 groups = g, timeout = 9, memory_mb = 99), sentinel = "na"))
+  expect_identical(attr(got, "tokens"), matrix("1.00000", 1L, 1L, dimnames = list("a", "z_ES_g1_MI7")))
+  info <- attr(got, "engine")
+  expect_identical(info$limits, seen$plan$limits)
+  expect_identical(info$resources, seen$plan$resources)
+  expect_identical(info$catalog_version, pdc_catalog_version)
+  expect_identical(info$runs[[1L]]$residue_sha256, "r")
+  expect_error(pdc_engine_jar(pdc_engine("/e"), tokens = NA), class = "protdcal_invalid_argument")
 })
 
 test_that("an invalid sentinel policy is refused before anything runs", {

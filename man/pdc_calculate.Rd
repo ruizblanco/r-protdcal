@@ -135,7 +135,7 @@ exchanged GLN/GLU values of several property scales, the skewness and
 kurtosis, the doubled residues of chains not named A, and the accessible
 areas. Most descriptors agree with the legacy engine to a relative
 difference of 1e-9. The JAR engine calculates sequences only, and only the
-descriptors of the JAR wrapper's allowlist (\code{\link{pdc_run}}); it
+descriptors of the JAR wrapper's allowlist (see \code{\link{pdc_engine_jar}}); it
 refuses anything else before starting Java.
 }
 \value{
@@ -143,8 +143,13 @@ refuses anything else before starting Java.
 descriptor in the requested order (then one per project function), and the
 attribute \code{engine}: a list naming the engine (\code{"r"} or
 \code{"jar"}) with its provenance: for the R engine the package version and
-the version and SHA-256 of its constants file, for the JAR engine the fingerprints of the JAR and of Java and of each run's input
-and output. Undefined values are \code{NA} with either engine. With
+the version and SHA-256 of its constants file, for the JAR engine the fingerprints of the JAR and of Java, its settings,
+custom resources and limits, and the SHA-256 of each run's input files,
+protein table and residue table. Undefined values are \code{NA} with either
+engine. With \code{pdc_engine_jar(tokens = TRUE)}, the attribute
+\code{tokens} holds the numbers as the JAR printed them (a character matrix
+with the protein identifiers as row names and the descriptors as column
+names; undefined values are \code{"-9999"}). With
 \code{drop_trivial = TRUE}, the attribute \code{trivial} names the columns
 removed. With \code{residues = TRUE}, the attribute \code{residues} holds
 the residue values (see Details), which \code{pdc_residues()} returns.

@@ -2,7 +2,7 @@
 #  1. dispatch overhead: pdc_calculate() against the R engine's internal calls,
 #     on a tiny request where overhead dominates;
 #  2. the JAR through the front end, serial and with workers, against the JAR
-#     wrapper called directly (pdc_run()), and the R engine on the same request;
+#     wrapper's runner called directly (pdc_run_plan()), and the R engine on the same request;
 #  3. the Java garbage collector: CPU time of one JAR run and wall time of four
 #     concurrent runs, with the wrapper's fixed arguments and with
 #     -XX:+UseSerialGC added (an experiment: the wrapper accepts no extra
@@ -66,8 +66,10 @@ jar_path <- Sys.getenv("PROTDCAL_TEST_JAR")
 java <- Sys.getenv("PROTDCAL_TEST_JAVA")
 if (nzchar(jar_path) && file.exists(jar_path)) {
   java <- if (nzchar(java)) java else NULL
-  add("JAR, pdc_run() directly", 1L,
-      best(function() pdc_run(sequences, tags, engine = pdc_engine(jar_path), java = java, decimals = -1, sentinel = "na")))
+  ns <- asNamespace("protdcal")
+  add("JAR, wrapper runner directly", 1L,
+      best(function() ns$pdc_run_plan(ns$pdc_plan(sequences, list(tags = tags), pdc_engine(jar_path), java = java,
+                                                  decimals = -1), sentinel = "na")))
   jar <- pdc_engine_jar(jar_path, java = java)
   for (w in c(1L, 2L, 4L)) {
     add("JAR via pdc_calculate()", w, suppressWarnings(best(function() pdc_calculate(sequences, tags, engine = jar, workers = w))))

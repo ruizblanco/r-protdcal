@@ -77,7 +77,7 @@ test_that("the JAR engine runs through the shared front end without changing the
   expect_output(print(jar), "ProtDCal 4.5")
   got <- pdc_calculate(engine_seqs, engine_shared_tags, engine = jar)
   # The adapter returns exactly what the wrapper returns, -9999 as NA.
-  direct <- pdc_run(engine_seqs, engine_shared_tags, engine = pdc_engine(env$jar), java = env$java, decimals = -1,
+  direct <- jar_run(engine_seqs, engine_shared_tags, engine = pdc_engine(env$jar), java = env$java, decimals = -1,
                     sentinel = "na")
   expect_identical(got$id, direct$data$FASTA_NAME)
   expect_identical(unname(as.list(got[, -1L])), unname(as.list(direct$data[, -1L])))
@@ -92,6 +92,18 @@ test_that("the JAR engine runs through the shared front end without changing the
   parallel <- pdc_calculate(engine_seqs, engine_shared_tags, engine = jar, workers = 2)
   expect_identical(parallel[, -1L], got[, -1L])
   expect_length(attr(parallel, "engine")$runs, 2L)
+  # The numbers as the JAR printed them, on request, in input order.
+  tokens <- attr(pdc_calculate(engine_seqs, engine_shared_tags, engine = pdc_engine_jar(env$jar, java = env$java, tokens = TRUE),
+                               workers = 2), "tokens")
+  expect_identical(tokens, `dimnames<-`(direct$raw_tokens, list(names(engine_seqs), engine_shared_tags)))
+  expect_null(attr(got, "tokens"))
+  # A refusal on a worker keeps its classes and its run.
+  big <- c(engine_seqs, big = strrep("ACDEFGHIKL", 1e4))
+  error <- tryCatch(pdc_calculate(big, "Mw_NO_PRT_N1", engine = pdc_engine_jar(env$jar, java = env$java, memory_mb = 64),
+                                  workers = 2), error = identity)
+  expect_s3_class(error, "protdcal_out_of_memory")
+  expect_s3_class(error, "protdcal_run_error")
+  expect_false(error$run$status == 0L)
 })
 
 test_that("residue values come with their modifier from the R engine, in input order, also with workers", {
@@ -136,8 +148,8 @@ test_that("the JAR engine returns its residue table: unmodified values, one colu
   expect_equal(res$Z1_NO[!qe], r$Z1_NO[!qe], tolerance = 1e-9)
   expect_identical(unique(res$Z1_NO[res$residue == "Q"]), 3.08)
   expect_identical(pdc_residues(pdc_calculate(engine_seqs, tags, engine = jar, residues = TRUE, workers = 2)), res)
-  # pdc_run() returns the table as the engine writes it.
-  direct <- pdc_run(engine_seqs, tags, engine = pdc_engine(env$jar), java = env$java)
+  # The wrapper reads the table as the engine writes it.
+  direct <- jar_run(engine_seqs, tags, engine = pdc_engine(env$jar), java = env$java)
   expect_identical(names(direct$residues), c("id", "position", "residue", "HP_NO", "Mw_NO", "Z1_NO"))
 })
 
@@ -209,12 +221,8 @@ test_that("trivial columns are found and dropped on request (D022 in the R engin
   # One protein: only columns without any defined value.
   expect_warning(one <- pdc_trivial_columns(x[1, ]), class = "protdcal_trivial_warning")
   expect_identical(one, c("none", "single"))
-  # pdc_run(): -9999 marks undefined values.
-  legacy <- structure(list(data = data.frame(FASTA_NAME = c("a", "b"), u = c(-9999, -9999), v = c(1, 2), w = c(-9999, 3)),
-                           sentinel_mask = cbind(u = c(TRUE, TRUE), v = c(FALSE, FALSE), w = c(TRUE, FALSE))),
-                      class = "protdcal_result")
-  expect_identical(pdc_trivial_columns(legacy), c("u", "w"))
   expect_error(pdc_trivial_columns(list()), class = "protdcal_invalid_argument")
+  expect_error(pdc_trivial_columns(data.frame(FASTA_NAME = "a", u = 1)), class = "protdcal_invalid_argument")
   expect_error(pdc_trivial_columns(x, tolerance = -1), class = "protdcal_invalid_argument")
 
   # Every combination is calculated; drop_trivial removes the constant and empty ones.
@@ -228,6 +236,25 @@ test_that("trivial columns are found and dropped on request (D022 in the R engin
   expect_identical(attr(got, "engine"), attr(all, "engine"))
   expect_identical(got[, -1L], all[, names(got)[-1L]])
   expect_error(pdc_calculate(seqs, tags, drop_trivial = NA), class = "protdcal_invalid_argument")
+})
+
+test_that("an engine's printed values are assembled in input order and follow dropped columns", {
+  engine <- register_test_engine(run = function(engine, job, proteins) {
+    sizes <- vapply(proteins, function(p) length(p$residues), numeric(1))
+    values <- outer(sizes, c(1, 0))
+    structure(values, tokens = matrix(sprintf("%.1f", values), nrow(values)))
+  })
+  got <- pdc_calculate(engine_seqs, c("Mw_NO_PRT_N1", "Mw_NO_TRP_N1"), engine = engine, workers = 1)
+  tokens <- attr(got, "tokens")
+  expect_identical(dimnames(tokens), list(names(engine_seqs), c("Mw_NO_PRT_N1", "Mw_NO_TRP_N1")))
+  expect_identical(unname(tokens[, 1L]), sprintf("%.1f", nchar(engine_seqs)))
+  dropped <- pdc_calculate(engine_seqs, c("Mw_NO_PRT_N1", "Mw_NO_TRP_N1"), engine = engine, drop_trivial = TRUE)
+  expect_identical(attr(dropped, "tokens"), tokens[, "Mw_NO_PRT_N1", drop = FALSE])
+  wrong <- register_test_engine(run = function(engine, job, proteins) {
+    structure(matrix(1, length(proteins), 2L), tokens = matrix("1", length(proteins), 1L))
+  })
+  expect_error(pdc_calculate(engine_seqs, c("Mw_NO_PRT_N1", "Mw_NO_TRP_N1"), engine = wrong), "token table",
+               class = "protdcal_engine_error")
 })
 
 test_that("the parser says which tags the JAR engine calculates, as its plan decides", {

@@ -39,10 +39,17 @@ pdc_parallel_map <- function(chunks, proteins, engine, job, workers, cluster) {
     else loadNamespace("protdcal")
     NULL
   }
-  task <- function(part, engine, job) utils::getFromNamespace("pdc_plugin_run", "protdcal")(engine, job, part)
+  # A refusal on a worker is raised here with its classes and fields (a run
+  # refused by the JAR wrapper keeps its files in `run`).
+  task <- function(part, engine, job) {
+    tryCatch(utils::getFromNamespace("pdc_plugin_run", "protdcal")(engine, job, part),
+             protdcal_error = function(e) structure(list(condition = e), class = "pdc_worker_error"))
+  }
   environment(setup) <- environment(task) <- globalenv()
   parallel::clusterCall(cluster, setup, path, dev, .libPaths())
-  parallel::clusterApply(cluster, lapply(chunks, function(chunk) proteins[chunk]), task, engine = engine, job = job)
+  parts <- parallel::clusterApply(cluster, lapply(chunks, function(chunk) proteins[chunk]), task, engine = engine, job = job)
+  for (part in parts) if (inherits(part, "pdc_worker_error")) stop(part$condition)
+  parts
 }
 
 #' Calculate ProtDCal descriptors
@@ -82,15 +89,35 @@ pdc_calculate <- function(x, descriptors = NULL, project = NULL, engine = pdc_en
   names(result) <- c("id", columns)
   rownames(result) <- NULL
   attr(result, "engine") <- pdc_plugin_describe(engine, job, lapply(parts, attr, "provenance"))
+  tokens <- pdc_token_table(engine, parts, chunks, names(proteins), columns)
   if (drop_trivial) {
     trivial <- pdc_trivial_columns(result)
     engine_info <- attr(result, "engine")
     result <- result[, setdiff(names(result), trivial), drop = FALSE]
     attr(result, "engine") <- engine_info
     attr(result, "trivial") <- trivial
+    if (!is.null(tokens)) tokens <- tokens[, names(result)[-1L], drop = FALSE]
   }
+  if (!is.null(tokens)) attr(result, "tokens") <- tokens
   if (residues) attr(result, "residues") <- pdc_residue_table(engine, proteins, chunks, parts)
   result
+}
+
+# The values as the engine printed them, when it gives them: a character
+# matrix with the proteins as rows and the descriptors as columns.
+pdc_token_table <- function(engine, parts, chunks, ids, columns) {
+  tables <- lapply(parts, attr, "tokens")
+  given <- !vapply(tables, is.null, logical(1))
+  if (!any(given)) return(NULL)
+  for (k in seq_along(parts)) {
+    if (!given[[k]] || !is.character(tables[[k]]) || !identical(dim(tables[[k]]), dim(parts[[k]]))) {
+      pdc_abort("The engine returned a token table of the wrong shape.", class = "protdcal_engine_error",
+                engine = class(engine)[[1L]])
+    }
+  }
+  tokens <- do.call(rbind, tables)[order(unlist(chunks)), , drop = FALSE]
+  dimnames(tokens) <- list(ids, columns)
+  tokens
 }
 
 # The residue table of a calculation: the residues of every protein, in input
@@ -146,17 +173,12 @@ pdc_trivial_columns <- function(x, tolerance = 1e-10) {
   if (!is.numeric(tolerance) || length(tolerance) != 1L || is.na(tolerance) || tolerance < 0) {
     pdc_abort("`tolerance` must be a non-negative number.", class = "protdcal_invalid_argument", argument = "tolerance")
   }
-  if (inherits(x, "protdcal_result")) {
-    # pdc_run(): -9999 marks undefined values (D026).
-    data <- x$data[, -1L, drop = FALSE]
-    undefined <- as.matrix(x$sentinel_mask) | is.na(as.matrix(data))
-  } else if (is.data.frame(x) && identical(names(x)[1L], "id")) {
-    data <- x[, -1L, drop = FALSE]
-    undefined <- is.na(as.matrix(data))
-  } else {
-    pdc_abort("`x` must be a result of pdc_calculate() (columns id, descriptors) or of pdc_run().",
+  if (!is.data.frame(x) || !identical(names(x)[1L], "id")) {
+    pdc_abort("`x` must be a result of pdc_calculate() (columns id, descriptors).",
               class = "protdcal_invalid_argument", argument = "x")
   }
+  data <- x[, -1L, drop = FALSE]
+  undefined <- is.na(as.matrix(data))
   if (!all(vapply(data, is.numeric, logical(1)))) {
     pdc_abort("Every column of `x` but the first must be numeric.", class = "protdcal_invalid_argument", argument = "x")
   }

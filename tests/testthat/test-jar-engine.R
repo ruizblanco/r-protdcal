@@ -228,8 +228,8 @@ test_that("the JAR runs with only the libraries command-line runs load", {
 
   seqs <- c(p1 = "MKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQ", p2 = "GSKDEWRTAL")
   tags <- c("Mw_NO_PRT_N1", "HP_ES_NPR_Ar", "Gw(U)_NO_PRT_V", "Z1_ES_ARM_MX", "ISA_NO_PLR_G")
-  a <- pdc_run(seqs, tags, engine = pdc_engine(env$jar), java = env$java, decimals = -1)
-  b <- pdc_run(seqs, tags, engine = pdc_engine(file.path(slim, "ProtDCal.jar")), java = env$java, decimals = -1)
+  a <- jar_run(seqs, tags, engine = pdc_engine(env$jar), java = env$java, decimals = -1)
+  b <- jar_run(seqs, tags, engine = pdc_engine(file.path(slim, "ProtDCal.jar")), java = env$java, decimals = -1)
   expect_identical(b$raw_tokens, a$raw_tokens)
   expect_identical(b$residues, a$residues)
 

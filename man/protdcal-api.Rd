@@ -15,8 +15,9 @@ The identifiers, and what each engine does with them, are listed by
 \code{\link{pdc_catalog}}. Projects and IDL files are read and written
 for both engines by \code{\link{pdc_project_read}},
 \code{\link{pdc_idl_read}} and their writers. An IDL file does not record
-all parameters or resources needed for inference. Sequence descriptors are
-calculated with \code{\link{pdc_run}}.
+all parameters or resources needed for inference. Descriptors are
+calculated with \code{\link{pdc_calculate}}, with the JAR as
+\code{engine = \link{pdc_engine_jar}()}.
 
 \code{pdc_engine(jar = NULL)} describes a ProtDCal installation; by default
 the one of the companion package \pkg{protdcaljar}, which distributes the

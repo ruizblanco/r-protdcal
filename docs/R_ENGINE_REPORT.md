@@ -76,7 +76,7 @@ Two engines behind one front end, `pdc_calculate()`:
 - `pdc_catalog(type)` (every identifier, with what each engine does with it), `pdc_parse_descriptors()` (with a column saying whether the JAR engine calculates each tag), `pdc_read_fasta()`, `pdc_read_pdb()`, `pdc_trivial_columns()`.
 - `pdc_read_properties(path)`: custom residue properties from delimited files (one line per residue or per property, as ProtDCal's `PropertyIndices.idx`); every `properties` argument also takes the paths directly.
 - Projects: `pdc_project()`, `pdc_project_template()`, `pdc_project_read()`, `pdc_project_write()`, `pdc_project_descriptors()`, `pdc_project_summary()`; IDL: `pdc_project_to_idl()`, `pdc_idl_read()`, `pdc_idl_write()`.
-- `dev`'s functions (`pdc_run()`, `pdc_engine()`, `pdc_doctor()`, `read_pdc_protein_output()`) are unchanged. Projects and IDL files have one reader and writer for both engines (`pdc_project_read()`, `pdc_idl_read()` and their writers).
+- Both engines run through `pdc_calculate()`; `dev`'s `pdc_run()` became `pdc_calculate(engine = pdc_engine_jar())`, with the JAR's printed numbers on request (`tokens = TRUE`). `pdc_engine()`, `pdc_doctor()` and `read_pdc_protein_output()` are unchanged. Projects and IDL files have one reader and writer for both engines (`pdc_project_read()`, `pdc_idl_read()` and their writers).
 
 ### Creating projects
 
@@ -190,7 +190,7 @@ Summary of `ARCHITECTURE.md`:
 - An engine is an S3 object with four methods (prepare, run a chunk, number
   of chunks, provenance). The JAR plugin is 53 lines and reuses `dev`'s plan,
   workspace, Java launch and output verification unchanged; its values are
-  identical to `pdc_run()`'s. Dispatch costs less than measurement noise.
+  identical to those of the wrapper's own runner. Dispatch costs less than measurement noise.
 - The JAR gets parallel workers from the shared front end. They gain little
   today because a JAR run already keeps about three cores busy with Java's
   parallel garbage collector; `-XX:+UseSerialGC` gives the same values with
@@ -207,7 +207,7 @@ Summary of `ARCHITECTURE.md`:
 
 | File | Content | Needs the JAR |
 |---|---|---|
-| `test-core-engines.R` | the front end with a test engine (order, shape, `NA`), both engines through one interface, JAR values = `pdc_run()`, JAR = R engine where no documented difference applies, JAR with workers = serial, custom resources, refusals, one kurtosis warning | partly |
+| `test-core-engines.R` | the front end with a test engine (order, shape, `NA`), both engines through one interface, JAR values = the wrapper's runner, printed numbers on request, worker refusals with their classes, JAR = R engine where no documented difference applies, JAR with workers = serial, custom resources, refusals, one kurtosis warning | partly |
 | `test-core-project.R` | project building, both dialects, template, IDL, JAR runs of written files, weighted 3D round trip | partly |
 | `test-r-engine.R` | parsing, modifiers, invariants, standard S and K, means, custom resources, property files in both layouts and their refusals, FASTA, parallel = serial | no |
 | `test-r-engine-parity.R` | sequence indices, custom properties, groups and settings against the JAR | yes |

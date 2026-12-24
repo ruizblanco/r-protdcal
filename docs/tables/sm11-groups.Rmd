@@ -88,8 +88,8 @@ values:
 - `pdc_calculate(..., drop_trivial = TRUE)` removes the trivial columns
   from the result and names them in the attribute `trivial`;
 - `pdc_trivial_columns(x)` returns their names for any result of
-  `pdc_calculate()` or `pdc_run()`, so that columns chosen on one data set
-  can be dropped in another.
+  `pdc_calculate()`, so that columns chosen on one data set can be dropped
+  in another.
 
 A column is **trivial** when it has no defined value (`NA`; -9999 in the
 output of the legacy engine), or when its defined values are all equal within

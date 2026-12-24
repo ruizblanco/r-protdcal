@@ -104,8 +104,8 @@ Consequences:
   hash table for residues of the same type, sequence order in custom range
   groups. The same values in another order give another $K_\text{legacy}$.
 - Legacy values cannot be converted to $G_2$; they must be recalculated.
-- `pdc_engine_jar()` and `pdc_run()` return the JAR's values unchanged, with
-  a warning of class `protdcal_kurtosis_warning` once per call.
+- `pdc_engine_jar()` returns the JAR's values unchanged, with a warning of
+  class `protdcal_kurtosis_warning` once per call.
 :::
 
 ## Size limits
