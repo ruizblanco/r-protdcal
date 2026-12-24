@@ -35,13 +35,17 @@ steps to unify the two code paths.
   tags is dominated by the 3 s start of Java, so workers help only large or
   `ES`-heavy requests. On the measured request the R engine is 20 times
   faster than the JAR.
-- **Shared code.** About 750 lines are written twice today, once per engine:
-  custom resources, sequence checks, tag parsing, catalogs, project and IDL
-  files, project expansion and settings. The front end, chunking, parallel
-  workers, request validation and result assembly are already shared.
-- **Migration:** after the merge, the remaining duplicates are removed in
-  stages (section 6), each a small, separately tested change, keeping `dev`'s
-  fail-closed rules inside the JAR plugin.
+- **Shared code.** Before the migration about 750 lines were written twice,
+  once per engine: custom resources, sequence checks, tag parsing, catalogs,
+  project and IDL files, project expansion and settings. After it (section
+  6, steps M1-M8, done) only project expansion and settings remain, 46 lines
+  of the JAR wrapper against 34 shared (section 4.2). The front end,
+  chunking, parallel workers, request validation, result assembly, frozen
+  feature sets and the memory check are shared.
+- **Migration:** done in stages (section 6), each a small, separately tested
+  change that kept `dev`'s fail-closed rules inside the JAR plugin and
+  changed no value. `pdc_calculate()` is the one entry point of both
+  engines.
 
 ## 2. Layout
 
@@ -49,9 +53,16 @@ Files are grouped by role, and tests carry the same prefix:
 
 | Prefix | Role | R files | Code lines (no comments or blank lines) | Tests |
 |---|---|---|---|---|
-| `core-` | shared by both engines: conditions, residue data, input (FASTA, PDB), descriptor grammar, projects and IDL, request, engine interface, front end | 9 | 1,225 | `test-core-*` (3 files) |
-| `jar-` | the JAR engine: `dev`'s wrapper (catalog, tags, files, specs, engine diagnostics, plan, workspace, run, output) and its plugin adapter | 10 | 1,304 | `test-jar-*` (20 files) |
-| `r-` | the R engine: indices, modifiers, groups, operators, structures, surface, energies, contacts, constants, plugin | 10 | 936 | `test-r-*` (7 files) |
+| `core-` | shared by both engines: conditions, residue data, input (FASTA, PDB), descriptor grammar and catalog, projects and IDL, request and its checks, engine interface, front end, frozen feature sets and memory | 10 | 1,434 | `test-core-*` (4 files) |
+| `jar-` | the JAR engine: `dev`'s wrapper (registry of JAR evidence, IDL-form rules, specs, engine diagnostics, plan, workspace, run, output) and its plugin adapter | 9 | 1,151 | `test-jar-*` (20 files) |
+| `r-` | the R engine: indices, modifiers, groups, operators, structures, surface, energies, contacts, constants, plugin | 10 | 937 | `test-r-*` (7 files) |
+
+`R/jar-specs.R` (`pdc_spec()`, `validate_pdc_spec()`, `pdc_parameters()`)
+is `dev`'s model of a ProtDCal configuration and parameter file. No
+migration step covered it: the R engine takes its settings through the
+shared request (`settings`), and nothing in the front end uses the spec
+model. Whether to keep it public, fold it into the request, or remove it is
+open.
 
 The fixed constants of the R engine's indices and functions are not in the
 code: they are set in `inst/constants/r-engine.yml` (value, unit and source
@@ -67,7 +78,8 @@ a commit of their own, so `git` follows them through the renames (section 7).
 
 ### 2.1 The plugin interface
 
-`R/core-engine.R` defines four generics; an engine is an object of class
+`R/core-engine.R` defines four required generics, and `R/core-features.R`
+two optional ones with defaults; an engine is an object of class
 `c("pdc_engine_<name>", "pdc_engine")` with methods for them.
 
 | Generic | Runs | Does |
@@ -75,7 +87,9 @@ a commit of their own, so `git` follows them through the renames (section 7).
 | `pdc_plugin_prepare(engine, request, proteins)` | once, in the calling process | refuses what the engine cannot calculate and returns the job: everything the chunks need, serializable |
 | `pdc_plugin_run(engine, job, proteins)` | once per chunk, on a worker | returns a numeric matrix, one row per protein and one column per tag (then per project function), `NA` for undefined values; with `residues = TRUE` also the attribute `residues`, one row per residue and one named column per residue value, which the front end binds in input order |
 | `pdc_plugin_chunks(engine, workers, proteins)` | once | how many chunks: R engine four per worker (no start-up cost, better balance), JAR one per worker (each chunk starts Java) |
-| `pdc_plugin_describe(engine, job, runs)` | once, after all chunks | provenance: R engine the package version and the version and SHA-256 of its constants file; JAR the fingerprints of the JAR and of Java and of each run's input and output |
+| `pdc_plugin_describe(engine, job, runs)` | once, after all chunks | provenance: R engine the package version and the version and SHA-256 of its constants file; JAR the fingerprints of the JAR and of Java, settings, custom resources, limits and each run's input, output and residue table |
+| `pdc_plugin_identity(engine, job)` (optional) | once, before the chunks | what makes two runs give the same values (R engine: its constants file; JAR: the JAR, its two libraries, its decimals); recorded by `pdc_freeze()` and compared at replay |
+| `pdc_plugin_memory(engine, job)` (optional) | once, before the chunks | megabytes of one run (JAR: its heap; R engine: 0, not checked), multiplied by the runs at once and checked against the machine's memory |
 
 The front end (`R/core-calculate.R`) does the rest: it resolves the request
 (`R/core-request.R`: tags or project, custom properties (also from files,
@@ -83,7 +97,8 @@ The front end (`R/core-calculate.R`) does the rest: it resolves the request
 validated once), reads the proteins, splits them into contiguous chunks of
 similar total length, runs the chunks serially or on a PSOCK cluster, checks
 the shape of each chunk's table, converts non-finite values to `NA`, restores
-the input order and returns a data frame with the attribute `engine`.
+the input order and returns a data frame with the attributes `engine` and
+`request` (and `tokens` when the engine gives printed numbers).
 
 ### 2.2 The JAR plugin
 
