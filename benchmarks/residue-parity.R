@@ -9,8 +9,7 @@
 # index) and prints the share of exact residues per index and structure.
 # DGel differs wherever GLN or GLU take part: the R engine has their ECI values
 # in place (D018). DGel, DGLJ and DGtor carry the R engine's own fitted
-# factors (D067) and DGel its normalization by <r>^2 (D045): they are
-# compared after converting to ProtDCal's factors and normalization (column
+# factors (D067): they are compared after converting to ProtDCal's (column
 # `r`; `r_engine` keeps the R engine's value). DA, DAnp, W(F), Gw(F), wSp use the
 # unfolded areas of D066 and A, Gs(F) the corrected surface (D038).
 
@@ -52,9 +51,7 @@ for (pdb in pdbs[file.exists(pdbs)]) {
   for (k in seq_along(indices)) {
     r <- pdc_index_values(protein, indices[[k]][[1L]], indices[[k]][[2L]], catalog$family[catalog$id == indices[[k]][[1L]]], ctx)
     j <- jar[, paste0(label[[k]], "_NO")]
-    ca <- protein$structure$backbone$CA
-    radius <- sqrt(colSums((t(ca) - colMeans(ca))^2))
-    factor <- c(DGel = 7.607573 / pdc_constant("electrostatics", "kel") * mean(radius)^2 / mean(radius^2),
+    factor <- c(DGel = 7.607573 / pdc_constant("electrostatics", "kel"),
                 DGLJ = 63.9809 / pdc_constant("lennard_jones", "klj"),
                 DGtor = 1.219202 / pdc_constant("torsion", "ktor"))[label[[k]]]
     all[[length(all) + 1L]] <- data.frame(pdb = basename(pdb), residue = rownames(jar), index = label[[k]], jar = j,

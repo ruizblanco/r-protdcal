@@ -10,13 +10,15 @@ check-structures.R:
    2 A), so that no peptide bond is made across a gap; each piece gets its
    own termini.
 2. PDBFixer adds missing heavy atoms of the residues present (no missing
-   residues are built) and the hydrogens at pH 7.
+   residues are built; random seed 1, so that runs repeat) and the
+   hydrogens at pH 7.
 3. In vacuum, without cutoff and with a dielectric constant of 1, as the
-   thesis's GROMOS energies: the hydrogens are minimized with the heavy atoms
-   fixed, then every atom with the heavy atoms restrained to their deposited
-   positions (4184 kJ/(mol nm^2), 10 kcal/(mol A^2)), which relieves the
-   clashes a force field finds in deposited coordinates; `heavy_rmsd` (A)
-   says how far the heavy atoms moved.
+   thesis's GROMOS energies: the hydrogens and the added heavy atoms are
+   minimized with the deposited heavy atoms fixed, then every atom with the
+   deposited heavy atoms restrained to their positions (4184 kJ/(mol nm^2),
+   10 kcal/(mol A^2)), which relieves the clashes a force field finds in
+   deposited coordinates; `heavy_rmsd` (A) says how far the deposited heavy
+   atoms moved.
 4. Energies, without the restraints:
    - torsion: the dihedral terms (PeriodicTorsionForce, proper and improper)
      as sum k cos(n phi - delta), that is without the constant k of each term,
@@ -26,7 +28,19 @@ check-structures.R:
    - lj and coulomb: the Lennard-Jones and Coulomb terms of the
      NonbondedForce (all pairs, 1-4 pairs scaled as the force field
      defines); Lennard-Jones is the nonbonded energy with every charge set to
-     zero, Coulomb the rest.
+     zero, Coulomb the rest;
+   - electrostatic interaction between residues that are not neighbours in
+     the chain (|i - j| >= 2), the pairs the R engine's DGel counts (its
+     C-alpha distance of at least 4 A leaves out a residue and its
+     neighbours, 3.8 A apart): coulomb_nonlocal, the Coulomb energy of the
+     atom pairs of such residues in vacuum; gb_nonlocal, the response of the
+     solvent to the same pairs in the generalized Born implicit solvent of
+     Amber (GBn2, implicit/gbn2.xml; solute dielectric 1, solvent 78.5, no
+     salt; same coordinates); coulomb_gb = coulomb_nonlocal + gb_nonlocal,
+     their interaction in water, screened by the solvent. gb_self (the Born
+     solvation of every charge on its own) and gb_nonpolar (the surface
+     term) are the other terms of the GB force; they depend on the burial of
+     each atom, not on its partners.
 
 Run from the package root in the development environment, activated (numpy
 needs the environment's libraries on the path; a bare call of its python.exe
@@ -51,7 +65,7 @@ os.environ["OPENMM_DEFAULT_PLATFORM"] = "CPU"
 ROOT = os.path.join("data-raw", "fitting", "structures")
 OUT = os.path.join(ROOT, "forcefield-energies.csv")
 FIELDS = ["file", "residues", "pieces", "atoms", "heavy_rmsd", "torsion", "torsion_backbone", "lj", "coulomb",
-          "potential", "error"]
+          "coulomb_nonlocal", "gb_nonlocal", "coulomb_gb", "gb_self", "gb_nonpolar", "potential", "error"]
 
 
 def split_at_gaps(path):
@@ -102,7 +116,7 @@ def energies(entry):
         fixer.missingResidues = {}
         fixer.findNonstandardResidues()
         fixer.findMissingAtoms()
-        fixer.addMissingAtoms()
+        fixer.addMissingAtoms(seed=1)
         fixer.addMissingHydrogens(7.0)
         ff = app.ForceField("amber14-all.xml")
         system = ff.createSystem(fixer.topology, nonbondedMethod=app.NoCutoff, constraints=None, rigidWater=False)
@@ -110,7 +124,11 @@ def energies(entry):
         for k, force in enumerate(system.getForces()):
             force.setForceGroup(min(k, 30))
         atoms = list(fixer.topology.atoms())
-        heavy = [i for i, a in enumerate(atoms) if a.element is not None and a.element.symbol != "H"]
+        # Heavy atoms of the deposited file (chain piece, residue number and
+        # insertion code, atom name); PDBFixer keeps the residue identifiers.
+        deposited = {(l[21], l[22:27].strip(), l[12:16].strip()) for l in text.splitlines() if l.startswith("ATOM  ")}
+        heavy = [i for i, a in enumerate(atoms) if a.element is not None and a.element.symbol != "H"
+                 and (a.residue.chain.id, (a.residue.id + a.residue.insertionCode).strip(), a.name) in deposited]
         start = np.array(fixer.positions.value_in_unit(unit.nanometer))
         restraint = openmm.CustomExternalForce("0.5*kr*((x-x0)^2+(y-y0)^2+(z-z0)^2)")
         restraint.addGlobalParameter("kr", 0.0)
@@ -174,13 +192,67 @@ def energies(entry):
             nb.setExceptionParameters(i, a, b, 0.0, sigma, eps)
         nb.updateParametersInContext(context)
         lj = group_energy(k_nb)
+        coulomb = total_nb - lj
+
+        # Generalized Born (GBn2) on the same coordinates.
+        gsystem = app.ForceField("amber14-all.xml", "implicit/gbn2.xml").createSystem(
+            fixer.topology, nonbondedMethod=app.NoCutoff, constraints=None)
+        gforces = gsystem.getForces()
+        for k, force in enumerate(gforces):
+            force.setForceGroup(min(k, 30))
+        k_gb = [k for k, f in enumerate(gforces) if isinstance(f, openmm.CustomGBForce)][0]
+        gb = gforces[k_gb]
+        terms = [gb.getEnergyTermParameters(j) for j in range(gb.getNumEnergyTerms())]
+        pair_type = openmm.CustomGBForce.ParticlePairNoExclusions
+        role = ["pair" if t == pair_type and "charge1" in e else "self" if "charge^2" in e else "nonpolar"
+                for e, t in terms]
+        gxyz = [openmm.Vec3(*p) for p in xyz.tolist()] * unit.nanometer
+        # Residue of every atom; the pairs within a residue and between
+        # neighbouring residues are excluded from the pair term.
+        res_of = np.array([a.residue.index for a in atoms])
+        members = {}
+        for i, r in enumerate(res_of):
+            members.setdefault(int(r), []).append(i)
+        for r in sorted(members):
+            own, after = members[r], members.get(r + 1, [])
+            for x in range(len(own)):
+                for y in own[x + 1:] + after:
+                    gb.addExclusion(own[x], y)
+
+        def gb_term(name):
+            # The GB force with only the terms of one role, the pair term
+            # over the non-excluded pairs (a new context: expressions cannot
+            # be changed in an existing one).
+            for j, (e, t) in enumerate(terms):
+                kind = openmm.CustomGBForce.ParticlePair if role[j] == "pair" else t
+                gb.setEnergyTermParameters(j, e if role[j] == name else "0", kind)
+            c = openmm.Context(gsystem, openmm.VerletIntegrator(0.001), platform, {"Threads": "1"})
+            c.setPositions(gxyz)
+            s = c.getState(getEnergy=True, groups={min(k_gb, 30)})
+            return s.getPotentialEnergy().value_in_unit(unit.kilojoule_per_mole)
+
+        gb_self, gb_nonlocal, gb_nonpolar = gb_term("self"), gb_term("pair"), gb_term("nonpolar")
+        # Coulomb energy of the same pairs in vacuum, row by row.
+        at = [gb.getPerParticleParameterName(j) for j in range(gb.getNumPerParticleParameters())].index("charge")
+        charge = np.array([gb.getParticleParameters(i)[at] for i in range(gb.getNumParticles())])
+        coulomb_nonlocal = 0.0
+        for i in range(len(xyz) - 1):
+            j = np.arange(i + 1, len(xyz))
+            j = j[np.abs(res_of[j] - res_of[i]) >= 2]
+            if len(j):
+                d = np.sqrt(np.sum((xyz[j] - xyz[i]) ** 2, axis=1))
+                coulomb_nonlocal += float(138.935485 * charge[i] * np.sum(charge[j] / d))
         return dict(file=entry, residues=residues, pieces=pieces, atoms=system.getNumParticles(),
                     heavy_rmsd=round(heavy_rmsd, 4), torsion=round(torsion, 4),
-                    torsion_backbone=round(torsion_backbone, 4), lj=round(lj, 4), coulomb=round(total_nb - lj, 4),
-                    potential=round(potential, 4), error="")
+                    torsion_backbone=round(torsion_backbone, 4), lj=round(lj, 4), coulomb=round(coulomb, 4),
+                    coulomb_nonlocal=round(coulomb_nonlocal, 4), gb_nonlocal=round(gb_nonlocal, 4),
+                    coulomb_gb=round(coulomb_nonlocal + gb_nonlocal, 4), gb_self=round(gb_self, 4),
+                    gb_nonpolar=round(gb_nonpolar, 4), potential=round(potential, 4), error="")
     except Exception as e:  # reported in the table, the run goes on
         return dict(file=entry, residues=residues, pieces=pieces, atoms="", heavy_rmsd="", torsion="",
-                    torsion_backbone="", lj="", coulomb="", potential="", error=str(e).replace("\n", " ")[:300])
+                    torsion_backbone="", lj="", coulomb="", coulomb_nonlocal="", gb_nonlocal="", coulomb_gb="", gb_self="",
+                    gb_nonpolar="", potential="",
+                    error=str(e).replace("\n", " ")[:300])
     finally:
         os.unlink(tmp)
 
@@ -193,10 +265,11 @@ def main():
         entries = sorted({r["file"] for r in rows if r["dataset"] != "CD-1" and r["fit"] == "TRUE"})
     done = set()
     if os.path.exists(OUT):
-        done = {r["file"] for r in csv.DictReader(open(OUT)) if not r["error"]}
+        # Rows without the generalized Born columns predate them: recalculated.
+        done = {r["file"] for r in csv.DictReader(open(OUT)) if not r["error"] and r.get("coulomb_gb")}
     todo = [e for e in entries if e not in done and os.path.exists(os.path.join(ROOT, "chains", e + ".pdb"))]
     keep = [r for r in csv.DictReader(open(OUT))] if os.path.exists(OUT) else []
-    keep = [r for r in keep if r["file"] in done]
+    keep = [{k: r.get(k, "") for k in FIELDS} for r in keep if r["file"] in done]
     with open(OUT, "w", newline="") as f:
         w = csv.DictWriter(f, FIELDS)
         w.writeheader()

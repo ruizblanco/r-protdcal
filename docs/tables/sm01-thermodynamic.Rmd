@@ -39,7 +39,7 @@ number of residues.
 | Index | Residue value | Meaning |
 |---|---|---|
 | `HBd` | $\tfrac{1}{2}$ (bonds donated by the N-H of $i$ + bonds accepted by the O of $i$) | Backbone hydrogen bonds, each shared by its two residues (geometry below). |
-| `DGel` | $-\dfrac{k_{el}}{2 \langle r \rangle^2} \sum_{j:\, d_{ij} \ge `r num(pdc_constant("electrostatics", "min_distance"))`\,Å} \dfrac{q_i q_j r_i r_j}{d_{ij}}$ | Electrostatic energy: $q$ the electronic charge index `ECI` (Table SM-4), $r_i$ the distance of the C$\alpha$ of $i$ from the centroid of the C$\alpha$ atoms, $\langle r \rangle$ the mean of $r_i$, the averaged radius of the protein, so that $r_i r_j / \langle r \rangle^2$ is dimensionless. |
+| `DGel` | $-\dfrac{k_{el}}{2 \langle r^2 \rangle} \sum_{j:\, d_{ij} \ge `r num(pdc_constant("electrostatics", "min_distance"))`\,Å} \dfrac{q_i q_j r_i r_j}{d_{ij}}$ | Electrostatic energy: $q$ the electronic charge index `ECI` (Table SM-4), $r_i$ the distance of the C$\alpha$ of $i$ from the centroid of the C$\alpha$ atoms, $\langle r^2 \rangle$ the mean of $r_i^2$, so that $r_i r_j / \langle r^2 \rangle$ is dimensionless. |
 | `DGLJ` | $\dfrac{k_{LJ}}{2} \sum_{j:\, |j-i| \ge `r num(pdc_constant("lennard_jones", "min_separation"))`,\ d_{ij} \le `r num(pdc_constant("lennard_jones", "cutoff"))`\,Å} \left[ \left(\dfrac{\sigma}{d_{ij}}\right)^{12} - \left(\dfrac{\sigma}{d_{ij}}\right)^{6} \right]$ | Lennard-Jones (van der Waals) energy of the C$\alpha$ atoms, $\sigma$ = `r num(pdc_constant("lennard_jones", "sigma"))` Å. |
 | `DGtor` | $k_{tor} \left[ (\cos^2 2\varphi_i - 1) + `r num(pdc_constant("torsion", "psi_weight"))` \, (\cos^2 2\psi_i - 1) \right]$ | Torsion potential of the backbone angles; the $\psi$ term has a smaller weight to account for the larger variability of $\psi$ (Thukral et al. 2007). A residue without $\varphi$ or $\psi$ (chain ends) takes the angle as 0. |
 | `W(F)`, `Gw(F)`, `DGw` | see below | Water molecules near the surface and their free energy. |
@@ -49,9 +49,11 @@ number of residues.
 | `wDHBd` | see below | Unpaired buried backbone groups. |
 
 $k_{el}$, $k_{LJ}$ and $k_{tor}$ are fitted constants: they scale the
-coarse-grained terms to the electrostatic, van der Waals and backbone
-torsion energies of an all-atom force field (Amber ff14SB, computed with
-OpenMM on 152 proteins), $k_{el}$ = `r num(pdc_constant("electrostatics", "kel"))`,
+coarse-grained terms to the energies of an all-atom force field (Amber
+ff14SB, computed with OpenMM on 152 proteins): the electrostatic interaction
+in water of the residues that are not chain neighbours (Coulomb energy
+screened by a generalized Born solvent), the van der Waals energy and the
+backbone torsion energy; $k_{el}$ = `r num(pdc_constant("electrostatics", "kel"))`,
 $k_{LJ}$ = `r num(pdc_constant("lennard_jones", "klj"))` and $k_{tor}$ =
 `r num(pdc_constant("torsion", "ktor"))` kJ/mol. ProtDCal fitted them to its
 own versions of the terms; the R engine fits them to its own (see [the
@@ -63,8 +65,7 @@ difference to models that scale their inputs.
 **Legacy engine.** ProtDCal 4 multiplies `DGLJ`, `DGel`, `DGtor` and `DGw`
 by its own fitted constants 63.9809, 7.607573, 1.219202 and 0.295857;
 legacy values are the R engine's times the ratio of the two constants, apart
-from the other differences of this page. Its `DGel` is normalized by the
-mean of $r_i^2$ instead of $\langle r \rangle^2$, and uses the `ECI` values of GLN and GLU
+from the other differences of this page. Its `DGel` uses the `ECI` values of GLN and GLU
 exchanged (Table SM-4); its surface, and hence `Gs(F)`, `DGs` and
 `wDHBd`, differ (Table SM-3); and its `DGc(F)` is 0 for the first residue
 of each chain, so that its sum falls short of `DGconf`. The help page

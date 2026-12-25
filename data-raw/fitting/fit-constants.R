@@ -4,9 +4,15 @@
 #
 # Run from the package root after check-structures.R,
 # forcefield-energies.py and decoy-terms.R:
-#   Rscript data-raw/fitting/fit-constants.R
-# Writes data-raw/fitting/fits/: one CSV per step and constants.csv (the
-# values to enter in the constants file). The R engine terms were calculated
+#   Rscript data-raw/fitting/fit-constants.R [electrostatic target]
+# The target of kel (D076) is one of
+#   screened         the interaction of the charges of non-neighbouring
+#                    residues in water, Coulomb plus the generalized Born
+#                    response of the solvent (the default);
+#   vacuum_nonlocal  the same pairs in vacuum;
+#   vacuum           every pair in vacuum.
+# Writes data-raw/fitting/fits/<target>/: one CSV per step and constants.csv
+# (the values to enter in the constants file). The R engine terms were calculated
 # with the fitted constants at 1 and 0 (structures/r-engine-terms.csv); every
 # function is linear in its terms, so the fitted constants are applied here.
 #
@@ -24,15 +30,22 @@
 #    intercept is kept if significant (p < 0.05), dropped otherwise (D071).
 #    Leave-one-out and external validation on CD-3 (annex 10).
 # 4. ln(kf): the help's model (D069) on CD-4 (annex 3), external CD-5
-#    (annex 4), if its energy term is positive.
+#    (annex 4), if its energy term is clearly positive (D075): every value
+#    above 10 % of the median, so that proteins outside the data are not
+#    likely to give a non-positive one. Otherwise the packing terms are
+#    scaled by dgfold_w1 in that sum, as in DGfold, with and without DGHBd,
+#    and the better of the two by leave-one-out correlation is kept.
 # 5. dgscr_pack: w1 or w1 / w2 (D070), by the mean RMSD of the model each
 #    selects among the decoys of CD-6 and CD-7.
 
 suppressMessages(pkgload::load_all(".", quiet = TRUE))
+args <- commandArgs(TRUE)
+el_target <- if (length(args)) args[[1L]] else "screened"
+stopifnot(el_target %in% c("screened", "vacuum_nonlocal", "vacuum"))
 root <- file.path("data-raw", "fitting")
 st <- file.path(root, "structures")
-out_dir <- file.path(root, "fits")
-dir.create(out_dir, showWarnings = FALSE)
+out_dir <- file.path(root, "fits", el_target)
+dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 read <- function(...) utils::read.csv(file.path(...), stringsAsFactors = FALSE)
 thesis <- function(name) read(root, "thesis", name)
 entries <- read(st, "entries.csv")
@@ -61,10 +74,15 @@ ff <- read(st, "forcefield-energies.csv")
 ff <- ff[(!nzchar(ff$error) | is.na(ff$error)) & ff$lj < 0, ]
 base <- merge(unique(use(c("CD-2", "CD-3", "CD-4", "CD-5"))[, setdiff(names(terms), "error")]), ff,
               by = c("file", "residues"))
+el_targets <- c(vacuum = "coulomb", vacuum_nonlocal = "coulomb_nonlocal", screened = "coulomb_gb")
+el_names <- c(vacuum = "Amber ff14SB Coulomb, every pair", vacuum_nonlocal = "Amber ff14SB Coulomb, non-neighbour residues",
+              screened = "Amber ff14SB Coulomb + GBn2, non-neighbour residues")
+el_fits <- do.call(rbind, lapply(names(el_targets), function(t) rbind(
+  cbind(constant = "kel", target = paste0(el_names[[t]], ", mean of r^2"), through_origin(base[[el_targets[[t]]]], base$DGel_meansq)),
+  cbind(constant = "kel", target = paste0(el_names[[t]], ", square of mean r"), through_origin(base[[el_targets[[t]]]], base$DGel_sqmean)))))
 step1 <- rbind(
   cbind(constant = "klj", target = "Amber ff14SB Lennard-Jones", through_origin(base$lj, base$DGLJ)),
-  cbind(constant = "kel", target = "Amber ff14SB Coulomb, mean of r^2", through_origin(base$coulomb, base$DGel_meansq)),
-  cbind(constant = "kel", target = "Amber ff14SB Coulomb, square of mean r", through_origin(base$coulomb, base$DGel_sqmean)),
+  el_fits,
   cbind(constant = "ktor", target = "Amber ff14SB backbone torsions (phi, psi)", through_origin(base$torsion_backbone, base$DGtor)),
   cbind(constant = "ktor", target = "Amber ff14SB all torsions", through_origin(base$torsion, base$DGtor)))
 a6 <- thesis("annex06-cd2-gromos.csv")
@@ -78,7 +96,7 @@ print(step1, digits = 4)
 utils::write.csv(step1, file.path(out_dir, "step1-base-energies.csv"), row.names = FALSE)
 # Both normalizations predict the same target, so their residual errors are
 # comparable directly.
-el_rows <- step1[step1$constant == "kel" & startsWith(step1$target, "Amber"), ]
+el_rows <- step1[step1$constant == "kel" & startsWith(step1$target, paste0(el_names[[el_target]], ",")), ]
 el <- el_rows[which.min(el_rows$rmse), ]
 el_norm <- if (grepl("square of mean", el$target)) "sqmean" else "meansq"
 lj <- step1[step1$target == "Amber ff14SB Lennard-Jones", ]
@@ -151,45 +169,59 @@ cd4 <- with_constants(merge(use("CD-4"), a3[, c("pdb", "lnkf")], by.x = "entry",
 cd5 <- with_constants(merge(use("CD-5"), a4[, c("pdb", "lnkf")], by.x = "entry", by.y = "pdb"))
 for (nm in c("cd4", "cd5")) {
   d <- get(nm)
-  d$energy <- d$DGconf + k("klj") * d$DGLJ + k("kel") * el_of(d) + k("ktor") * d$DGtor
+  d$contact_tor <- k("klj") * d$DGLJ + k("kel") * el_of(d) + k("ktor") * d$DGtor
+  d$pack_full <- d$contact_tor + d$DGHBd
   d$fd <- fd_sum(d$file)
   assign(nm, d)
 }
-step4 <- data.frame(set = c("CD-4", "CD-5"), n = c(nrow(cd4), nrow(cd5)),
-                    energy_positive = c(sum(cd4$energy > 0), sum(cd5$energy > 0)),
-                    energy_median = c(stats::median(cd4$energy), stats::median(cd5$energy)))
-print(step4)
-utils::write.csv(step4, file.path(out_dir, "step4-folding-rate-energy.csv"), row.names = FALSE)
-utils::write.csv(rbind(cbind(set = "CD-4", cd4[, c("entry", "residues", "lnkf", "DGconf", "energy", "fd")]),
-                       cbind(set = "CD-5", cd5[, c("entry", "residues", "lnkf", "DGconf", "energy", "fd")])),
-                 file.path(out_dir, "step4-folding-rate-terms.csv"), row.names = FALSE)
-if (all(cd4$energy > 0)) {
-  f4 <- stats::lm(lnkf ~ log(energy) + log(residues) + log(fd), data = cd4)
-  s4 <- summary(f4)$coefficients
-  keep("lnkf", s4[c(2L, 3L, 4L, 1L), 1L], s4[c(2L, 3L, 4L, 1L), 2L], "CD-4")
-} else {
-  message("ln(kf): the energy term is not positive for ", sum(cd4$energy <= 0), " of ", nrow(cd4),
-          " CD-4 proteins with the fitted constants; the help's model cannot be fitted.")
-  # Evidence for the decision, not applied: the same model with a positive
-  # energy term, (a) the terms at their unfitted scale (factors 1, as the R
-  # engine computed it before the refit), (b) DGconf alone.
-  variant <- function(name, e4, e5) {
-    d4 <- data.frame(lnkf = cd4$lnkf, e = e4, n = cd4$residues, fd = cd4$fd)
-    d5 <- data.frame(lnkf = cd5$lnkf, e = e5, n = cd5$residues, fd = cd5$fd)
-    ok4 <- d4$e > 0; ok5 <- d5$e > 0
-    f <- stats::lm(lnkf ~ log(e) + log(n) + log(fd), data = d4[ok4, ])
-    loo <- vapply(which(ok4), function(i) stats::predict(stats::update(f, data = d4[ok4 & seq_len(nrow(d4)) != i, ]), d4[i, ]), 1.0)
-    p5 <- stats::predict(f, d5[ok5, ])
-    data.frame(variant = name, n = sum(ok4), a1 = stats::coef(f)[2L], a2 = stats::coef(f)[3L], a3 = stats::coef(f)[4L],
-               a4 = stats::coef(f)[1L], r = stats::cor(stats::fitted(f), d4$lnkf[ok4]), r_loo = stats::cor(loo, d4$lnkf[ok4]),
-               n_external = sum(ok5), r_external = stats::cor(p5, d5$lnkf[ok5]))
-  }
-  alt <- rbind(variant("terms at factor 1: DGconf + sum DGLJ + sum DGel + sum DGtor",
-                       cd4$DGconf + cd4$DGLJ + el_of(cd4) + cd4$DGtor, cd5$DGconf + cd5$DGLJ + el_of(cd5) + cd5$DGtor),
-               variant("DGconf alone", cd4$DGconf, cd5$DGconf))
-  print(alt, digits = 4)
-  utils::write.csv(alt, file.path(out_dir, "step4-folding-rate-variants.csv"), row.names = FALSE)
+# The energy argument of each formulation: the help's, and the packing terms
+# scaled by w1 as in DGfold (without and with DGHBd).
+energies <- list(
+  help = function(d) d$DGconf + d$contact_tor,
+  w1 = function(d) d$DGconf + k("dgfold_w1") * d$contact_tor,
+  w1_hbd = function(d) d$DGconf + k("dgfold_w1") * d$pack_full)
+labels <- c(help = "DGconf + sum DGLJ + sum DGel + sum DGtor (help)",
+            w1 = "DGconf + w1 (sum DGLJ + sum DGel + sum DGtor)",
+            w1_hbd = "DGconf + w1 DGpack")
+fit_lnkf <- function(name) {
+  e4 <- energies[[name]](cd4); e5 <- energies[[name]](cd5)
+  e <- c(e4, e5)
+  margin <- min(e) / stats::median(e)
+  row <- data.frame(formulation = labels[[name]], nonpositive = sum(e <= 0), minimum = min(e), median = stats::median(e),
+                    min_over_median = margin, clearly_positive = all(e > 0) && margin > 0.1,
+                    a1 = NA_real_, a2 = NA_real_, a3 = NA_real_, a4 = NA_real_, r = NA_real_, r_loo = NA_real_,
+                    r_external = NA_real_, n = nrow(cd4), n_external = nrow(cd5))
+  if (any(e <= 0)) return(list(row = row, fit = NULL))
+  d4 <- data.frame(lnkf = cd4$lnkf, e = e4, n = cd4$residues, fd = cd4$fd)
+  d5 <- data.frame(lnkf = cd5$lnkf, e = e5, n = cd5$residues, fd = cd5$fd)
+  f <- stats::lm(lnkf ~ log(e) + log(n) + log(fd), data = d4)
+  loo <- vapply(seq_len(nrow(d4)), function(i) stats::predict(stats::update(f, data = d4[-i, ]), d4[i, ]), 1.0)
+  row[c("a1", "a2", "a3", "a4")] <- stats::coef(f)[c(2L, 3L, 4L, 1L)]
+  row$r <- stats::cor(stats::fitted(f), d4$lnkf)
+  row$r_loo <- stats::cor(loo, d4$lnkf)
+  row$r_external <- stats::cor(stats::predict(f, d5), d5$lnkf)
+  list(row = row, fit = f)
 }
+fits4 <- lapply(names(energies), fit_lnkf)
+names(fits4) <- names(energies)
+step4 <- do.call(rbind, lapply(fits4, `[[`, "row"))
+print(step4, digits = 4)
+utils::write.csv(step4, file.path(out_dir, "step4-folding-rate.csv"), row.names = FALSE)
+terms4 <- rbind(cbind(set = "CD-4", cd4), cbind(set = "CD-5", cd5))
+for (n in names(energies)) terms4[[paste0("energy_", n)]] <- energies[[n]](terms4)
+utils::write.csv(terms4[, c("set", "entry", "residues", "lnkf", "DGconf", "contact_tor", "DGHBd", "fd",
+                            paste0("energy_", names(energies)))],
+                 file.path(out_dir, "step4-folding-rate-terms.csv"), row.names = FALSE)
+# The help's formulation if its energy is clearly positive; otherwise the
+# better w1 formulation among those that are.
+ok <- step4$clearly_positive
+lnkf_choice <- if (ok[1L]) "help" else {
+  w <- which(ok & names(energies) != "help")
+  if (!length(w)) stop("ln(kf): no formulation has a clearly positive energy")
+  names(energies)[w[which.max(step4$r_loo[w])]]
+}
+s4 <- summary(fits4[[lnkf_choice]]$fit)$coefficients
+keep("lnkf", s4[c(2L, 3L, 4L, 1L), 1L], s4[c(2L, 3L, 4L, 1L), 2L], paste("CD-4:", labels[[lnkf_choice]]))
 
 # 5. dgscr_pack -------------------------------------------------------------------
 dec_path <- file.path(st, "decoy-terms.csv")

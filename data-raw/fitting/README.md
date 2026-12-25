@@ -71,13 +71,16 @@ Known defects of the printed tables, kept as printed:
   calculates only new or changed chains (delete the cache after changing the
   package's terms).
 - `forcefield-energies.py` computes the force-field targets of `klj`, `kel`
-  and `ktor` (D073) for the CD-2 to CD-5 chains the fits use: Amber ff14SB
-  in vacuum, without cutoff (OpenMM); PDBFixer adds missing atoms and the
-  hydrogens at pH 7; the hydrogens are minimized, then every atom with the
-  heavy atoms restrained. Chains are split at gaps. Writes
-  `structures/forcefield-energies.csv` (Lennard-Jones, Coulomb, torsion and
-  backbone torsion energies, kJ/mol). Run it in the conda environment of
-  `environment.yml`, from the package root:
+  and `ktor` (D073, D076) for the CD-2 to CD-5 chains the fits use: Amber
+  ff14SB without cutoff (OpenMM); PDBFixer adds missing atoms (seed 1) and
+  the hydrogens at pH 7; the hydrogens and added atoms are minimized, then
+  every atom with the deposited heavy atoms restrained. Chains are split at
+  gaps. Writes `structures/forcefield-energies.csv` (kJ/mol): Lennard-Jones,
+  Coulomb (every pair, and between residues that are not chain neighbours),
+  the generalized Born (GBn2) response of water to the latter, their sum
+  `coulomb_gb` (the screened interaction), torsion and backbone torsion
+  energies. About 25 minutes with 5 processes. Run it in the conda
+  environment of `environment.yml`, from the package root:
 
       conda run -n protdcal-dev python -I data-raw/fitting/forcefield-energies.py
 
@@ -89,13 +92,17 @@ Known defects of the printed tables, kept as printed:
   protein is saved to `structures/decoy-batches/`; the run takes about two
   hours with 5 workers. Writes `structures/decoy-terms.csv`.
 - `fit-constants.R` fits the constants, in the order of the thesis, and
-  writes every table to `fits/` (the constants to `fits/constants.csv`):
+  writes every table to `fits/<target>/` (the constants to
+  `constants.csv`), for the electrostatic target given as argument:
+  `screened` (the default, used by the R engine), `vacuum_nonlocal` or
+  `vacuum`:
   1. `klj`, `kel`, `ktor`: regressions through the origin on the Amber
-     energies; the better ΔG_el normalization is kept;
+     energies; the better ΔG_el normalization for the target is kept;
   2. `knp`, `kw`: eq. 11 on CD-1 (ΔG_wat = −ΔG_conf);
   3. `dgfold_w1`, `dgfold_w2`, `dgfold_w3` on the CD-2 experimental ΔG_f,
      the intercept kept only if significant (D071); leave-one-out and CD-3;
-  4. `lnkf` on CD-4, validated on CD-5;
+  4. `lnkf` on CD-4, validated on CD-5: the help's energy term if it is
+     clearly positive, otherwise with ΔG_pack weighted by w1 (D075);
   5. `dgscr_pack` on the decoys (D070).
 
 Run the scripts from the package root, in this order.

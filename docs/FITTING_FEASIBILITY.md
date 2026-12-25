@@ -510,6 +510,14 @@ This is D073. Option 1 is the minimum: its data are complete.
 - **D074 — area term of `DGwat`:** summed over every residue (the protein's
   ΔA_np, as in eq. 8), not only over the non-polar and aromatic residues.
   Implemented in the R engine.
+- **D075 — energy term of ln(kf)** (settled 2026-12-25): the help's model is
+  refitted if its energy argument is clearly positive (every value above
+  10 % of the median); otherwise ΔG_pack enters it weighted by w1, as in
+  ΔG_fold. The help's argument is negative for every protein (§9.5), so the
+  R engine uses ΔG_conf + w1 ΔG_pack.
+- **D076 — electrostatic target** (settled 2026-12-25): `kel` is fitted to
+  the electrostatic energy in a generalized Born solvent as well. It is
+  kept because it fits better and validates better (§9.2, §9.4).
 
 ## 8. R engine issues found
 
@@ -521,20 +529,20 @@ the Cα with them, which turned the residue's distance terms into NA (195 of
 the 1297 chains of CD-1 to CD-5). The reader now keeps, in each residue, the
 first alternate location listed in it, and the atoms without one.
 
-**ln(kf) on chains with missing Cα atoms:** `pdc_protein_functions`
-(R/r-energy.R) tests `if (energy > 0 && fd > 0)`. When a distance term is NA,
-the test errors ("missing value where TRUE/FALSE needed") instead of
-returning NA.
-
-The fitting scripts leave ln(kf) out and drop residues without a Cα. The
-function needs an NA guard, which should be fixed separately, on dev.
+**ln(kf) on chains with missing Cα atoms (fixed on this branch):**
+`pdc_protein_functions` (R/r-energy.R) tested `if (energy > 0 && fd > 0)`;
+when a distance term was NA, the test raised an error ("missing value where
+TRUE/FALSE needed") instead of returning NA. It now returns NA (test in
+test-r-energy.R).
 
 ## 9. Results (fitted 2026-12-25)
 
 The fits are run by `data-raw/fitting/fit-constants.R`, which writes every
-table to `data-raw/fitting/fits/`. The terms are calculated at unit
-constants (every fitted factor 1, every intercept 0), so that they do not
-depend on the constants fitted to them.
+table to `data-raw/fitting/fits/<target>/`, one folder per electrostatic
+target of `kel` (`screened`, used by the R engine; `vacuum_nonlocal`;
+`vacuum`). The terms are calculated at unit constants (every fitted factor
+1, every intercept 0), so that they do not depend on the constants fitted to
+them.
 
 ### 9.1 Data preparation
 
@@ -550,14 +558,26 @@ depend on the constants fitted to them.
   227 within 0.5 %, against 122 before), so the thesis dropped these
   residues. Eq. 11 is fitted to the R engine's own ΔG_conf, so this does not
   affect the fit.
-- **Force-field targets (D073).** `forcefield-energies.py`: Amber ff14SB
-  (OpenMM 8, vacuum, no cutoff). PDBFixer adds missing atoms and hydrogens at
-  pH 7; chains are split at gaps; the hydrogens are minimized, then every
-  atom with the heavy atoms restrained. 155 chains of the fitting rows of
-  CD-2 to CD-5; left out are two cytochromes whose heme was removed (no
-  template for the coordinating residues: 1AKK, 2HQI) and 1TIT, whose
-  deposited model has a clash the restrained minimization cannot relax (Cα
-  of residues 16 and 62 at 2.8 Å; positive Lennard-Jones energy). The
+- **Force-field targets (D073, D076).** `forcefield-energies.py`: Amber
+  ff14SB (OpenMM 8, no cutoff). PDBFixer adds missing atoms (seed 1) and
+  hydrogens at pH 7; chains are split at gaps; the hydrogens and the added
+  heavy atoms are minimized with the deposited heavy atoms fixed, then every
+  atom with the deposited heavy atoms restrained. Restraining the added
+  atoms too, as first done, left badly placed side chains clashing (1WRP:
+  Lennard-Jones −64 instead of −1618 kJ/mol). Runs repeat to about 0.1 %.
+  The electrostatic targets:
+  - every atom pair in vacuum (Coulomb);
+  - the atom pairs of residues that are not chain neighbours (|i − j| ≥ 2,
+    the pairs ΔG_el counts), in vacuum;
+  - the same pairs in water: Coulomb plus the pair terms of the generalized
+    Born solvent (GBn2; solute dielectric 1, solvent 78.5). The Born
+    self-energies of the charges (1UBQ: −40,977 kJ/mol) depend on the burial
+    of each charge, not on its partners, and are left out.
+
+  155 chains of the fitting rows of CD-2 to CD-5; left out are two
+  cytochromes whose heme was removed (no template for the coordinating
+  residues: 1AKK, 2HQI) and 1TIT, whose deposited model has a clash (Cα of
+  residues 16 and 62 at 2.8 Å) that makes the minimization fail. The
   printed GROMOS values of annex 6 are fitted too, for comparison.
 - **Decoys (D070).** The R engine needs about 15 s per decoy and worker, so
   a fixed random sample of 40 decoys per protein (seed 1) and the native are
@@ -565,19 +585,25 @@ depend on the constants fitted to them.
 
 ### 9.2 Base energies (152 proteins)
 
-| Constant | Target | k | SE | r |
-|---|---|---|---|---|
-| `klj` | Amber Lennard-Jones | 52.51 | 0.82 | 0.947 |
-| `kel` | Amber Coulomb, ⟨r⟩² | 78.38 | 1.96 | 0.902 |
-| `kel` | Amber Coulomb, ⟨r²⟩ | 85.57 | | 0.901 |
-| `ktor` | Amber φ, ψ dihedrals | 16.93 | 0.16 | 0.963 |
-| `ktor` | Amber, all proper dihedrals | 255.2 | | 0.969 |
-| `klj` | GROMOS annex 6 | 63.90 | | 0.98 |
-| `ktor` | GROMOS annex 6 | 1.208 | | 0.625 |
+| Constant | Target | ⟨r²⟩ | ⟨r⟩² | r | residual error (kJ/mol) |
+|---|---|---|---|---|---|
+| `klj` | Amber Lennard-Jones | 52.56 | | 0.947 | 415 |
+| `kel` | Coulomb, every pair, vacuum | 85.67 | 78.47 | 0.901 / 0.902 | 4258 / 4208 |
+| `kel` | Coulomb, non-neighbour residues, vacuum | 36.82 | 33.67 | 0.747 / 0.744 | 2753 / 2760 |
+| `kel` | **Coulomb + GBn2, non-neighbour residues** | **18.71** | 17.12 | **0.930** / 0.926 | **796** / 800 |
+| `ktor` | Amber φ, ψ dihedrals | 16.92 | | 0.963 | 166 |
+| `ktor` | Amber, all proper dihedrals | 255.2 | | 0.969 | 2294 |
+| `klj` | GROMOS annex 6 | 63.90 | | 0.980 | 196 |
+| `kel` | GROMOS annex 6 | 7.70 | 6.95 | 0.857 / 0.856 | 261 / 258 |
+| `ktor` | GROMOS annex 6 | 1.208 | | 0.625 | 46 |
 
-The square of the mean radius gives the smaller residual error (4202 against
-4251 kJ/mol), so the R engine's `DGel` is now normalized by ⟨r⟩² (D045).
-`ktor` is fitted to the backbone dihedrals, the motion the term describes.
+The R engine uses the screened target: it has the highest correlation, it
+is the pairwise quantity that ΔG_el describes, and it validates better on
+CD-3 (§9.4). With it, the mean of r_i² fits slightly better than ⟨r⟩², so
+ΔG_el keeps ProtDCal's normalization (D045). Electrostatics is then about a
+third of ΔG_pack (1UBQ: −1285 of −3234 kJ/mol), against three quarters with
+the vacuum target. `ktor` is fitted to the backbone dihedrals, the motion
+the term describes.
 
 ### 9.3 Hydrophobic effect (CD-1, 1151 proteins)
 
@@ -586,42 +612,52 @@ error 49.7 kJ/mol (thesis: 0.0452 and 0.2819, on its own terms).
 
 ### 9.4 Stability (CD-2, 30 proteins)
 
-`dgfold_w1` 0.001496 (p 1.5 × 10⁻⁶), `dgfold_w2` −0.0542 (SE 0.078, p 0.49),
-`dgfold_w3` −9.371 kJ/mol (p 0.004, kept, D071). Fit r 0.774 (residual
-error 8.05 kJ/mol), leave-one-out r 0.716; on CD-3, r 0.496 (63 proteins)
-and 0.706 without its six outliers (57). `dgfold_w2` is not significant
-because step 2 makes ΔG_conf + ΔG_wat the residual of eq. 11, close to zero
-in native proteins; the stability is carried by ΔG_pack.
+| `kel` target | w1 | w2 (p) | w3 (p) | fit r | leave-one-out r | CD-3 r (63) | CD-3 r without outliers (57) |
+|---|---|---|---|---|---|---|---|
+| **screened** | 0.004162 | −0.0524 (0.51) | −7.565 (0.029) | 0.772 | 0.718 | 0.519 | 0.726 |
+| vacuum, non-neighbours | 0.002810 | −0.0586 | −8.617 (0.010) | 0.772 | 0.715 | 0.514 | 0.719 |
+| vacuum, every pair | 0.001495 | −0.0542 | −9.372 (0.004) | 0.774 | 0.716 | 0.496 | 0.706 |
 
-### 9.5 Folding rate (CD-4, CD-5): not fitted
+The intercept is significant in every case and kept (D071). `dgfold_w2` is
+not significant because step 2 makes ΔG_conf + ΔG_wat the residual of eq.
+11, close to zero in native proteins; the stability is carried by ΔG_pack.
 
-With the constants of §9.2, the argument of the first logarithm of the
-help's model, ΔG_conf + ΣΔG_LJ + ΣΔG_el + ΣΔG_tor, is negative for all 67
-CD-4 and 16 CD-5 proteins (median −9734 kJ/mol), so the model cannot be
-fitted as decided in D069. Two variants of the argument can be fitted:
+### 9.5 Folding rate (CD-4, 67 proteins; external CD-5, 16)
 
-| Argument | r | leave-one-out | CD-5 |
-|---|---|---|---|
-| the terms at factor 1 | 0.854 | 0.836 | 0.734 |
-| ΔG_conf alone | 0.854 | 0.836 | 0.762 |
+| Energy argument | non-positive | minimum | median | a1, a2, a3, a4 | r | leave-one-out | CD-5 |
+|---|---|---|---|---|---|---|---|
+| ΔG_conf + ΣΔG_LJ + ΣΔG_el + ΣΔG_tor (help) | 83 of 83 | −12,794 | −3,407 | — | — | — | — |
+| ΔG_conf + w1 (ΣΔG_LJ + ΣΔG_el + ΣΔG_tor) | 0 | 67.9 | 402 | 11.17, −439.3, 421.0, 25.49 | 0.854 | 0.837 | 0.759 |
+| **ΔG_conf + w1 ΔG_pack** | 0 | 68.0 | 403 | 11.19, −439.7, 421.5, 25.45 | 0.854 | 0.837 | 0.760 |
 
-In both, a2 and a3 nearly cancel (about −450 and +430), because ln ΣFD ≈
-ln N + mean lnFD. `lnkf` stays at 1, 1, 1, 0 until the formulation is
-chosen (D075).
+(screened target; the other two targets give the same picture.) The help's
+argument is negative for every protein even with the screened electrostatics,
+because the energy terms are on the scale of all-atom energies, not of
+folding free energies. Weighted by w1 the argument is clearly positive: its
+smallest values are those of the smallest proteins (1L2Y, 20 residues, 68
+kJ/mol; 1T8J, 23 residues, 73 kJ/mol), 17 % of the median. It can only
+approach zero for a structure with almost no configurational cost, such as
+an unfolded chain. The two w1 variants are equivalent; the one with ΔG_pack,
+the term of ΔG_fold, is kept (D075).
+
+a2 and a3 nearly cancel: the model rests on ln N and the log of the mean
+compaction ln(ΣFD/N), which alone give r 0.849. The energy term is
+correlated with N (alone r 0.738) and adds little; a1 is not significant (SE
+7.9).
 
 ### 9.6 Decoy discrimination
 
 | γ | CD-6 (Rosetta), mean RMSD of the selected model | CD-7 (I-TASSER) | natives ranked first |
 |---|---|---|---|
-| w1 = 0.001496 | 7.79 Å | 5.66 Å | 19 of 62, 44 of 56 |
-| w1 / w2 = −0.0276 | 9.83 Å | 6.32 Å | 7 of 62, 14 of 56 |
+| w1 = 0.004162 | 7.76 Å | 5.66 Å | 19 of 62, 45 of 56 |
+| w1 / w2 = −0.0794 | 9.75 Å | 6.53 Å | 10 of 62, 2 of 56 |
 | closest decoy (bound) | 5.43 Å | 3.74 Å | |
 | average decoy | 9.23 Å | 6.34 Å | |
 
 The two candidates differ by more than 0.1 Å, so the better one, w1, is
 kept (D070). The thesis reports 7.5 Å (Rosetta) and 5.93 Å (I-TASSER) on
 the full sets. The selection follows ΔG_wat: γ = 0 gives 7.80 and 5.55 Å,
-and no γ from 0.01 to 10⁶ does better.
+and no γ from 0.0015 to 10⁶ does clearly better.
 
 ### 9.7 Hydrogen-bond count and burial threshold
 

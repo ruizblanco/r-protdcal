@@ -19,7 +19,7 @@ write_constants <- function(lines) {
 test_that("the constants file is read when the package loads and every constant has a unit and a source", {
   table <- pdc_constants()
   expect_true(file.exists(attr(table, "file")))
-  expect_identical(attr(table, "version"), "6")
+  expect_identical(attr(table, "version"), "7")
   expect_identical(attr(table, "sha256"), digest::digest(attr(table, "file"), algo = "sha256", file = TRUE))
   expect_true(all(nzchar(table$source)))
   expect_false(anyDuplicated(table$constant) > 0)
@@ -28,7 +28,7 @@ test_that("the constants file is read when the package loads and every constant 
                     "lennard_jones", "contacts", "conformation", "functions", "legacy"))
   expect_identical(pdc_constants("water")$constant, paste0("water/", c("count", "unfolded_window", "surface_fraction", "kw")))
   expect_error(pdc_constants("nope"), "Unknown section", class = "protdcal_invalid_argument")
-  # Fitted constants (refitted for the R engine, D068-D073): one role per value.
+  # Fitted constants (refitted for the R engine, D068-D076): one role per value.
   fitted <- table[nzchar(table$fitted), ]
   expect_setequal(fitted$constant, c("water/kw", "torsion/ktor", "electrostatics/kel", "lennard_jones/klj", "functions/knp",
                                      "functions/dgscr_pack", "functions/dgfold_w1", "functions/dgfold_w2",
@@ -80,7 +80,7 @@ test_that("editing the constants file changes the values: refitted constants nee
   ktor <- pdc_constant("torsion", "ktor")
   lines <- set_constant(lines, "kw", 2 * kw)
   lines <- set_constant(lines, "ktor", 2 * ktor)
-  lines <- sub("^version: 6$", "version: 7", lines)
+  lines <- sub("^version: 7$", "version: 8", lines)
   refit <- write_constants(lines)
   on.exit(pdc_load_constants(), add = TRUE)
   pdc_load_constants(refit)
@@ -91,7 +91,7 @@ test_that("editing the constants file changes the values: refitted constants nee
   expect_identical(after[["A_NO_PRT_N1"]], before[["A_NO_PRT_N1"]])
   # The result records which constants it was calculated with.
   expect_identical(attr(result, "engine")$constants,
-                   list(version = "7", sha256 = digest::digest(refit, algo = "sha256", file = TRUE)))
+                   list(version = "8", sha256 = digest::digest(refit, algo = "sha256", file = TRUE)))
   pdc_load_constants()
-  expect_identical(attr(pdc_calculate(path, "A_NO_PRT_N1"), "engine")$constants$version, "6")
+  expect_identical(attr(pdc_calculate(path, "A_NO_PRT_N1"), "engine")$constants$version, "7")
 })

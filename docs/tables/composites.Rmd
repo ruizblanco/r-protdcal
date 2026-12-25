@@ -91,9 +91,10 @@ composite <- list(
        c("functions/dgfold_w1", "functions/dgfold_w2", "functions/dgfold_w3"),
        c("conformation/kconf", "functions/knp", "water/kw", "lennard_jones/klj", "electrostatics/kel", "torsion/ktor",
          "hydrogen_bond/*", "surface/*", "unfolded_state/*")),
-  list("`ln(kf)`", "SM-5", "$a_1 \\ln(\\Delta G_{conf} + \\Delta G_{cp} + \\sum \\Delta G_{tor}) + a_2 \\ln N + a_3 \\ln \\sum FD + a_4$",
-       "`DGconf`, `DGLJ`, `DGel`, `DGtor`, `lnFD`", "functions/lnkf",
-       c("conformation/kconf", "lennard_jones/klj", "electrostatics/kel", "torsion/ktor", "torsion/psi_weight")))
+  list("`ln(kf)`", "SM-5", "$a_1 \\ln(\\Delta G_{conf} + w_1 \\Delta G_{pack}) + a_2 \\ln N + a_3 \\ln \\sum FD + a_4$",
+       "`DGconf`, `DGpack`, `lnFD`", "functions/lnkf",
+       c("functions/dgfold_w1", "conformation/kconf", "lennard_jones/klj", "electrostatics/kel", "torsion/ktor",
+         "torsion/psi_weight", "hydrogen_bond/*", "surface/*")))
 keys <- pdc_constants()$constant
 known <- function(k) if (endsWith(k, "/*")) any(startsWith(keys, sub("\\*$", "", k))) else k %in% keys
 stopifnot(all(vapply(unlist(lapply(composite, `[`, 5:6)), known, logical(1))))
@@ -123,7 +124,8 @@ The fitted constants sit on two levels, and the second depends on the first:
    (`DGtor`), $k_w$ (`DGw`).
 2. **Functions built on them:** $k_{np}$ and, through `DGw`, $k_w$ in
    `DGwat`; $\gamma$ in `DGscr`; $w_1$, $w_2$, $w_3$ in `DGfold`; $a_1$ to
-   $a_4$ in `ln(kf)`.
+   $a_4$, and $w_1$ again, in `ln(kf)`, which is therefore fitted after
+   `DGfold`.
 
 A weight of the second level scales a base index that already carries its
 own constant: $w_1$ multiplies `DGpack`, which contains $k_{LJ}$, $k_{el}$

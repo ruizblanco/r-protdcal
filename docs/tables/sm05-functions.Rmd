@@ -47,7 +47,8 @@ electrostatics), torsions and unpaired backbone hydrogen bonds. `DGscr` and
 **Composite descriptors.** Every function of this table is built from
 other descriptors: `DGpack` from `DGLJ`, `DGel`, `DGtor` and `DGHBd`;
 `DGwat` from `DAnp` and `DGw`; `DGscr` and `DGfold` from `DGpack`, `DGwat`
-and `DGconf`; `ln(kf)` from `DGconf`, `DGLJ`, `DGel`, `DGtor` and `lnFD`.
+and `DGconf`; `ln(kf)` from `DGconf`, `DGpack` (with the weight $w_1$ of
+`DGfold`) and `lnFD`.
 Their values change whenever a parameter of a base descriptor changes
 ($k_{LJ}$, $k_{el}$, $k_{tor}$, $k_w$, the `DGHBd` energies, the surface
 parameters, the unfolded areas), and their own fitted weights ($k_{np}$,
@@ -170,13 +171,10 @@ y <- pdc_calculate(ubq, project = pr)
 f <- function(name) pdc_constant("functions", name)
 stopifnot(isTRUE(all.equal(y$DGfold, f("dgfold_w1") * y$DGpack + f("dgfold_w2") * (y$DGconf + y$DGwat) + f("dgfold_w3"))),
           isTRUE(all.equal(y$DGscr, y$DGwat + f("dgscr_pack") * y$DGpack)))
-# The terms with the legacy engine's fitted constants (its DGel is normalized
-# by the mean of r_i^2).
+# The terms with the legacy engine's fitted constants.
 p0 <- pdc_read_pdb(ubq)[[1L]]
-ca <- p0$structure$backbone$CA
-r <- sqrt(colSums((t(ca) - colMeans(ca))^2))
 lj <- 63.9809 / pdc_constant("lennard_jones", "klj") * y$DGLJ_NO_PRT_N1
-el <- 7.607573 / pdc_constant("electrostatics", "kel") * mean(r)^2 / mean(r^2) * y$DGel_NO_PRT_N1
+el <- 7.607573 / pdc_constant("electrostatics", "kel") * y$DGel_NO_PRT_N1
 tor <- 1.219202 / pdc_constant("torsion", "ktor") * y$DGtor_NO_PRT_N1
 pack <- lj + el + tor + y$DGHBd
 # The legacy engine sums the area term over the non-polar and aromatic residues only (D074).
@@ -201,15 +199,25 @@ md_table(data.frame(
 `DGel` is normalized differently; the ratio of the constants is used
 here only to show the scale.
 
-`ln(kf)` follows the help's model,
-$\ln k_f = a_1 \ln(\Delta G_{conf} + \Delta G_{cp} + \sum_i \Delta G_{tor,i}) + a_2 \ln N + a_3 \ln \sum_i FD_i + a_4$,
-with $\Delta G_{cp} = \sum_i \Delta G_{LJ,i} + \sum_i \Delta G_{el,i}$, the
-contact energy alone; it is undefined when the logarithm's argument is not
-positive. The coefficients were fitted (help and SI: 6.76, −13.31, −416.92,
-29.67) to ProtDCal's terms; they are not yet fitted to the R engine's,
-which uses $a_1 = a_2 = a_3 = 1$ and $a_4 = 0$. With the fitted factors of
-the contact and torsion energies, the argument of the first logarithm is
-negative for folded proteins, so `ln(kf)` is undefined for them.
+`ln(kf)` follows the help's model, with the packing term weighted as in
+`DGfold`:
+
+$$
+\ln k_f = a_1 \ln\left(\Delta G_{conf} + w_1\,\Delta G_{pack}\right) + a_2 \ln N + a_3 \ln \sum_i FD_i + a_4 .
+$$
+
+The energy term is the configurational cost of folding, lowered by the
+packing it buys. The help adds the contact and torsion energies to
+$\Delta G_{conf}$ without a weight; on the scale of the fitted energy
+factors, which follow all-atom energies, that sum is negative for folded
+proteins and its logarithm undefined. Weighted by $w_1$, the packing term
+is on the scale of a folding free energy, and the energy term stays
+positive (CD-4 and CD-5: 68 to 1060 kJ/mol). `ln(kf)` is undefined when it
+is not positive, which needs a structure with almost no configurational
+cost, such as an unfolded chain. The coefficients
+$a_1$–$a_4$ = `r paste(num(f("lnkf")), collapse = ", ")` are fitted to
+experimental folding rates ([Fitted constants](#fitted-constants)); help
+and SI: 6.76, −13.31, −416.92, 29.67, for ProtDCal's terms.
 
 ### Example: 1UBQ
 
@@ -254,25 +262,33 @@ sources; `docs/FITTING_FEASIBILITY.md` gives the details.
 
 ```{r fitted}
 md_table(data.frame(
-  Constant = c("$k_{LJ}$", "$k_{el}$", "$k_{tor}$", "$k_{np}$, $k_w$", "$w_1$, $w_2$, $w_3$", "$\\gamma$"),
+  Constant = c("$k_{LJ}$", "$k_{el}$", "$k_{tor}$", "$k_{np}$, $k_w$", "$w_1$, $w_2$, $w_3$", "$\\gamma$",
+               "$a_1$–$a_4$"),
   Value = c(num(pdc_constant("lennard_jones", "klj")), num(pdc_constant("electrostatics", "kel")),
             num(pdc_constant("torsion", "ktor")), paste(num(f("knp")), num(pdc_constant("water", "kw")), sep = ", "),
-            paste(num(f("dgfold_w1")), num(f("dgfold_w2")), num(f("dgfold_w3")), sep = ", "), num(f("dgscr_pack"))),
+            paste(num(f("dgfold_w1")), num(f("dgfold_w2")), num(f("dgfold_w3")), sep = ", "), num(f("dgscr_pack")),
+            paste(num(f("lnkf")), collapse = ", ")),
   `Fitted to` = c("Lennard-Jones energy of an all-atom force field (Amber ff14SB, OpenMM; hydrogens added, restrained minimization), 152 proteins",
-                  "Coulomb energy of the same force field and proteins",
+                  "electrostatic interaction in water of the residues that are not chain neighbours: Coulomb energy plus the response of a generalized Born solvent (GBn2), same force field and proteins",
                   "energy of the backbone dihedrals $\\varphi$, $\\psi$ of the same force field and proteins",
                   "`DGwat` = −`DGconf` in 1151 native proteins: the hydrophobic effect balances the configurational entropy",
                   "experimental folding free energies of 30 proteins; validated by leave-one-out and on 57 other proteins",
-                  "the better of $w_1$ and $w_1 / w_2$ at selecting near-native models among the decoys of 118 proteins (Rosetta and I-TASSER sets)"),
-  r = c("0.947", "0.902", "0.963", "0.997", "0.77 (leave-one-out 0.72, external 0.71)", ""),
+                  "the better of $w_1$ and $w_1 / w_2$ at selecting near-native models among the decoys of 118 proteins (Rosetta and I-TASSER sets)",
+                  "experimental folding rates of 67 proteins; validated by leave-one-out and on 16 other proteins"),
+  r = c("0.947", "0.930", "0.963", "0.997", "0.77 (leave-one-out 0.72, external 0.73)", "",
+        "0.85 (leave-one-out 0.84, external 0.76)"),
   check.names = FALSE))
 ```
 
 - *Energy factors.* The coarse-grained terms of the C$\alpha$ atoms are
   scaled to all-atom energies: a regression through the origin on the
-  force-field energies of each protein. `DGel` is normalized by the square
-  of the averaged radius, $\langle r \rangle^2$, which follows the Coulomb
-  energies slightly better than the mean of $r_i^2$.
+  force-field energies of each protein. `DGel` counts the residues that are
+  not chain neighbours (C$\alpha$ atoms at least 4 Å apart), so it is
+  fitted to the interaction of those residues, in water: the solvent
+  screens the charges, and the unscreened Coulomb energy in vacuum would
+  make electrostatics most of `DGpack`. Its normalization by the mean of
+  $r_i^2$ follows these energies slightly better than the square of the
+  mean $r_i$.
 - *Hydrophobic effect.* $k_{np}$ and $k_w$ come from eq. 11 of the model:
   in a native protein the free energy of the solvent rearrangement
   compensates the configurational entropy, $\Delta G_{wat} = -\Delta
@@ -286,9 +302,12 @@ md_table(data.frame(
   the lowest `DGscr` deviates on average by 7.8 Å (Rosetta set) and 5.7 Å
   (I-TASSER set) from the native, against 9.2 and 6.3 Å for an average
   decoy.
-- *Folding rate.* The coefficients of `ln(kf)` are not fitted: with the
-  fitted energy factors the argument of its first logarithm is negative for
-  folded proteins.
+- *Folding rate.* $a_1$–$a_4$ are fitted to the experimental $\ln k_f$
+  with the constants above in place. $a_2$ and $a_3$ nearly cancel, so the
+  model rests on $\ln N$ and the log of the mean compaction of the
+  residues, $\ln(\sum_i FD_i / N)$ (these two alone: r 0.85). The energy
+  term grows with the chain length and adds little beyond them; $a_1$ is
+  not significant on its own.
 
 All fitted constants are in one file of the package,
 `inst/constants/r-engine.yml`, marked `fitted: factor` or

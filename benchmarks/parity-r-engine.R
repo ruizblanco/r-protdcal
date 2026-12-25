@@ -10,8 +10,8 @@
 # chains and secondary-structure records, D040 SUP, D050 wCLQ, D052 wRWCO,
 # D038 the surface, D044 DGc(F), D048 wDHBd, D066 the unfolded areas (DA, DAnp, INT, wSp,
 # the water indices W(F), Gw(F), DGw, and Gs(U), DGs), D067 the fitted
-# factors of the R engine (DGLJ, DGtor, DGel with its normalization, D045, and
-# DGw, each with the correction it already had), and
+# factors of the R engine (DGLJ, DGtor, DGel and DGw, each with the
+# correction it already had), and
 # where the data trigger them D028 GR, D029 IB, D003 G of an all-zero group
 # and D024 G with the JAR's magnitude and the other sign),
 # or "none" when the R engine is meant to give the JAR's value. Undefined values agree (NA in R, -9999 in the JAR: D026).

@@ -1,8 +1,8 @@
 # Energy and hydrogen-bond indices of structures (docs/tables/sm01-thermodynamic.Rmd).
 # Every fixed constant is read from the constants file
 # (inst/constants/r-engine.yml, R/r-constants.R), which gives its source:
-# ktor, kel (DGel = -kel / (2 <r>^2) sum_j q_i q_j r_i r_j / r_ij, <r> the
-# mean distance of the C-alpha atoms to their centroid), kLJ, the
+# ktor, kel (DGel = -kel / (2 <r^2>) sum_j q_i q_j r_i r_j / r_ij, <r^2> the
+# mean square distance of the C-alpha atoms to their centroid), kLJ, the
 # hydrogen-bond geometry and energies, and the constants of the project
 # functions.
 
@@ -71,9 +71,10 @@ pdc_energy_index <- function(protein, index, weight, ctx) {
       r <- sqrt(colSums((t(ca) - colMeans(ca))^2))
       pair <- outer(q * r, q * r) / d
       pair[d < pdc_constant("electrostatics", "min_distance") | row(d) == col(d)] <- 0
-      # Normalized by the square of the averaged radius <r> (D045; it fits
-      # all-atom Coulomb energies better than ProtDCal's mean of r^2, D073).
-      -pdc_constant("electrostatics", "kel") / (2 * mean(r)^2) * rowSums(pair)
+      # Normalized by the mean of r^2, as ProtDCal (D045): it follows the
+      # screened all-atom electrostatic energies better than <r>^2 (D073,
+      # D076).
+      -pdc_constant("electrostatics", "kel") / (2 * mean(r^2)) * rowSums(pair)
     },
     DGLJ = {
       d <- pdc_ca_distances(protein)
@@ -174,11 +175,15 @@ pdc_protein_functions <- function(protein, functions, ctx) {
         DGfold = pdc_constant("functions", "dgfold_w1") * get("DGpack") +
           pdc_constant("functions", "dgfold_w2") * (get("DGconf") + get("DGwat")) + pdc_constant("functions", "dgfold_w3"),
         "ln(kf)" = {
-          # Help: ln(DGc + DGcp + sum DGtor), DGcp the contact energy alone.
-          energy <- get("DGconf") + total("DGLJ") + total("DGel") + get("DGtor")
+          # The help's model with the packing term scaled by w1, as in DGfold
+          # (D075): the help's DGconf + DGcp + sum DGtor, with the energy
+          # terms at their force-field scale, is negative for folded proteins.
+          energy <- get("DGconf") + pdc_constant("functions", "dgfold_w1") * get("DGpack")
           fd <- sum(exp(pdc_structure_index(protein, "lnFD", NA_character_, ctx)))
           a <- pdc_constant("functions", "lnkf")
-          if (energy > 0 && fd > 0) a[1] * log(energy) + a[2] * log(length(protein$residues)) + a[3] * log(fd) + a[4] else NA_real_
+          if (isTRUE(energy > 0 && fd > 0)) {
+            a[1] * log(energy) + a[2] * log(length(protein$residues)) + a[3] * log(fd) + a[4]
+          } else NA_real_
         })
       assign(name, value, envir = terms)
     }
