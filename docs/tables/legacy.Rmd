@@ -43,8 +43,8 @@ comments, tests and benchmarks of the package.
 ## How much changes
 
 - **Most descriptors are unchanged.** In the package's parity benchmark
-  (`benchmarks/parity-r-engine.R`: 172,368 values of sequences and six
-  example structures of ProtDCal), 99.91 % of the 97,253 values to which no
+  (`benchmarks/parity-r-engine.R`: 111,888 values of sequences and six
+  example structures of ProtDCal), 99.99 % of the 45,559 values to which no
   difference below applies agree to a relative $10^{-9}$ or better; the rest
   are dispersions (`CV`, `DE`) of groups whose values are all equal, where
   ProtDCal returns rounding noise instead of 0. Where no row below applies,

@@ -31,6 +31,7 @@ sequences <- vapply(c(31, 47, 60, 85, 120, 150, 210, 333), function(n) paste(sam
 names(sequences) <- sprintf("p%02d", seq_along(sequences))
 invariants <- setdiff(pdc_catalog("invariant")$id, c("SI", "TI"))
 catalog <- pdc_catalog("index"); catalog <- catalog[catalog$r, ]
+catalog$weighted <- catalog$family == "contact" # contact indices take a weight
 
 # Combinations that ProtDCal 4.0 leaves out of its output (D022). In an IDL
 # run a left-out tag shifts the labels of the next columns (D010), so they
