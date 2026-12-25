@@ -94,12 +94,18 @@ A project, its file in either dialect and its IDL give identical values
 
 Every fixed constant (radii, probe, tessellation, hydrogen-bond geometry and
 energies, unfolded areas, energy constants, contact windows, the weights of
-the project functions) is in `inst/constants/r-engine.yml` (version 5). The
-constants that ProtDCal fitted to experimental data are 1 (factors) and 0
-(intercepts), with the published values in their sources: they were fitted
-to ProtDCal's own versions of the terms. A refit needs only a new version of
-the file; base constants ($k_{LJ}$, $k_{el}$, $k_{tor}$, $k_w$) first, then
-the weights of the functions (`docs/tables/composites.Rmd`).
+the project functions) is in `inst/constants/r-engine.yml` (version 6). The
+constants that ProtDCal fitted to experimental data were fitted to its own
+versions of the terms; the R engine's are fitted to its own terms
+(`data-raw/fitting`, `docs/FITTING_FEASIBILITY.md`), with the published
+values in their sources: $k_{LJ}$ 52.51, $k_{el}$ 78.38 and $k_{tor}$ 16.93
+kJ/mol against Amber ff14SB energies of 152 proteins; $k_{np}$ 0.04648
+kJ/(mol Å²) and $k_w$ 0.08248 on 1151 proteins (DGwat = −DGconf); $w_1$
+0.001496, $w_2$ −0.05419 and $w_3$ −9.371 kJ/mol on experimental stabilities
+(30 proteins, validated on 57); $\gamma$ = $w_1$, chosen on two decoy sets.
+The four coefficients of `ln(kf)` are not fitted yet (1, 1, 1, 0). A refit
+needs only a new version of the file; base constants first, then the
+weights of the functions (`docs/tables/composites.Rmd`).
 
 ## 3. Validation against ProtDCal
 
@@ -118,8 +124,9 @@ D067 360, with D018 180 and D066 150 more; D050 240; D052 240; D044 180; D048
 (`CV`, `DE` of `HP` and `DHf`) of groups whose values are all equal, where ProtDCal returns
 rounding noise (below 1e-13) and the R engine 0. Every `HBd` value agrees:
 with ProtDCal's template for the amide hydrogens (D056) the two engines find
-the same hydrogen bonds. The D067 values times ProtDCal's fitted factor give
-its values.
+the same hydrogen bonds. The D067 values times the ratio of ProtDCal's fitted
+factor to the R engine's (and, for `DGel`, of the two normalizations, D045)
+give its values.
 
 | Agreement where no difference applies | Indices |
 |---|---|
@@ -149,12 +156,11 @@ exchange (D018) and `Gs(U)` (D066), with `NA` in the same places.
 **Project functions** (`tests/testthat/test-r-energy.R`): `DGconf` exact;
 `DGHBd` with ProtDCal's energies and the full bond search; `DGpack` the full
 packing term (contacts, torsions, `DGHBd`) built from the indices; `DGscr`,
-`DGfold` and `ln(kf)` as sums of their terms (fitted weights 1, intercepts
-0); the area term of `DGwat` sums `DAnp` over every residue (D074). For 1UBQ:
-`DGpack` −74.58, `DGwat` −8,029.83, `DGconf` 356.03, `DGscr` −8,104.41,
-`DGfold` −7,748.38 kJ/mol, `ln(kf)` 14.03. With $k_{np}$ = 1
-kJ/(mol Å²) the area term dominates; the functions become calibrated free
-energies after a refit.
+`DGfold` and `ln(kf)` with the fitted weights of the constants file; the
+area term of `DGwat` sums `DAnp` over every residue (D074). For 1UBQ:
+`DGpack` −7,813.32, `DGwat` −384.01, `DGconf` 356.03, `DGscr` −395.70,
+`DGfold` −19.54 kJ/mol; `ln(kf)` is undefined (NA), because with the fitted
+factors the argument of its first logarithm is negative.
 
 ## 4. Performance
 

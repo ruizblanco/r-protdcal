@@ -1,15 +1,16 @@
 # Refitting the R engine's constants: feasibility
 
 This report covers the fitted constants of the R engine:
-`inst/constants/r-engine.yml`, the entries marked `fitted`. They are now 1
-(factors) and 0 (intercepts), until they are refitted for the R engine's
-formulation of each term. For each one, the report asks three questions:
+`inst/constants/r-engine.yml`, the entries marked `fitted`. They were 1
+(factors) and 0 (intercepts) until they were refitted for the R engine's
+formulation of each term; the fits and their results are in §9. For each
+constant, the report first asks three questions:
 
 1. Which model and fit of the original work does the constant come from?
 2. Which data were used, and are they available today?
 3. How does the R engine's formulation differ from the one that was fitted?
 
-No constant is fitted here.
+Sections 1 to 8 are the feasibility analysis, written before the fits.
 
 The source is the doctoral thesis in which the models were developed, with
 its annexes:
@@ -462,8 +463,8 @@ deviations are consistent with modified residues dropped from the chains
   values is poorly determined (D073).
 - **ΔG_HBd is not reproduced.** The R engine counts 1.4 to 6.3 times fewer
   unbalanced groups than annex 7 (1UBQ: 64.4 against 298.74 kJ/mol), with r
-  = 0.62. Section 3.6 lists the counting differences; the burial threshold
-  and the surface algorithm are the likely main causes.
+  = 0.62. Section 3.6 traces this to ProtDCal's early-exit bond search,
+  which the thesis used.
 - **ΔA follows a different scale.** The R engine's |ΔA| is about 0.59 of the
   thesis's, because its unfolded areas are smaller than the AAD-max of Table
   3.1. This changes the scale of `knp`, not the feasibility of the fit.
@@ -512,19 +513,13 @@ This is D073. Option 1 is the minimum: its data are complete.
 
 ## 8. R engine issues found
 
-**Alternate locations:** `pdc_pdb_atoms` (R/core-pdb.R) keeps, for each
-residue, the alternate location of the residue's first atom. When that atom
-(usually N) has none and later atoms have A and B, all the alternate atoms
-of the residue are dropped. Sometimes that includes the Cα, which then turns
-the residue's distance terms into NA.
-
-- Among the 1297 chains of CD-1 to CD-5, 356 have such residues. In 195 of
-  them DGconf is NA; in the others side-chain atoms are missing from the
-  areas.
-- The fitting scripts work around it: the chain files keep the first
-  alternate location of every atom and blank the column.
-- The reader should keep the first alternate location of each atom, as its
-  comment says. That fix belongs on dev.
+**Alternate locations (fixed on dev, c41bf11):** `pdc_pdb_atoms`
+(R/core-pdb.R) kept, for each residue, the alternate location of the
+residue's first atom. When that atom (usually N) had none and later atoms
+had A and B, all the alternate atoms of the residue were dropped, sometimes
+the Cα with them, which turned the residue's distance terms into NA (195 of
+the 1297 chains of CD-1 to CD-5). The reader now keeps, in each residue, the
+first alternate location listed in it, and the atoms without one.
 
 **ln(kf) on chains with missing Cα atoms:** `pdc_protein_functions`
 (R/r-energy.R) tests `if (energy > 0 && fd > 0)`. When a distance term is NA,
@@ -533,3 +528,108 @@ returning NA.
 
 The fitting scripts leave ln(kf) out and drop residues without a Cα. The
 function needs an NA guard, which should be fixed separately, on dev.
+
+## 9. Results (fitted 2026-12-25)
+
+The fits are run by `data-raw/fitting/fit-constants.R`, which writes every
+table to `data-raw/fitting/fits/`. The terms are calculated at unit
+constants (every fitted factor 1, every intercept 0), so that they do not
+depend on the constants fitted to them.
+
+### 9.1 Data preparation
+
+- **Segments (D068).** `recover-segments.R` scores every window of the
+  stated length ±3 by its largest relative deviation from annexes 6 and 7
+  in ΔG_conf, ΔG_tor and ΔG_LJ. Every range is recovered to about 4 × 10⁻⁵,
+  with the runner-up at 1.5 × 10⁻³ or more: 1DIV_N A 1–56, 1DIV_C A 57–149
+  (93 residues; the thesis states 92), 1FNF_9 A 1327–1416, 1FNF_10 A
+  1417–1509, 1PHP_N A 1–175, 1PHP_C A 176–394, and 1LMB chain 3, 11–90.
+- **Modified residues (D072).** MODRES residues become their parent amino
+  acid (selenomethionine: SE renamed SD, element S). On CD-1 this makes
+  ΔG_conf agree less with annex 2 for the proteins that carry them (30 of
+  227 within 0.5 %, against 122 before), so the thesis dropped these
+  residues. Eq. 11 is fitted to the R engine's own ΔG_conf, so this does not
+  affect the fit.
+- **Force-field targets (D073).** `forcefield-energies.py`: Amber ff14SB
+  (OpenMM 8, vacuum, no cutoff). PDBFixer adds missing atoms and hydrogens at
+  pH 7; chains are split at gaps; the hydrogens are minimized, then every
+  atom with the heavy atoms restrained. 155 chains of the fitting rows of
+  CD-2 to CD-5; left out are two cytochromes whose heme was removed (no
+  template for the coordinating residues: 1AKK, 2HQI) and 1TIT, whose
+  deposited model has a clash the restrained minimization cannot relax (Cα
+  of residues 16 and 62 at 2.8 Å; positive Lennard-Jones energy). The
+  printed GROMOS values of annex 6 are fitted too, for comparison.
+- **Decoys (D070).** The R engine needs about 15 s per decoy and worker, so
+  a fixed random sample of 40 decoys per protein (seed 1) and the native are
+  used: 4838 structures of 118 proteins.
+
+### 9.2 Base energies (152 proteins)
+
+| Constant | Target | k | SE | r |
+|---|---|---|---|---|
+| `klj` | Amber Lennard-Jones | 52.51 | 0.82 | 0.947 |
+| `kel` | Amber Coulomb, ⟨r⟩² | 78.38 | 1.96 | 0.902 |
+| `kel` | Amber Coulomb, ⟨r²⟩ | 85.57 | | 0.901 |
+| `ktor` | Amber φ, ψ dihedrals | 16.93 | 0.16 | 0.963 |
+| `ktor` | Amber, all proper dihedrals | 255.2 | | 0.969 |
+| `klj` | GROMOS annex 6 | 63.90 | | 0.98 |
+| `ktor` | GROMOS annex 6 | 1.208 | | 0.625 |
+
+The square of the mean radius gives the smaller residual error (4202 against
+4251 kJ/mol), so the R engine's `DGel` is now normalized by ⟨r⟩² (D045).
+`ktor` is fitted to the backbone dihedrals, the motion the term describes.
+
+### 9.3 Hydrophobic effect (CD-1, 1151 proteins)
+
+`knp` 0.04648 (SE 0.00012) and `kw` 0.08248 (SE 0.0063), r 0.997, residual
+error 49.7 kJ/mol (thesis: 0.0452 and 0.2819, on its own terms).
+
+### 9.4 Stability (CD-2, 30 proteins)
+
+`dgfold_w1` 0.001496 (p 1.5 × 10⁻⁶), `dgfold_w2` −0.0542 (SE 0.078, p 0.49),
+`dgfold_w3` −9.371 kJ/mol (p 0.004, kept, D071). Fit r 0.774 (residual
+error 8.05 kJ/mol), leave-one-out r 0.716; on CD-3, r 0.496 (63 proteins)
+and 0.706 without its six outliers (57). `dgfold_w2` is not significant
+because step 2 makes ΔG_conf + ΔG_wat the residual of eq. 11, close to zero
+in native proteins; the stability is carried by ΔG_pack.
+
+### 9.5 Folding rate (CD-4, CD-5): not fitted
+
+With the constants of §9.2, the argument of the first logarithm of the
+help's model, ΔG_conf + ΣΔG_LJ + ΣΔG_el + ΣΔG_tor, is negative for all 67
+CD-4 and 16 CD-5 proteins (median −9734 kJ/mol), so the model cannot be
+fitted as decided in D069. Two variants of the argument can be fitted:
+
+| Argument | r | leave-one-out | CD-5 |
+|---|---|---|---|
+| the terms at factor 1 | 0.854 | 0.836 | 0.734 |
+| ΔG_conf alone | 0.854 | 0.836 | 0.762 |
+
+In both, a2 and a3 nearly cancel (about −450 and +430), because ln ΣFD ≈
+ln N + mean lnFD. `lnkf` stays at 1, 1, 1, 0 until the formulation is
+chosen (D075).
+
+### 9.6 Decoy discrimination
+
+| γ | CD-6 (Rosetta), mean RMSD of the selected model | CD-7 (I-TASSER) | natives ranked first |
+|---|---|---|---|
+| w1 = 0.001496 | 7.79 Å | 5.66 Å | 19 of 62, 44 of 56 |
+| w1 / w2 = −0.0276 | 9.83 Å | 6.32 Å | 7 of 62, 14 of 56 |
+| closest decoy (bound) | 5.43 Å | 3.74 Å | |
+| average decoy | 9.23 Å | 6.34 Å | |
+
+The two candidates differ by more than 0.1 Å, so the better one, w1, is
+kept (D070). The thesis reports 7.5 Å (Rosetta) and 5.93 Å (I-TASSER) on
+the full sets. The selection follows ΔG_wat: γ = 0 gives 7.80 and 5.55 Å,
+and no γ from 0.01 to 10⁶ does better.
+
+### 9.7 Hydrogen-bond count and burial threshold
+
+The deviation of ΔG_HBd from annex 7 comes from ProtDCal's early-exit bond
+search, not from the 0.01 Å² threshold (§3.6). On the threshold itself: an
+atom with zero accessible area is one that no water probe can reach, which
+is the physical meaning of "buried" in the model. With a tessellated
+surface the smallest non-zero area of an atom is far above 0.01 Å², so the
+cutoff only separates zero from non-zero. A larger cutoff would count
+partly exposed groups as buried; a weight proportional to the buried
+fraction of the group would be the continuous alternative.

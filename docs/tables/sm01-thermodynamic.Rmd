@@ -39,7 +39,7 @@ number of residues.
 | Index | Residue value | Meaning |
 |---|---|---|
 | `HBd` | $\tfrac{1}{2}$ (bonds donated by the N-H of $i$ + bonds accepted by the O of $i$) | Backbone hydrogen bonds, each shared by its two residues (geometry below). |
-| `DGel` | $-\dfrac{k_{el}}{2 \langle r^2 \rangle} \sum_{j:\, d_{ij} \ge `r num(pdc_constant("electrostatics", "min_distance"))`\,Å} \dfrac{q_i q_j r_i r_j}{d_{ij}}$ | Electrostatic energy: $q$ the electronic charge index `ECI` (Table SM-4), $r_i$ the distance of the C$\alpha$ of $i$ from the centroid of the C$\alpha$ atoms, $\langle r^2 \rangle$ the mean of $r_i^2$. |
+| `DGel` | $-\dfrac{k_{el}}{2 \langle r \rangle^2} \sum_{j:\, d_{ij} \ge `r num(pdc_constant("electrostatics", "min_distance"))`\,Å} \dfrac{q_i q_j r_i r_j}{d_{ij}}$ | Electrostatic energy: $q$ the electronic charge index `ECI` (Table SM-4), $r_i$ the distance of the C$\alpha$ of $i$ from the centroid of the C$\alpha$ atoms, $\langle r \rangle$ the mean of $r_i$, the averaged radius of the protein, so that $r_i r_j / \langle r \rangle^2$ is dimensionless. |
 | `DGLJ` | $\dfrac{k_{LJ}}{2} \sum_{j:\, |j-i| \ge `r num(pdc_constant("lennard_jones", "min_separation"))`,\ d_{ij} \le `r num(pdc_constant("lennard_jones", "cutoff"))`\,Å} \left[ \left(\dfrac{\sigma}{d_{ij}}\right)^{12} - \left(\dfrac{\sigma}{d_{ij}}\right)^{6} \right]$ | Lennard-Jones (van der Waals) energy of the C$\alpha$ atoms, $\sigma$ = `r num(pdc_constant("lennard_jones", "sigma"))` Å. |
 | `DGtor` | $k_{tor} \left[ (\cos^2 2\varphi_i - 1) + `r num(pdc_constant("torsion", "psi_weight"))` \, (\cos^2 2\psi_i - 1) \right]$ | Torsion potential of the backbone angles; the $\psi$ term has a smaller weight to account for the larger variability of $\psi$ (Thukral et al. 2007). A residue without $\varphi$ or $\psi$ (chain ends) takes the angle as 0. |
 | `W(F)`, `Gw(F)`, `DGw` | see below | Water molecules near the surface and their free energy. |
@@ -48,18 +48,23 @@ number of residues.
 | `DGc(F)` | $k_{conf}\, \Delta N_i$, $\Delta N_i = \dfrac{N-i}{N-1} \dfrac{\sum_{j \ge i+2} \delta_{ij} \lvert j-i \rvert}{\sum_{j \ge i+2} \lvert j-i \rvert} + \dfrac{i-1}{N-1} \dfrac{\sum_{j \le i-2} \delta_{ij} \lvert j-i \rvert}{\sum_{j \le i-2} \lvert j-i \rvert}$ | Configurational free energy of folding, the share of residue $i$ in `DGconf` (Table SM-5; Ruiz-Blanco et al. 2013): $\delta_{ij} = 1$ when residues $i$ and $j$ are closer in space than their sequence separation allows in an extended chain, $\lvert j-i \rvert / d_{ij} \ge `r num(pdc_constant("conformation", "contact_separation"))` / `r num(pdc_constant("conformation", "contact_distance"))`$ Å$^{-1}$; $k_{conf}$ = `r num(pdc_constant("conformation", "kconf"))` kJ/mol. The sum over the protein is `DGconf`. |
 | `wDHBd` | see below | Unpaired buried backbone groups. |
 
-$k_{el}$, $k_{LJ}$, $k_{tor}$ and $k_w$ (below) are constants that ProtDCal
-fitted to experimental data. The R engine sets them to 1, because the
-published values were fitted to ProtDCal's own versions of these terms;
-each index is therefore a pure energy term in its natural units, and a
-refit only needs a new constants file. In a feature set the constant factor
-makes no difference to models that scale their inputs.
+$k_{el}$, $k_{LJ}$ and $k_{tor}$ are fitted constants: they scale the
+coarse-grained terms to the electrostatic, van der Waals and backbone
+torsion energies of an all-atom force field (Amber ff14SB, computed with
+OpenMM on 152 proteins), $k_{el}$ = `r num(pdc_constant("electrostatics", "kel"))`,
+$k_{LJ}$ = `r num(pdc_constant("lennard_jones", "klj"))` and $k_{tor}$ =
+`r num(pdc_constant("torsion", "ktor"))` kJ/mol. ProtDCal fitted them to its
+own versions of the terms; the R engine fits them to its own (see [the
+functions](sm05-functions.html#fitted-constants)). $k_w$ (below) is fitted
+with the functions. In a feature set the constant factor makes no
+difference to models that scale their inputs.
 
 ::: {.legacy}
 **Legacy engine.** ProtDCal 4 multiplies `DGLJ`, `DGel`, `DGtor` and `DGw`
-by its fitted constants 63.9809, 7.607573, 1.219202 and 0.295857; legacy
-values are the R engine's times these factors, apart from the other
-differences of this page. Its `DGel` uses the `ECI` values of GLN and GLU
+by its own fitted constants 63.9809, 7.607573, 1.219202 and 0.295857;
+legacy values are the R engine's times the ratio of the two constants, apart
+from the other differences of this page. Its `DGel` is normalized by the
+mean of $r_i^2$ instead of $\langle r \rangle^2$, and uses the `ECI` values of GLN and GLU
 exchanged (Table SM-4); its surface, and hence `Gs(F)`, `DGs` and
 `wDHBd`, differ (Table SM-3); and its `DGc(F)` is 0 for the first residue
 of each chain, so that its sum falls short of `DGconf`. The help page
@@ -101,8 +106,9 @@ truncated to two decimals, is above 5 % of its unfolded area (the areas of
 maximum exposure of Table SM-3). An internal residue has $W(F)_i = 0$
 and $G_w(F)_i = 0$. $RT$ = `r num(pdc_constant("thermodynamics", "RT"))`
 kJ/mol and $k_w$ = `r num(pdc_constant("water", "kw"))`: $k_w$ is a fitted
-constant (legacy engine 0.295857, help 0.459179), set to 1 in the R engine
-as explained above. These constants, $N^w$ and the
+constant (legacy engine 0.295857, help 0.459179), fitted for the R engine
+with the functions ([the functions](sm05-functions.html#fitted-constants)).
+These constants, $N^w$ and the
 5 % are in the constants file (section `water`).
 $G_w(U)$ is the unfolded-state index of Table SM-2.
 
@@ -139,8 +145,8 @@ follow `dHSG`. The legacy engine gives 1479, −1152.881 and −88.65619 for
 `W(F)`, `Gw(F)` and `DGw` in every row, and 61, 52 and 15 for `wSp` at
 `area` 5, 25 and 75. With the R engine's unfolded areas, 1UBQ has the
 same 61 superficial residues at 5 % as with the legacy engine's, so `W(F)`
-and `Gw(F)` are the legacy values; `DGw` is the legacy value divided by its
-fitted $k_w$ = 0.295857. For other structures the two tables can
+and `Gw(F)` are the legacy values; `DGw` is the legacy value times the
+ratio of the two fitted $k_w$ (0.295857 in the legacy engine). For other structures the two tables can
 select different residues at 5 %, since the R engine's areas are 1.2 to 1.8
 times larger. `wSp` differs at the higher thresholds through the tables and
 the residue areas, smaller than the legacy engine's.
@@ -165,7 +171,7 @@ the residue areas, smaller than the legacy engine's.
   superficial residues and more waters; for 1UBQ both count 61 at 5 % and the
   same 1479 waters.
 - *$k_w$.* The engine multiplies by its fitted 0.295857: `DGw`
-  of 1UBQ −88.66 kJ/mol against −299.66 in the R engine.
+  of 1UBQ −88.66 kJ/mol against `r num(signif(-299.6589227 * pdc_constant("water", "kw"), 5))` in the R engine.
 :::
 
 ## Unpaired backbone hydrogen bonds: `wDHBd` and `DGHBd`

@@ -50,9 +50,8 @@ pdc_read_pdb(paths)
   \code{DGwat}, \code{DGconf}, \code{DGpack}, \code{ln(kf)}, \code{DGscr},
   \code{DGHBd}), free-energy and folding-rate models built from the energy
   indices, are calculated for structures and appended as columns after the
-  descriptors; they are undefined for sequences. Their fitted weights are 1
-  (and added constants 0) until refitted, so they are sums of their terms
-  (\code{\link{pdc_constants}}).}
+  descriptors; they are undefined for sequences. Their weights are fitted to
+  the R engine's own terms (\code{\link{pdc_constants}}).}
 \item{engine}{The calculation engine: \code{pdc_engine_r()} (the default,
   or \code{"r"}) or \code{pdc_engine_jar()} (or \code{"jar"}: ProtDCal 4.5
   from the companion package \pkg{protdcaljar}); an engine description from

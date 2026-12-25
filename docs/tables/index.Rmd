@@ -108,9 +108,10 @@ hydrogen-bond geometry and energies, unfolded areas, energy constants, the
 weights of the project functions) is set in the constants file of the
 package, `inst/constants/r-engine.yml`, with its unit and source;
 `pdc_constants()` lists them. Constants that ProtDCal obtained by fitting to
-experimental data are 1 where they multiply a term and 0 where they are
-added, because the published values were fitted to ProtDCal's own versions
-of the terms; a refit only needs a new version of the file.
+experimental data are fitted again to the R engine's own terms, because the
+published values were fitted to ProtDCal's own versions of the terms (see
+[the functions](sm05-functions.html#fitted-constants)); a refit only needs a
+new version of the file.
 
 Boxes on these pages:
 

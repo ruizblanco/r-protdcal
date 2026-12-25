@@ -1,8 +1,8 @@
 # Energy and hydrogen-bond indices of structures (docs/tables/sm01-thermodynamic.Rmd).
 # Every fixed constant is read from the constants file
 # (inst/constants/r-engine.yml, R/r-constants.R), which gives its source:
-# ktor, kel (DGel = -kel / (2 Rg^2) sum_j q_i q_j r_i r_j / r_ij, Rg the root
-# mean square distance of the C-alpha atoms to their centroid), kLJ, the
+# ktor, kel (DGel = -kel / (2 <r>^2) sum_j q_i q_j r_i r_j / r_ij, <r> the
+# mean distance of the C-alpha atoms to their centroid), kLJ, the
 # hydrogen-bond geometry and energies, and the constants of the project
 # functions.
 
@@ -71,7 +71,9 @@ pdc_energy_index <- function(protein, index, weight, ctx) {
       r <- sqrt(colSums((t(ca) - colMeans(ca))^2))
       pair <- outer(q * r, q * r) / d
       pair[d < pdc_constant("electrostatics", "min_distance") | row(d) == col(d)] <- 0
-      -pdc_constant("electrostatics", "kel") / (2 * mean(r^2)) * rowSums(pair)
+      # Normalized by the square of the averaged radius <r> (D045; it fits
+      # all-atom Coulomb energies better than ProtDCal's mean of r^2, D073).
+      -pdc_constant("electrostatics", "kel") / (2 * mean(r)^2) * rowSums(pair)
     },
     DGLJ = {
       d <- pdc_ca_distances(protein)
@@ -99,8 +101,8 @@ pdc_energy_index <- function(protein, index, weight, ctx) {
 # Project functions: protein-level values in the folding model of Ruiz-Blanco
 # et al. (2013), following the help pages. DGpack is the full packing term:
 # the sum of DGLJ, DGel, DGtor and DGHBd, which DGscr and DGfold contain. The
-# constants are in the constants file (section `functions`); the fitted
-# weights are 1 and the intercepts 0 until refitted.
+# constants are in the constants file (section `functions`), fitted to the
+# R engine's terms (data-raw/fitting).
 
 # Change of the number of configurational degrees of freedom (help DGconf;
 # Ruiz-Blanco et al. 2013), per residue: residue i contributes through its

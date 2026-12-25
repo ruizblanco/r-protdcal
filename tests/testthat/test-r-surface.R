@@ -173,7 +173,7 @@ test_that("water and interfacial indices of the folded state (1UBQ, JAR values)"
   # The rule of ProtDCal, with its own unfolded areas, gives the JAR's values
   # exactly: waters of surface residues whose C-alpha lies within dHSG, the
   # residue itself included, 0 for internal residues (D043); kw = 0.295857 (D042;
-  # 1 in the R engine, D067).
+  # refitted in the R engine, D068-D073).
   p <- pdc_read_pdb(path)[[1L]]
   legacy <- pdc_residue_unfolded(p, pdc_constant("legacy", "area_unfolded"))
   w <- pdc_folded_waters(p, list(dHSG = 9.4), unfolded = legacy)
@@ -183,11 +183,12 @@ test_that("water and interfacial indices of the folded state (1UBQ, JAR values)"
                tolerance = 1e-8)
   # The R engine compares with the unfolded areas of D066: for 1UBQ the same
   # 61 residues are superficial at 5 %, so W(F) and Gw(F) are the JAR's; DGw
-  # has no fitted factor (D067): the JAR's divided by 0.295857.
-  expect_equal(unname(x[1:7]), c(1479, 201.5614050358, 157.931754386, -1152.8808318916, -44.7449967953, -299.6589227131,
-                                 27.1502815097), tolerance = 1e-10)
-  expect_equal(x[["DGw_NO_PRT_N1"]], x[["Gw(F)_NO_PRT_N1"]] - x[["Gw(U)_NO_PRT_N1"]])
-  expect_equal(0.295857 * x[["DGw_NO_PRT_N1"]], -88.65619, tolerance = 1e-8)
+  # is the JAR's divided by 0.295857 and times the R engine's kw (D068-D073).
+  kw <- pdc_constant("water", "kw")
+  expect_equal(unname(x[1:5]), c(1479, 201.5614050358, 157.931754386, -1152.8808318916, -44.7449967953), tolerance = 1e-10)
+  expect_equal(unname(x[6:7]) / kw, c(-299.6589227131, 27.1502815097), tolerance = 1e-10)
+  expect_equal(x[["DGw_NO_PRT_N1"]], kw * (x[["Gw(F)_NO_PRT_N1"]] - x[["Gw(U)_NO_PRT_N1"]]))
+  expect_equal(0.295857 / kw * x[["DGw_NO_PRT_N1"]], -88.65619, tolerance = 1e-8)
   # Gs(F) = HP * A inherits the area difference (D038): JAR -9565.70.
   expect_equal(x[["Gs(F)_NO_PRT_N1"]], -9565.696518, tolerance = 0.15)
   # Gs(U) = HP * A^U and DGs = Gs(F) - Gs(U), with the unfolded areas of D066;

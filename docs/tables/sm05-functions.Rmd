@@ -27,16 +27,15 @@ not calculate them through this package; where it computes something else,
 an orange note says so, and [moving from the legacy engine](legacy.html)
 collects these notes.
 
-Using the functions in a feature set. Constants that ProtDCal obtained by
-fitting to experimental data are set to 1 where they multiply a term and to
-0 where they are added, because the published values were fitted to
-ProtDCal's own versions of the terms (see below). The functions are
-therefore plain sums of physically meaningful terms, in kJ/mol, and are
-fully reproducible. A learning algorithm can weight the terms itself: for
-predictive models, the terms (`DGpack`, `DGwat`, `DGconf`, or the indices
-`DGLJ`, `DGel`, `DGtor`, `DGw`, `DAnp` over chosen groups) are often more
-informative features than their fixed sums. The sums are compact summaries,
-and become calibrated free energies once the constants are refitted.
+Using the functions in a feature set. The constants that ProtDCal obtained
+by fitting to experimental data were fitted to ProtDCal's own versions of
+the terms; the R engine fits them again to its own terms, with the data of
+the original models (see [Fitted constants](#fitted-constants) below). The
+functions are therefore calibrated free energies, in kJ/mol, built from
+physically meaningful terms. A learning algorithm can also weight the terms
+itself: for predictive models, the terms (`DGpack`, `DGwat`, `DGconf`, or the
+indices `DGLJ`, `DGel`, `DGtor`, `DGw`, `DAnp` over chosen groups) are often
+more informative features than their fixed sums.
 
 ## Packing, scoring and folding: `DGpack`, `DGscr`, `DGfold`
 
@@ -99,31 +98,20 @@ md_table(data.frame(
 The constants are read from the constants file of the package
 (`inst/constants/r-engine.yml`, section `functions`; `pdc_constants("functions")`
 lists them with their sources). $k_{np}$, $\gamma$, $w_1$, $w_2$ and $w_3$
-are fitted constants (marked `fitted` in the file): $k_{np} = \gamma = w_1 =
-w_2 = 1$ and $w_3 = 0$, so in the R engine
-
-$$
-\Delta G_{scr} = \Delta G_{wat} + \Delta G_{pack},
-\qquad
-\Delta G_{fold} = \Delta G_{pack} + \Delta G_{conf} + \Delta G_{wat},
-\qquad
-\Delta G_{wat} = \sum_i \Delta A^{np}_i + \sum_i \Delta G_{w,i}.
-$$
+are fitted constants (marked `fitted` in the file), fitted to the R
+engine's own terms as described in [Fitted constants](#fitted-constants).
 
 $k_{conf}$ is not fitted: it is $2.08\,RT$, the entropy of the
-configurational degrees of freedom (help, SI). The constants of the terms
-($k_{LJ}$, $k_{el}$, $k_{tor}$, $k_w$) were fitted too and are 1 as well; the
-energies of `DGHBd` were measured (0.7 and 2.8 kcal/mol) and are kept.
-So is the relative weight 0.256 of the $\psi$ term of `DGtor`, which is not
-fitted: it comes from Thukral et al. (2007) and accounts for the larger
-variability of $\psi$.
+configurational degrees of freedom (help, SI). The energies of `DGHBd` were
+measured (0.7 and 2.8 kcal/mol) and are kept. So is the relative weight
+0.256 of the $\psi$ term of `DGtor`, which is not fitted: it comes from
+Thukral et al. (2007) and accounts for the larger variability of $\psi$.
 
-With $k_{np} = 1$ kJ/(mol Å²) the area term of `DGwat`, a sum of buried
-areas in Å², is far larger than the energies (1UBQ below: about −7700
-against a `DGpack` of about −70 kJ/mol), so `DGwat`, `DGscr` and `DGfold`
-follow the buried non-polar area. The functions are sums of their terms
-with unit weights, not calibrated free energies, until the constants are
-refitted.
+$k_{np}$ and $k_w$ are fitted so that `DGwat` balances `DGconf` in native
+proteins: burying non-polar area and releasing water pays for the
+configurational entropy lost on folding. `DGconf` + `DGwat` is then small,
+and the stability `DGfold` is carried mainly by the packing term
+`DGpack`.
 
 ### The published constant sets
 
@@ -171,30 +159,35 @@ maximum exposure, which changes `DAnp` and the superficial residues of
 `DGw`; the accessible surface no longer depends on where the molecule lies;
 `DGpack` is built from the indices themselves and searches every hydrogen
 bond; and the `ECI` values of GLN and GLU are in place. A weight fitted to
-other terms has no calibrated meaning for these, so the R engine sets every
-fitted factor to 1 and every fitted intercept to 0: its functions are plain
-sums of their terms, and `DGLJ`, `DGel`, `DGtor` and `DGw` are the legacy
-engine's values divided by its fitted factor (where no other difference
-applies).
+other terms has no calibrated meaning for these, so the R engine fits every
+constant again to its own terms ([Fitted constants](#fitted-constants)):
+`DGLJ`, `DGtor` and `DGw` are the legacy engine's values times the ratio of
+the two fitted factors (where no other difference applies).
 
 ```{r weights-example}
 pr <- pdc_project(c("DGLJ", "DGel", "DGtor", "DGw"), functions = pdc_project_functions, input = "pdb")
 y <- pdc_calculate(ubq, project = pr)
-stopifnot(isTRUE(all.equal(y$DGfold, y$DGpack + y$DGconf + y$DGwat)), isTRUE(all.equal(y$DGscr, y$DGwat + y$DGpack)))
-# The terms with the legacy engine's fitted constants.
-lj <- 63.9809 * y$DGLJ_NO_PRT_N1
-el <- 7.607573 * y$DGel_NO_PRT_N1
-tor <- 1.219202 * y$DGtor_NO_PRT_N1
-pack <- lj + el + tor + y$DGHBd
+f <- function(name) pdc_constant("functions", name)
+stopifnot(isTRUE(all.equal(y$DGfold, f("dgfold_w1") * y$DGpack + f("dgfold_w2") * (y$DGconf + y$DGwat) + f("dgfold_w3"))),
+          isTRUE(all.equal(y$DGscr, y$DGwat + f("dgscr_pack") * y$DGpack)))
+# The terms with the legacy engine's fitted constants (its DGel is normalized
+# by the mean of r_i^2).
 p0 <- pdc_read_pdb(ubq)[[1L]]
+ca <- p0$structure$backbone$CA
+r <- sqrt(colSums((t(ca) - colMeans(ca))^2))
+lj <- 63.9809 / pdc_constant("lennard_jones", "klj") * y$DGLJ_NO_PRT_N1
+el <- 7.607573 / pdc_constant("electrostatics", "kel") * mean(r)^2 / mean(r^2) * y$DGel_NO_PRT_N1
+tor <- 1.219202 / pdc_constant("torsion", "ktor") * y$DGtor_NO_PRT_N1
+pack <- lj + el + tor + y$DGHBd
 # The legacy engine sums the area term over the non-polar and aromatic residues only (D074).
 np <- p0$residues %in% c("G", "A", "C", "V", "L", "I", "M", "P", "F", "Y", "W", "H")
 wat <- 0.078953 * sum((pdc_residue_areas(p0)$nonpolar - pdc_residue_unfolded(p0, part = "nonpolar"))[np]) +
-  0.295857 * y$DGw_NO_PRT_N1
+  0.295857 / pdc_constant("water", "kw") * y$DGw_NO_PRT_N1
+gw <- y$DGw_NO_PRT_N1 / pdc_constant("water", "kw")
 help_pack <- 23.043617 / 63.9809 * lj + 0.167777 / 7.607573 * el + tor + y$DGHBd
-help_wat <- 0.074095 / 0.078953 * (wat - 0.295857 * y$DGw_NO_PRT_N1) + 0.459179 * y$DGw_NO_PRT_N1
+help_wat <- 0.074095 / 0.078953 * (wat - 0.295857 * gw) + 0.459179 * gw
 md_table(data.frame(
-  Constants = c("R engine (fitted constants 1 and 0)", "legacy engine and SI", "help"),
+  Constants = c("R engine", "legacy engine and SI", "help"),
   DGpack = num(signif(c(y$DGpack, pack, help_pack), 7)),
   DGwat = num(signif(c(y$DGwat, wat, help_wat), 7)),
   DGscr = num(signif(c(y$DGscr, wat + 0.010238 * pack, help_wat + help_pack), 7)),
@@ -213,7 +206,10 @@ $\ln k_f = a_1 \ln(\Delta G_{conf} + \Delta G_{cp} + \sum_i \Delta G_{tor,i}) + 
 with $\Delta G_{cp} = \sum_i \Delta G_{LJ,i} + \sum_i \Delta G_{el,i}$, the
 contact energy alone; it is undefined when the logarithm's argument is not
 positive. The coefficients were fitted (help and SI: 6.76, −13.31, −416.92,
-29.67); the R engine uses $a_1 = a_2 = a_3 = 1$ and $a_4 = 0$.
+29.67) to ProtDCal's terms; they are not yet fitted to the R engine's,
+which uses $a_1 = a_2 = a_3 = 1$ and $a_4 = 0$. With the fitted factors of
+the contact and torsion energies, the argument of the first logarithm is
+negative for folded proteins, so `ln(kf)` is undefined for them.
 
 ### Example: 1UBQ
 
@@ -221,7 +217,7 @@ positive. The coefficients were fitted (help and SI: 6.76, −13.31, −416.92,
 project <- pdc_project(c("DGLJ", "DGel", "DGtor", "DGw"), functions = pdc_project_functions, input = "pdb")
 x <- pdc_calculate(ubq, project = project)
 parts <- c(DGLJ = x$DGLJ_NO_PRT_N1, DGel = x$DGel_NO_PRT_N1, DGtor = x$DGtor_NO_PRT_N1, DGHBd = x$DGHBd)
-stopifnot(isTRUE(all.equal(sum(parts), x$DGpack)), isTRUE(all.equal(x$DGscr, x$DGwat + x$DGpack)))
+stopifnot(isTRUE(all.equal(sum(parts), x$DGpack)), isTRUE(all.equal(x$DGscr, x$DGwat + f("dgscr_pack") * x$DGpack)))
 md_table(data.frame(
   Term = c("ΣDGLJ", "ΣDGel", "ΣDGtor", "DGHBd", "**DGpack**", "DGwat", "DGconf", "**DGscr**", "**DGfold**", "ln(kf)"),
   `kJ/mol` = num(signif(c(parts, x$DGpack, x$DGwat, x$DGconf, x$DGscr, x$DGfold, x[["ln(kf)"]]), 7)),
@@ -248,7 +244,51 @@ md_table(data.frame(
   engine; its bond search stops at the first bond of either kind.
 :::
 
-## Refitting the constants
+## Fitted constants {#fitted-constants}
+
+The R engine's fitted constants are fitted to its own terms with the data
+of the models they come from (Ruiz-Blanco 2015, the doctoral thesis in which
+the models were developed), in the order the constants depend on each
+other. The scripts and data are in `data-raw/fitting` of the package
+sources; `docs/FITTING_FEASIBILITY.md` gives the details.
+
+```{r fitted}
+md_table(data.frame(
+  Constant = c("$k_{LJ}$", "$k_{el}$", "$k_{tor}$", "$k_{np}$, $k_w$", "$w_1$, $w_2$, $w_3$", "$\\gamma$"),
+  Value = c(num(pdc_constant("lennard_jones", "klj")), num(pdc_constant("electrostatics", "kel")),
+            num(pdc_constant("torsion", "ktor")), paste(num(f("knp")), num(pdc_constant("water", "kw")), sep = ", "),
+            paste(num(f("dgfold_w1")), num(f("dgfold_w2")), num(f("dgfold_w3")), sep = ", "), num(f("dgscr_pack"))),
+  `Fitted to` = c("Lennard-Jones energy of an all-atom force field (Amber ff14SB, OpenMM; hydrogens added, restrained minimization), 152 proteins",
+                  "Coulomb energy of the same force field and proteins",
+                  "energy of the backbone dihedrals $\\varphi$, $\\psi$ of the same force field and proteins",
+                  "`DGwat` = −`DGconf` in 1151 native proteins: the hydrophobic effect balances the configurational entropy",
+                  "experimental folding free energies of 30 proteins; validated by leave-one-out and on 57 other proteins",
+                  "the better of $w_1$ and $w_1 / w_2$ at selecting near-native models among the decoys of 118 proteins (Rosetta and I-TASSER sets)"),
+  r = c("0.947", "0.902", "0.963", "0.997", "0.77 (leave-one-out 0.72, external 0.71)", ""),
+  check.names = FALSE))
+```
+
+- *Energy factors.* The coarse-grained terms of the C$\alpha$ atoms are
+  scaled to all-atom energies: a regression through the origin on the
+  force-field energies of each protein. `DGel` is normalized by the square
+  of the averaged radius, $\langle r \rangle^2$, which follows the Coulomb
+  energies slightly better than the mean of $r_i^2$.
+- *Hydrophobic effect.* $k_{np}$ and $k_w$ come from eq. 11 of the model:
+  in a native protein the free energy of the solvent rearrangement
+  compensates the configurational entropy, $\Delta G_{wat} = -\Delta
+  G_{conf}$. No experimental data are needed.
+- *Stability.* $w_1$–$w_3$ are fitted to the experimental $\Delta G_f$ with
+  the constants above in place. The constant term $w_3$ is kept because it
+  is statistically significant. $w_2$ is small and not significant: by the
+  previous fit, `DGconf` + `DGwat` is close to zero in native proteins.
+- *Scoring.* $\gamma = w_1$: the ratio $w_1/w_2$ is negative and selects
+  worse models. On the decoys, the selection follows `DGwat`: the model with
+  the lowest `DGscr` deviates on average by 7.8 Å (Rosetta set) and 5.7 Å
+  (I-TASSER set) from the native, against 9.2 and 6.3 Å for an average
+  decoy.
+- *Folding rate.* The coefficients of `ln(kf)` are not fitted: with the
+  fitted energy factors the argument of its first logarithm is negative for
+  folded proteins.
 
 All fitted constants are in one file of the package,
 `inst/constants/r-engine.yml`, marked `fitted: factor` or
@@ -260,10 +300,15 @@ SHA-256 of the file it was computed with
 other descriptors, the base constants ($k_{LJ}$, $k_{el}$, $k_{tor}$, $k_w$)
 should be fitted first and the weights of the functions ($k_{np}$,
 $\gamma$, $w_1$-$w_3$, $a_1$-$a_4$) afterwards; see [composite
-descriptors](composites.html). Setting the legacy engine's values in the
-file gives its functions, built from the R engine's terms.
+descriptors](composites.html).
 
 ## References
+
+Ruiz-Blanco, Y.B. (2015) *Desarrollo de modelos energéticos reduccionistas
+aplicados al plegamiento de proteínas globulares y su generalización en
+descriptores para proteínas.* Doctoral thesis, Universidad Central "Marta
+Abreu" de Las Villas, Santa Clara, Cuba (the datasets and fits of the
+constants).
 
 Thukral, L., et al. (2007) ProRegIn: a regularity index for the selection of
 native-like tertiary structures of proteins. *Journal of Biosciences*, 32,

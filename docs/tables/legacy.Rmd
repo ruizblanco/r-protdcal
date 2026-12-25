@@ -136,8 +136,9 @@ counts 44 superficial residues against 52.
 
 | Descriptors | R engine | Legacy engine | Ref. |
 |---|---|---|---|
-| `DGLJ`, `DGel`, `DGtor`, `DGw` | fitted factors set to 1 | times 63.9809, 7.607573, 1.219202, 0.295857 | D067 |
-| `DGwat`, `DGscr`, `DGfold`, `ln(kf)` | sums of their terms (fitted weights 1, intercepts 0) | weighted with the legacy fitted constants | D067, D049 |
+| `DGLJ`, `DGel`, `DGtor`, `DGw` | factors fitted to the R engine's terms: $k_{LJ}$ `r num(pdc_constant("lennard_jones", "klj"))`, $k_{el}$ `r num(pdc_constant("electrostatics", "kel"))`, $k_{tor}$ `r num(pdc_constant("torsion", "ktor"))` (Amber ff14SB energies), $k_w$ `r num(pdc_constant("water", "kw"))` | times 63.9809, 7.607573, 1.219202, 0.295857, fitted to ProtDCal's terms | D067, D073 |
+| `DGel` normalization | the square of the mean distance $\langle r \rangle$ of the C$\alpha$ atoms from their centroid | the mean of $r_i^2$ | D045, D073 |
+| `DGwat`, `DGscr`, `DGfold` | weights fitted to the R engine's terms ($k_{np}$ on CD-1, $w_1$–$w_3$ on experimental stabilities, $\gamma$ on decoys) | weighted with the legacy fitted constants | D067, D049, D070, D071 |
 | `DGpack`, `DGscr`, `DGfold` | built from the indices `DGLJ`, `DGel`, `DGtor` and `DGHBd` | torsion constant applied twice; electrostatics with $r_i^2$ instead of $r_i r_j$ | D057 |
 | `DGwat` | area term over the buried non-polar area of every residue | over the non-polar and aromatic residues only (G, A, C, V, L, I, M, P, F, Y, W, H) | D074 |
 | `ln(kf)` | the help's model | a reduced contact model of its own | D049 |
@@ -170,7 +171,7 @@ computed.
 | Torsion classes | help leaves gaps between the classes; weight of residue $i$ alone | irregular = every other angle (as in the SI); weight of the two residues that define the angle | D035 |
 | `DA`, `DAnp` | unfolded minus folded area; non-polar includes hydrogens | folded minus unfolded (never positive); non-polar = C and S | D039 |
 | `W(F)`, `Gw(F)` | superficial = area other than zero, applied to the neighbours | area above 5 % of the unfolded area, applied to residue $i$ too; C$\alpha$ distances | D043 |
-| `DGw`, `DGel`, `DGLJ` constants | help table: $k_w$ 0.459179, $k_{el}$ 0.167777, $k_{LJ}$ 23.043617 | other fitted values in the legacy engine; 1 in the R engine | D042, D045, D046 |
+| `DGw`, `DGel`, `DGLJ` constants | help table: $k_w$ 0.459179, $k_{el}$ 0.167777, $k_{LJ}$ 23.043617 | other fitted values in the legacy engine; refitted in the R engine | D042, D045, D046 |
 | `DGel` normalization | the averaged radius of the protein | the mean of $r_i^2$ (squared radius of gyration of the C$\alpha$ atoms) | D045 |
 | `Gc(F)` | a chain-entropy formula, $RT(N-1)\,p_i \ln p_i$ | not computed by either engine: the configurational free energy is `DGconf` (Ruiz-Blanco et al. 2013), per residue `DGc(F)` | D044 |
 | `lnFD` | help: divide by $N - x$ | the number of terms, $N - 1 - x$ (as in the SI) | D047 |

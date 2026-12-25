@@ -4,8 +4,9 @@
 # DGscr = DGwat + dgscr_pack DGpack, with DGwat = knp sum DAnp + kw sum DGw
 # and DGpack = klj sum DGLJ + kel sum DGel + ktor sum DGtor + DGHBd: every
 # candidate is a linear combination of the raw terms, so they are calculated
-# once, with the constants of the constants file at their unfitted values
-# (factors 1); fit-constants.R combines them.
+# once, with the constants file at unit values (every fitted factor 1, every
+# intercept 0; fitting-helpers.R); fit-constants.R combines them. DGel is
+# given under both normalizations (D073).
 #
 # The R engine needs about 15 s per decoy and worker, so all 32,035 decoys
 # would take more than a day: a fixed random sample of each protein's decoys
@@ -21,6 +22,9 @@
 # interrupted run resumes from there.
 
 suppressMessages(pkgload::load_all(".", quiet = TRUE))
+source(file.path("data-raw", "fitting", "fitting-helpers.R"))
+unit_constants()
+el_norm <- engine_el_norm()
 args <- commandArgs(TRUE)
 workers <- if (length(args)) as.integer(args[[1L]]) else 4L
 per_protein <- if (length(args) > 1L) as.integer(args[[2L]]) else 40L
@@ -85,7 +89,14 @@ proj <- pdc_project(c("DAnp", "DGw", "DGLJ", "DGel", "DGtor"), invariants = "Ar"
 groups <- split(decoys, paste(decoys$set, decoys$protein))
 out <- lapply(names(groups), function(g) {
   saved <- file.path(batch_dir, paste0(gsub("[^A-Za-z0-9-]", "_", g), ".rds"))
-  if (file.exists(saved)) return(readRDS(saved))
+  # Proteins saved before the normalization was recorded used the mean of
+  # r^2; a protein saved with the other normalization is calculated again.
+  if (file.exists(saved)) {
+    res <- readRDS(saved)
+    if (is.null(res$el_norm)) res$el_norm <- "meansq"
+    if (is.null(res$path)) res$path <- rownames(res)
+    if (res$el_norm[1L] == el_norm) return(res)
+  }
   x <- groups[[g]]
   files <- c(x$native[1L], x$file)
   v <- tryCatch(pdc_calculate(files, project = proj, workers = workers), error = function(e) NULL)
@@ -103,11 +114,20 @@ out <- lapply(names(groups), function(g) {
                     residues = unname(n_res), rmsd = round(unname(r), 4),
                     DAnp = v$DAnp_NO_PRT_Ar[k] * n_res, DGw = v$DGw_NO_PRT_Ar[k] * n_res,
                     DGLJ = v$DGLJ_NO_PRT_Ar[k] * n_res, DGel = v$DGel_NO_PRT_Ar[k] * n_res,
-                    DGtor = v$DGtor_NO_PRT_Ar[k] * n_res, DGHBd = v$DGHBd[k])
+                    DGtor = v$DGtor_NO_PRT_Ar[k] * n_res, DGHBd = v$DGHBd[k], el_norm = el_norm, path = files)
   saveRDS(res, saved)
   message(g, ": ", nrow(x), " decoys")
   res
 })
 terms <- do.call(rbind, out)
+rownames(terms) <- NULL
+terms$radius_ratio <- vapply(terms$path, function(f) {
+  p <- tryCatch(pdc_read_pdb(f)[[1L]], error = function(e) NULL)
+  if (is.null(p)) NA_real_ else radius_ratio(p$structure$backbone$CA)
+}, 1.0, USE.NAMES = FALSE)
+el <- mapply(function(d, r, n) unlist(dgel_both(d, r, n)), terms$DGel, terms$radius_ratio, terms$el_norm)
+terms$DGel_meansq <- el["meansq", ]
+terms$DGel_sqmean <- el["sqmean", ]
+terms <- terms[, setdiff(names(terms), c("DGel", "el_norm", "path"))]
 utils::write.csv(terms, file.path(root, "decoy-terms.csv"), row.names = FALSE)
 cat(nrow(terms), "structures,", sum(!stats::complete.cases(terms)), "with missing values\n")

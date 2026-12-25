@@ -57,6 +57,7 @@ even packages without compiled code such as these two; use remotes.
 | The legacy engine | protdcaljar (ProtDCal 4.5 with the two libraries it loads, CDK and JAMA), and Java 8 or later (a runtime is enough) | protdcaljar from GitHub, as above; Java from the operating system or a distribution such as [Eclipse Temurin](https://adoptium.net) |
 | Parallel workers (`workers = 4`) | nothing more: the workers are R processes on the same machine, started with the parallel package, each loading the installed protdcal | R |
 | The tests | testthat 3 or later, withr, zip; with protdcaljar and Java, also the tests of the legacy engine and the comparisons of the R engine with it | `install.packages()` |
+| Refitting the constants (`data-raw/fitting/`) | pkgload; for the force-field targets, Python 3 with OpenMM and PDBFixer | `install.packages()`; Python packages from conda-forge, as in `environment.yml` |
 | Rendering `docs/tables` | rmarkdown, knitr, pkgload, and pandoc | `install.packages()`; pandoc comes with RStudio or from [pandoc.org](https://pandoc.org) |
 
 What the R packages do: digest computes the SHA-256 fingerprints that every
@@ -110,8 +111,8 @@ read, written and converted to `.idl` with `pdc_project_read()`,
   ProtDCal; `docs/ARCHITECTURE.md`: the two-engine layout and its costs;
   `docs/TESTING.md`: the test suite and its baseline;
   `docs/NATIVE_CONTRACT.md`: the observed behaviour of the ProtDCal JAR that
-  the JAR wrapper relies on; `docs/FITTING_FEASIBILITY.md`: the data and plan
-  for refitting the R engine's fitted constants (`data-raw/fitting/`).
+  the JAR wrapper relies on; `docs/FITTING_FEASIBILITY.md`: the data, method
+  and results of the fits of the R engine's constants (`data-raw/fitting/`).
 
 ## JAR engine and wrapper
 

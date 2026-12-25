@@ -19,7 +19,7 @@ write_constants <- function(lines) {
 test_that("the constants file is read when the package loads and every constant has a unit and a source", {
   table <- pdc_constants()
   expect_true(file.exists(attr(table, "file")))
-  expect_identical(attr(table, "version"), "5")
+  expect_identical(attr(table, "version"), "6")
   expect_identical(attr(table, "sha256"), digest::digest(attr(table, "file"), algo = "sha256", file = TRUE))
   expect_true(all(nzchar(table$source)))
   expect_false(anyDuplicated(table$constant) > 0)
@@ -28,15 +28,16 @@ test_that("the constants file is read when the package loads and every constant 
                     "lennard_jones", "contacts", "conformation", "functions", "legacy"))
   expect_identical(pdc_constants("water")$constant, paste0("water/", c("count", "unfolded_window", "surface_fraction", "kw")))
   expect_error(pdc_constants("nope"), "Unknown section", class = "protdcal_invalid_argument")
-  # Fitted constants: factors 1, intercepts 0 until refitted (D067).
+  # Fitted constants (refitted for the R engine, D068-D073): one role per value.
   fitted <- table[nzchar(table$fitted), ]
   expect_setequal(fitted$constant, c("water/kw", "torsion/ktor", "electrostatics/kel", "lennard_jones/klj", "functions/knp",
                                      "functions/dgscr_pack", "functions/dgfold_w1", "functions/dgfold_w2",
                                      "functions/dgfold_w3", "functions/lnkf"))
   role <- strsplit(fitted$fitted, ", ", fixed = TRUE)
-  expect_identical(unlist(fitted$value), ifelse(unlist(role) == "factor", 1, 0))
-  expect_identical(pdc_constant("functions", "lnkf"), c(1, 1, 1, 0))
-  expect_identical(pdc_constant("water/kw"), 1)
+  expect_identical(lengths(role), lengths(fitted$value))
+  expect_true(all(is.finite(unlist(fitted$value))))
+  expect_true(all(unlist(role) %in% c("factor", "intercept")))
+  expect_identical(pdc_constant("water/kw"), pdc_constant("water", "kw"))
   # Measured or physical constants keep their values.
   expect_identical(pdc_constant("hydrogen_bond", "energy_n"), 2.929)
   expect_identical(pdc_constant("conformation", "kconf"), 5.15456)
@@ -75,9 +76,11 @@ test_that("editing the constants file changes the values: refitted constants nee
   tags <- c("DGw_NO_PRT_N1", "DGtor_NO_PRT_N1", "A_NO_PRT_N1")
   before <- unlist(pdc_calculate(path, tags)[1, tags])
   lines <- constants_text()
-  lines <- set_constant(lines, "kw", 2)
-  lines <- set_constant(lines, "ktor", 2)
-  lines <- sub("^version: 4$", "version: 5", lines)
+  kw <- pdc_constant("water", "kw")
+  ktor <- pdc_constant("torsion", "ktor")
+  lines <- set_constant(lines, "kw", 2 * kw)
+  lines <- set_constant(lines, "ktor", 2 * ktor)
+  lines <- sub("^version: 6$", "version: 7", lines)
   refit <- write_constants(lines)
   on.exit(pdc_load_constants(), add = TRUE)
   pdc_load_constants(refit)
@@ -88,7 +91,7 @@ test_that("editing the constants file changes the values: refitted constants nee
   expect_identical(after[["A_NO_PRT_N1"]], before[["A_NO_PRT_N1"]])
   # The result records which constants it was calculated with.
   expect_identical(attr(result, "engine")$constants,
-                   list(version = "5", sha256 = digest::digest(refit, algo = "sha256", file = TRUE)))
+                   list(version = "7", sha256 = digest::digest(refit, algo = "sha256", file = TRUE)))
   pdc_load_constants()
-  expect_identical(attr(pdc_calculate(path, "A_NO_PRT_N1"), "engine")$constants$version, "5")
+  expect_identical(attr(pdc_calculate(path, "A_NO_PRT_N1"), "engine")$constants$version, "6")
 })

@@ -1,10 +1,9 @@
 # Data for fitting the constants of the R engine
 
 The fitted constants of the R engine (`inst/constants/r-engine.yml`, those
-marked `fitted`) are set to 1 (factors) and 0 (intercepts) until they are
-refitted for the R engine's formulation of each term. This folder holds the
-data for those fits, taken from the doctoral thesis in which the models were
-developed:
+marked `fitted`) are fitted for the R engine's formulation of each term by
+the scripts of this folder. The data come from the doctoral thesis in which
+the models were developed:
 
 - Y. B. Ruiz-Blanco (2015). *Desarrollo de modelos energéticos reduccionistas
   aplicados al plegamiento de proteínas globulares y su generalización en
@@ -13,7 +12,8 @@ developed:
   repository).
 
 The analysis of what can be fitted, with which data and how the
-formulations differ, is in `docs/FITTING_FEASIBILITY.md`.
+formulations differ, and the results of the fits, are in
+`docs/FITTING_FEASIBILITY.md`.
 
 ## Thesis tables (`thesis/`)
 
@@ -39,7 +39,7 @@ Known defects of the printed tables, kept as printed:
   the PDF separates them from their values).
 - Entries with a suffix are a chain (`1BNI_A`) or a part of the entry
   (`1DIV_N`, `1FNF_9`, `1PGB_b`): the thesis gives their length, not their
-  residue range.
+  residue range. `recover-segments.R` recovers the CD-2 ranges (below).
 
 ## Structures (`structures/`, git-ignored except the CSV files)
 
@@ -49,17 +49,53 @@ Known defects of the printed tables, kept as printed:
 - `fetch-decoys.R` downloads the decoy sets CD-6 (Rosetta, 62 proteins,
   Zenodo doi:10.5281/zenodo.48780) and CD-7 (I-TASSER decoy set II, 56
   proteins) to `structures/decoys/` (about 520 MB, not unpacked).
+- `recover-segments.R` recovers the residue ranges of the CD-2 domain rows
+  (1DIV, 1FNF, 1PHP) and of 1LMB (D068): every window of the stated length
+  (±3) is scored by its largest relative deviation from annexes 6 and 7 in
+  ΔG_conf, ΔG_tor and ΔG_LJ. Writes `segments.csv`; every range matches to
+  about 4 × 10⁻⁵, the runner-up deviates by 1.5 × 10⁻³ or more.
 - `check-structures.R`:
-  - matches every dataset entry to a chain of its file
-    (`structures/entries.csv`);
+  - matches every dataset entry to a chain of its file, or to its range of
+    `segments.csv` (`structures/entries.csv`; column `fit` marks the rows
+    the fits use);
   - writes the chain files to `structures/chains/`, without the residues
-    that have no CA and with only the first alternate location of each atom;
-  - calculates with the R engine, without fitting anything, the terms the
-    thesis lists (`structures/r-engine-terms.csv`).
+    that have no CA, with only the first alternate location of each atom,
+    and with modified amino acids (MODRES, such as selenomethionine) turned
+    into their parent amino acid (D072);
+  - calculates with the R engine, at unit constants (every fitted factor 1,
+    every intercept 0; `fitting-helpers.R`), the terms the thesis lists,
+    ΔG_el under both normalizations (`structures/r-engine-terms.csv`).
 
   The calculation takes about 40 minutes. It saves each batch of 100 chains to
   `structures/terms-cache.rds`, keyed by the MD5 of each chain file: a rerun
   calculates only new or changed chains (delete the cache after changing the
-  package or its constants).
+  package's terms).
+- `forcefield-energies.py` computes the force-field targets of `klj`, `kel`
+  and `ktor` (D073) for the CD-2 to CD-5 chains the fits use: Amber ff14SB
+  in vacuum, without cutoff (OpenMM); PDBFixer adds missing atoms and the
+  hydrogens at pH 7; the hydrogens are minimized, then every atom with the
+  heavy atoms restrained. Chains are split at gaps. Writes
+  `structures/forcefield-energies.csv` (Lennard-Jones, Coulomb, torsion and
+  backbone torsion energies, kJ/mol). Run it in the conda environment of
+  `environment.yml`, from the package root:
 
-Run the three scripts from the package root, in this order.
+      conda run -n protdcal-dev python -I data-raw/fitting/forcefield-energies.py
+
+- `decoy-terms.R` calculates the terms of the decoy sets CD-6 and CD-7 for
+  `dgscr_pack` (D070), at unit constants: a fixed random sample of 40 decoys
+  per protein (seed 1) and its native, with the C-alpha RMSD to the native.
+  Unpack the two archives of `structures/decoys/` into
+  `structures/decoys/extracted/rosetta/` and `.../itasser/` first. Each
+  protein is saved to `structures/decoy-batches/`; the run takes about two
+  hours with 5 workers. Writes `structures/decoy-terms.csv`.
+- `fit-constants.R` fits the constants, in the order of the thesis, and
+  writes every table to `fits/` (the constants to `fits/constants.csv`):
+  1. `klj`, `kel`, `ktor`: regressions through the origin on the Amber
+     energies; the better ΔG_el normalization is kept;
+  2. `knp`, `kw`: eq. 11 on CD-1 (ΔG_wat = −ΔG_conf);
+  3. `dgfold_w1`, `dgfold_w2`, `dgfold_w3` on the CD-2 experimental ΔG_f,
+     the intercept kept only if significant (D071); leave-one-out and CD-3;
+  4. `lnkf` on CD-4, validated on CD-5;
+  5. `dgscr_pack` on the decoys (D070).
+
+Run the scripts from the package root, in this order.

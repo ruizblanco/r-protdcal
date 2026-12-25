@@ -7,3 +7,4 @@
 "dgfold_w1",0.001496478,0.000244,"CD-2, experimental folding free energy","sqmean"
 "dgfold_w2",-0.05418578,0.0781,"CD-2, experimental folding free energy","sqmean"
 "dgfold_w3",-9.371444,3.01,"intercept p = 0.00431: kept","sqmean"
+"dgscr_pack",0.001496478,NA,"decoys: w1","sqmean"

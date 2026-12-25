@@ -59,9 +59,11 @@ source. \code{pdc_constants()} lists them, and every result records the
 file's version and SHA-256 (\code{attr(result, "engine")$constants}), so a
 feature set can always be traced to the constants it was computed with.
 Constants that ProtDCal obtained by fitting to experimental data are marked
-\code{fitted}; the R engine sets those that multiply a term to 1 and those
-that are added to 0, because ProtDCal's fitted values belong to its own
-versions of the terms. A refit only needs a new version of the file.
+\code{fitted}; ProtDCal's fitted values belong to its own versions of the
+terms, so the R engine fits them again to its own terms (the energy factors
+to all-atom force-field energies, the weights of the functions to the data
+of the original models; the fits are in \file{data-raw/fitting} of the
+package sources). A refit only needs a new version of the file.
 Composite descriptors (for example \code{DGw}, \code{DGs}, \code{DA},
 \code{DGwat}, \code{DGpack}, \code{DGscr}, \code{DGfold}, \code{ln(kf)}) are
 built from other descriptors: their values change when a constant of one of
