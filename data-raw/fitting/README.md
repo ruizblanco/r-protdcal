@@ -57,7 +57,9 @@ Known defects of the printed tables, kept as printed:
   - calculates with the R engine, without fitting anything, the terms the
     thesis lists (`structures/r-engine-terms.csv`).
 
-  The calculation takes a few hours. It saves each batch of 100 chains to
-  `structures/terms-batches/`, and an interrupted run resumes from there.
+  The calculation takes about 40 minutes. It saves each batch of 100 chains to
+  `structures/terms-cache.rds`, keyed by the MD5 of each chain file: a rerun
+  calculates only new or changed chains (delete the cache after changing the
+  package or its constants).
 
 Run the three scripts from the package root, in this order.

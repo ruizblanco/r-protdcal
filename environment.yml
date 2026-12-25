@@ -24,5 +24,9 @@ dependencies:
   - pandoc
   # The legacy engine (ProtDCal 4.5 from protdcaljar)
   - openjdk=8
+  # Force-field targets of the constant fits (data-raw/fitting)
+  - python
+  - openmm
+  - pdbfixer
   # Reproducible command-line utility
   - git
