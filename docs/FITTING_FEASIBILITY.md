@@ -645,6 +645,23 @@ compaction ln(ΣFD/N), which alone give r 0.849. The energy term is
 correlated with N (alone r 0.738) and adds little; a1 is not significant (SE
 7.9).
 
+**Simplified models (2026-12-25).** ln k_f fitted to ΔG_conf alone, linearly
+or through its logarithm, is clearly worse than the model above
+(`fits/screened/step4-folding-rate-simplified.csv`):
+
+| Model | parameters | r | leave-one-out r (RMSE) | CD-5 r (RMSE) | AIC | p, leave-one-out errors |
+|---|---|---|---|---|---|---|
+| a1 ln(ΔG_conf + w1 ΔG_pack) + a2 ln N + a3 ln ΣFD + a4 | 4 | 0.854 | 0.837 (2.24) | 0.760 (2.23) | 301.1 | |
+| b1 ΔG_conf + b0 | 2 | 0.701 | 0.678 (3.01) | 0.550 (2.93) | 339.4 | 0.001 |
+| b1 ln ΔG_conf + b0 | 2 | 0.738 | 0.721 (2.83) | 0.636 (2.99) | 332.1 | 0.003 |
+
+The p values are those of a paired t-test of the squared leave-one-out
+errors against the full model (Wilcoxon: 0.009 and 0.024). Adding ln N and
+ln ΣFD to ln ΔG_conf lowers the residual sum of squares from 510 to 304 (F
+21.4, p 8 × 10⁻⁸). ln ΔG_conf and ln N correlate at 0.998, so ΔG_conf
+stands for the chain length; the compaction term is what the simplified
+models lack. The full model is kept.
+
 ### 9.6 Decoy discrimination
 
 | γ | CD-6 (Rosetta), mean RMSD of the selected model | CD-7 (I-TASSER) | natives ranked first |

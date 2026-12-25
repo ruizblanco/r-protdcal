@@ -34,7 +34,9 @@
 #    above 10 % of the median, so that proteins outside the data are not
 #    likely to give a non-positive one. Otherwise the packing terms are
 #    scaled by dgfold_w1 in that sum, as in DGfold, with and without DGHBd,
-#    and the better of the two by leave-one-out correlation is kept.
+#    and the better of the two by leave-one-out correlation is kept. Models
+#    with DGconf alone (linear, logarithmic) are compared with it: one that
+#    is not worse would replace it.
 # 5. dgscr_pack: w1 or w1 / w2 (D070), by the mean RMSD of the model each
 #    selects among the decoys of CD-6 and CD-7.
 
@@ -220,6 +222,29 @@ lnkf_choice <- if (ok[1L]) "help" else {
   if (!length(w)) stop("ln(kf): no formulation has a clearly positive energy")
   names(energies)[w[which.max(step4$r_loo[w])]]
 }
+# Simplified models with DGconf alone, linear or logarithmic: they would
+# replace the chosen one if not worse (leave-one-out squared errors, paired
+# t-test, p >= 0.05; and AIC).
+e_chosen <- energies[[lnkf_choice]]
+d4s <- data.frame(lnkf = cd4$lnkf, e = e_chosen(cd4), n = cd4$residues, fd = cd4$fd, conf = cd4$DGconf)
+d5s <- data.frame(lnkf = cd5$lnkf, e = e_chosen(cd5), n = cd5$residues, fd = cd5$fd, conf = cd5$DGconf)
+simple <- list(chosen = lnkf ~ log(e) + log(n) + log(fd), conf_linear = lnkf ~ conf, conf_log = lnkf ~ log(conf))
+loo_error <- function(f) vapply(seq_len(nrow(d4s)), function(i) stats::predict(stats::lm(f, d4s[-i, ]), d4s[i, ]), 1.0) - d4s$lnkf
+err_chosen <- loo_error(simple$chosen)
+step4s <- do.call(rbind, lapply(names(simple), function(n) {
+  f <- stats::lm(simple[[n]], d4s)
+  e <- loo_error(simple[[n]])
+  p5 <- stats::predict(f, d5s)
+  data.frame(model = n, parameters = length(stats::coef(f)), r = stats::cor(stats::fitted(f), d4s$lnkf),
+             r_loo = stats::cor(e + d4s$lnkf, d4s$lnkf), rmse_loo = sqrt(mean(e^2)), r_external = stats::cor(p5, d5s$lnkf),
+             rmse_external = sqrt(mean((p5 - d5s$lnkf)^2)), AIC = stats::AIC(f), BIC = stats::BIC(f),
+             p_loo_vs_chosen = if (n == "chosen") NA_real_ else stats::t.test(e^2, err_chosen^2, paired = TRUE)$p.value)
+}))
+print(step4s, digits = 4)
+utils::write.csv(step4s, file.path(out_dir, "step4-folding-rate-simplified.csv"), row.names = FALSE)
+similar <- step4s$model != "chosen" & (step4s$p_loo_vs_chosen >= 0.05 | step4s$AIC <= step4s$AIC[1L])
+if (any(similar)) stop("ln(kf): a model with DGconf alone is not worse (", paste(step4s$model[similar], collapse = ", "),
+                       "): adopt it in the R engine")
 s4 <- summary(fits4[[lnkf_choice]]$fit)$coefficients
 keep("lnkf", s4[c(2L, 3L, 4L, 1L), 1L], s4[c(2L, 3L, 4L, 1L), 2L], paste("CD-4:", labels[[lnkf_choice]]))
 

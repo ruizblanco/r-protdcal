@@ -103,6 +103,8 @@ Known defects of the printed tables, kept as printed:
      the intercept kept only if significant (D071); leave-one-out and CD-3;
   4. `lnkf` on CD-4, validated on CD-5: the help's energy term if it is
      clearly positive, otherwise with ΔG_pack weighted by w1 (D075);
+     models with ΔG_conf alone are compared with it and would replace it
+     if not worse;
   5. `dgscr_pack` on the decoys (D070).
 
 Run the scripts from the package root, in this order.

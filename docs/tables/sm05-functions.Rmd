@@ -307,7 +307,9 @@ md_table(data.frame(
   model rests on $\ln N$ and the log of the mean compaction of the
   residues, $\ln(\sum_i FD_i / N)$ (these two alone: r 0.85). The energy
   term grows with the chain length and adds little beyond them; $a_1$ is
-  not significant on its own.
+  not significant on its own. Models with `DGconf` alone, linear or
+  logarithmic, predict clearly worse (leave-one-out r 0.68 and 0.72,
+  against 0.84): they lack the compaction term.
 
 All fitted constants are in one file of the package,
 `inst/constants/r-engine.yml`, marked `fitted: factor` or
