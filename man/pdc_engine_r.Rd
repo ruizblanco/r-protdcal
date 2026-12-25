@@ -11,7 +11,7 @@ weighted contact indices and the project functions), runs proteins in
 parallel, and gives reproducible values whose definitions are documented
 formula by formula. \code{pdc_engine_jar()} runs the original ProtDCal 4.5
 program (the JAR) through the package's JAR wrapper; it is kept as the
-legacy engine, to reproduce feature sets computed with ProtDCal 4.
+JAR engine, to reproduce feature sets computed with ProtDCal 4.
 }
 \usage{
 pdc_engine_r()
@@ -47,7 +47,7 @@ documentation, or something that is not physically meaningful (for example
 a kurtosis that depends on the order of the residues, or accessible areas
 that depend on where the structure lies in space), the R engine computes the
 documented or physically consistent quantity. Values can therefore differ
-from those of the legacy engine for some descriptors; the descriptor
+from those of the JAR engine for some descriptors; the descriptor
 reference of the package sources (\file{docs/tables}) explains each
 definition and lists these differences. Undefined values are \code{NA}.
 
@@ -59,12 +59,10 @@ in one file of the package, \file{constants/r-engine.yml}
 source. \code{pdc_constants()} lists them, and every result records the
 file's version and SHA-256 (\code{attr(result, "engine")$constants}), so a
 feature set can always be traced to the constants it was computed with.
-Constants that ProtDCal obtained by fitting to experimental data are marked
-\code{fitted}; ProtDCal's fitted values belong to its own versions of the
-terms, so the R engine fits them again to its own terms (the energy factors
-to all-atom force-field energies, the weights of the functions to the data
-of the original models; the fits are in \file{data-raw/fitting} of the
-package sources). A refit only needs a new version of the file.
+Constants fitted to the R engine's own terms are marked \code{fitted}: the
+energy factors are fitted to all-atom force-field energies, the weights of
+the functions to the experimental data of the original models. A refit only
+needs a new version of the file.
 Composite descriptors (for example \code{DGw}, \code{DGs}, \code{DA},
 \code{DGwat}, \code{DGpack}, \code{DGscr}, \code{DGfold}, \code{ln(kf)}) are
 built from other descriptors: their values change when a constant of one of
@@ -104,8 +102,8 @@ and glutamate values are exchanged in seven properties (\code{IP},
 of its cited source; corrected values can be supplied as custom
 \code{properties}. The JAR prints a calculated result of exactly -9999 in
 the same way as an undefined value; both become \code{NA}. The page
-\file{docs/tables/legacy.Rmd} of the source repository ("Moving from the
-legacy engine") lists these and all other known differences.
+\file{docs/tables/jar-engine.Rmd} of the source repository lists these and
+all other known differences.
 
 Engines are plugins of \code{pdc_calculate()}: an engine is an object with
 methods for four internal generics (prepare, run a chunk, number of chunks,

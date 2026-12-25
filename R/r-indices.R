@@ -2,7 +2,7 @@
 # R/r-structure.R through pdc_structure_index().
 
 # Table of one residue property (named by one-letter code). The built-in
-# tables have GLN and GLU in place (D018; see data-raw/residue-tables.R).
+# tables have GLN and GLU in place (D018).
 pdc_property_table <- function(name, ctx) {
   values <- if (name %in% names(pdc_residue_properties)) {
     pdc_residue_properties[[name]]

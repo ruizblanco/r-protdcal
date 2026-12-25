@@ -103,7 +103,7 @@ pdc_energy_index <- function(protein, index, weight, ctx) {
 # et al. (2013), following the help pages. DGpack is the full packing term:
 # the sum of DGLJ, DGel, DGtor and DGHBd, which DGscr and DGfold contain. The
 # constants are in the constants file (section `functions`), fitted to the
-# R engine's terms (data-raw/fitting).
+# R engine's terms.
 
 # Change of the number of configurational degrees of freedom (help DGconf;
 # Ruiz-Blanco et al. 2013), per residue: residue i contributes through its

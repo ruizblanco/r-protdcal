@@ -19,9 +19,9 @@ arithmetic mean and $d_i = L_i - \bar{L}$. $L_{(1)} \le \dots \le L_{(N)}$ are
 the same values in ascending order.
 
 The formulas are those of the R engine, the default engine of
-`pdc_calculate()`. Where the legacy engine (the original ProtDCal 4 program,
+`pdc_calculate()`. Where the JAR engine (the original ProtDCal 4 program,
 available as `pdc_engine_jar()`) gives other values, an orange note says so;
-[moving from the legacy engine](legacy.html) collects these notes.
+[the JAR engine page](jar-engine.html) collects these notes.
 
 Choosing statistics. These invariants describe the spread and the shape of
 the distribution of an index within a group, which the norms and means do
@@ -54,7 +54,7 @@ Common rules:
 
 - An empty group has undefined invariants. So does a group in which any
   residue value is undefined.
-- Undefined results are `NA`. The legacy engine prints -9999, which a real
+- Undefined results are `NA`. The JAR engine prints -9999, which a real
   result can also take.
 - None of these invariants depends on the order in which the residues of the
   group are taken.
@@ -68,13 +68,13 @@ for symmetric values, changes sign for the mirror image and does not depend
 on location or scale.
 
 ::: {.legacy}
-**Legacy engine.** The JAR divides by $N(N-2)$ instead of $(N-1)(N-2)$:
+**JAR engine.** The JAR divides by $N(N-2)$ instead of $(N-1)(N-2)$:
 
-$$S_\text{legacy} = \frac{\sum_{i=1}^{N} d_i^3}{(N-2)\, DE^3} = \frac{N-1}{N} \, S .$$
+$$S_\text{JAR} = \frac{\sum_{i=1}^{N} d_i^3}{(N-2)\, DE^3} = \frac{N-1}{N} \, S .$$
 
 It is still a skewness with the same sign, and it ranks groups of the same
 size like $S$, but it is 33 % lower for $N = 3$, 10 % for $N = 10$ and 1 % for
-$N = 100$. Legacy values can be converted: $S = S_\text{legacy} \cdot N/(N-1)$.
+$N = 100$. Its values can be converted: $S = S_\text{JAR} \cdot N/(N-1)$.
 :::
 
 ## Kurtosis `K`
@@ -87,12 +87,12 @@ distribution, and lies between $-2(N-1)/(N-3)$ and $N$. The supporting
 information calls it "Kurtosis"; it is the excess over the normal value 3.
 
 ::: {.legacy}
-**Legacy engine: its `K` is not a kurtosis.** In the JAR
+**JAR engine: its `K` is not a kurtosis.** In the JAR
 (`Statistics.K_Kurtosis`) the loop that should add $d_i^4$ adds the square of
 the running total of $d_i^2$. With $A_i = d_1^2 + \dots + d_i^2$, in the order
 in which the engine visits the residues,
 
-$$K_\text{legacy} = \frac{N(N+1) \sum_{i=1}^{N} A_i^2 \; - \; 3 (N-1) A_N^2}{(N-1)(N-2)(N-3) \, DE^4} .$$
+$$K_\text{JAR} = \frac{N(N+1) \sum_{i=1}^{N} A_i^2 \; - \; 3 (N-1) A_N^2}{(N-1)(N-2)(N-3) \, DE^4} .$$
 
 Consequences:
 
@@ -102,8 +102,8 @@ Consequences:
 - It depends on the visiting order, which has no scientific meaning: a fixed
   order of residue types in the built-in groups, the iteration order of a Java
   hash table for residues of the same type, sequence order in custom range
-  groups. The same values in another order give another $K_\text{legacy}$.
-- Legacy values cannot be converted to $G_2$; they must be recalculated.
+  groups. The same values in another order give another $K_\text{JAR}$.
+- Its values cannot be converted to $G_2$; they must be recalculated.
 - `pdc_engine_jar()` returns the JAR's values unchanged, with a warning of
   class `protdcal_kurtosis_warning` once per call.
 :::
@@ -115,7 +115,7 @@ The R engine computes the size factors of `S` and
 formulas above for any group size.
 
 ::: {.legacy}
-**Legacy engine.** The JAR multiplies the sizes as 32-bit integers.
+**JAR engine.** The JAR multiplies the sizes as 32-bit integers.
 $(N-1)(N-2)(N-3)$ in `K` exceeds $2^{31} - 1$ from
 $N = `r format(min(which(as.double(1:5000 - 1) * (1:5000 - 2) * (1:5000 - 3) > .Machine$integer.max)), big.mark = ",")`$,
 and $N(N-2)$ in `S` from
@@ -126,28 +126,20 @@ the differences above).
 
 ## Percentiles
 
-The supporting information gives the position of the percentiles as
-$[N/4 + 1/2]$, $[N/2 + 1/2]$ and $[3N/4 + 1/2]$ without saying what the
-brackets mean. Both engines round the position half up and take the value at
-that position, without interpolation: $\lfloor pN + 1 \rfloor$ for
+The percentiles take the value at the position $pN + 1/2$ rounded half up,
+without interpolation: $\lfloor pN + 1 \rfloor$ for
 $p = 1/4, 1/2, 3/4$. For six values the median is therefore the fourth
 smallest value, not the mean of the third and fourth.
 
 ## `I50` of one residue
 
-`I50` of a group of one residue is that residue's value, as in the legacy
+`I50` of a group of one residue is that residue's value, as in the JAR
 engine, which treats one element as a special case.
 
-Table SM-8's $P_{75} - P_{25}$ would give 0, since for one residue both
-percentiles equal its value.
+## Variance
 
-## Variance in the help pages
-
-The supporting information and both engines divide the variance and the
-standard deviation by $N - 1$. The images of the help pages divide by $N$;
-with $N$, $S$ and $K$ would no longer be $G_1$ and $G_2$. Table SM-8 of the
-supporting information also prints the square of `DE` outside the sum of
-squared deviations; taken literally that is always 0.
+The variance and the standard deviation divide by $N - 1$, so that $S$ and
+$K$ are the standard sample statistics $G_1$ and $G_2$.
 
 ## Worked example
 
@@ -162,7 +154,7 @@ values[c("A", "R", "N", "D", "C", "Q")] <- x
 invariants <- c("V", "DE", "CV", "S", "K", "RA", "Q1", "Q2", "Q3", "I50", "MX", "MN")
 got <- pdc_calculate(c(example = "ARNDCQ"), paste0("p_NO_PRT_", invariants), properties = list(p = values))
 
-# The legacy formulas, written out for this note only (the R engine has no legacy mode).
+# The legacy formulas, written out for this note only (the R engine has no such mode).
 legacy_s <- function(x) { d <- x - mean(x); sum(d^3) / ((length(x) - 2) * stats::sd(x)^3) }
 legacy_k <- function(x) {
   n <- length(x); d <- x - mean(x); a <- cumsum(d^2)
@@ -172,11 +164,11 @@ legacy <- stats::setNames(rep(NA_real_, length(invariants)), invariants)
 legacy[c("S", "K")] <- c(legacy_s(x), legacy_k(x))
 md_table(data.frame(Invariant = invariants,
                     `R engine` = signif(unlist(got[1, -1L]), 4),
-                    `Legacy engine, where it differs` = ifelse(is.na(legacy), "", signif(legacy, 4)),
+                    `JAR engine, where it differs` = ifelse(is.na(legacy), "", signif(legacy, 4)),
                     check.names = FALSE))
 ```
 
-The legacy `K` assumes that the engine visits the residues in the order given;
+The JAR engine's `K` assumes that the engine visits the residues in the order given;
 for the same six values in reverse order it would be
 `r signif(legacy_k(rev(x)), 4)`, while $G_2$ stays
 `r signif(got$p_NO_PRT_K, 4)`.

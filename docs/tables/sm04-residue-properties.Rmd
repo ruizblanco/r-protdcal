@@ -11,7 +11,7 @@ output:
 ```{r setup, include = FALSE}
 source("_setup.R")
 
-# Table SM-4 of the supporting information. The legacy engine (ProtDCal JAR
+# Table SM-4 of the supporting information. The JAR engine (ProtDCal JAR
 # 4.0 and 4.5) has exactly these values for the eleven properties it defines
 # apart from the cells marked below. SM-4's columns Vm and At are not defined
 # by any version of ProtDCal and are left out.
@@ -44,7 +44,7 @@ props <- c("Mw", "HP", "IP", "ECI", "Z1", "Z2", "Z3", "ISA", "Pa", "Pb", "Pt")
 engine <- as.data.frame(pdc_residue_properties[props], check.names = FALSE)
 legacy <- sm4[props]
 
-# Why a value differs from SM-4 and the legacy engine.
+# Why a value differs from SM-4 and the JAR engine.
 reason <- matrix("", 20, length(props), dimnames = list(pdc_aa3, props))
 reason[c("GLN", "GLU"), c("IP", "ECI", "Z1", "Z2", "Z3", "Pa", "Pb")] <- "a"
 reason[engine$Pt != legacy$Pt, "Pt"] <- "b"
@@ -69,7 +69,7 @@ properties (`pdc_calculate(..., properties = )`).
 
 The values are read from the package, so the table always shows what the R
 engine uses. Cells in bold differ from Table SM-4 of the supporting
-information and from the legacy engine (the ProtDCal 4 program).
+information and from the JAR engine (the ProtDCal 4 program).
 
 ## Table
 
@@ -81,9 +81,9 @@ cells <- vapply(props, function(p) {
 md_table(data.frame(Residue = pdc_aa3, cells, check.names = FALSE), align = c("l", rep("r", length(props))))
 ```
 
-<sup>a</sup> GLN and GLU are exchanged in SM-4 and in the legacy engine; the R
+<sup>a</sup> GLN and GLU are exchanged in SM-4 and in the JAR engine; the R
 engine has them in place.
-<sup>b</sup> Levitt's turn scale LEVM780103; SM-4 and the legacy engine
+<sup>b</sup> Levitt's turn scale LEVM780103; SM-4 and the JAR engine
 have a column of unknown source.
 
 | Acronym | Property | Source |
@@ -128,7 +128,7 @@ SM-1), the correction changes `DGel` of every structure that contains GLN or
 GLU.
 
 ::: {.legacy}
-**Legacy engine.** The JAR has the values of SM-4. These are the cells in
+**JAR engine.** The JAR has the values of SM-4. These are the cells in
 which it differs from the R engine:
 
 ```{r legacy}
@@ -136,14 +136,14 @@ changed <- which(reason != "", arr.ind = TRUE)
 md_table(data.frame(
   Property = props[changed[, 2L]],
   Residue = pdc_aa3[changed[, 1L]],
-  `SM-4 and legacy engine` = num(as.matrix(legacy)[changed]),
+  `SM-4 and JAR engine` = num(as.matrix(legacy)[changed]),
   `R engine` = num(as.matrix(engine)[changed]),
   check.names = FALSE))
 ```
 
 Descriptors of these properties from the JAR can be reproduced in the R
-engine by supplying the legacy column as a custom property, and the other way
-round. See also [moving from the legacy engine](legacy.html).
+engine by supplying the JAR engine's column as a custom property, and the other way
+round. See also [the JAR engine page](jar-engine.html).
 :::
 
 SM-4 also has columns `Vm` and `At`, which no version of ProtDCal defines;
@@ -152,7 +152,7 @@ they are not part of the R engine.
 ## Other residue properties
 
 Both engines also define these properties, which SM-4 does not describe.
-Their values are those of the legacy engine; their sources are not documented.
+Their values are those of the JAR engine; their sources are not documented.
 
 ```{r other}
 other <- c("Ap", "L1-9", "DHf", "Xi")
@@ -162,7 +162,7 @@ md_table(data.frame(Residue = pdc_aa3,
 ```
 
 `Ap` is shown to six significant digits; the package stores the full values
-of the legacy engine. `pdc_catalog("index")` lists every index.
+of the JAR engine. `pdc_catalog("index")` lists every index.
 
 ## Custom properties
 

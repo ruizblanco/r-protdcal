@@ -24,9 +24,9 @@ its non-polar residues. Subtracted from their folded counterparts, they give
 the changes on folding, `DGw` and `DGs` (Table SM-1).
 
 The definitions are those of the R engine, the default engine of
-`pdc_calculate()`. Where the legacy engine (the original ProtDCal 4 program)
-computes something else, an orange note says so, and [moving from the legacy
-engine](legacy.html) collects these notes. All constants are in the
+`pdc_calculate()`. Where the JAR engine (the original ProtDCal 4 program)
+computes something else, an orange note says so, and the [JAR engine
+page](jar-engine.html) collects these notes. All constants are in the
 constants file of the package (`pdc_constants()`).
 
 ## Overview
@@ -141,8 +141,8 @@ terms. Because they need no structure, they are available for every
 sequence, also when no model of the folded protein exists.
 
 ::: {.legacy}
-**Legacy engine.** `W(U)` and `Gw(U)` are the same in both engines.
-`Gs(U)` uses the legacy engine's own unfolded areas (Table SM-3), one per
+**JAR engine.** `W(U)` and `Gw(U)` are the same in both engines.
+`Gs(U)` uses the JAR engine's own unfolded areas (Table SM-3), one per
 residue type for every position in the chain (last column of the table
 above): for the example peptide its `Gs(U)_NO_PRT_N1` is
 `r num(round(legacy_sum, 2))` against `r num(round(x[["Gs(U)_NO_PRT_N1"]], 2))`.

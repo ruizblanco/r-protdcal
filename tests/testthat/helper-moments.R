@@ -1,5 +1,5 @@
 # Skewness and kurtosis as published (SI Table SM-8) and as implemented by
-# ProtDCal 4.0 (D016, D017, D027 in docs/tables/legacy.Rmd). Each function takes
+# ProtDCal 4.0 (D016, D017, D027 in docs/tables/jar-engine.Rmd). Each function takes
 # the values of one group in the order in which the engine visits them; the
 # deviations from the mean are taken here.
 

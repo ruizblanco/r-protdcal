@@ -8,7 +8,7 @@ Development is in progress.
 seqs <- c(protein1 = "ACDEFGHIK", protein2 = "MKTAYIAKQR")
 pdc_calculate(seqs, c("Mw_NO_PRT_N1", "HP_AC2_NPR_Ar"))            # R engine
 pdc_calculate("structures/", project = "exploration.proj", workers = 4)
-pdc_calculate(seqs, "Mw_NO_PRT_N1", engine = pdc_engine_jar())    # legacy engine
+pdc_calculate(seqs, "Mw_NO_PRT_N1", engine = pdc_engine_jar())    # JAR engine
 x <- pdc_calculate(seqs, "HP_AC2_PRT_N1", residues = TRUE)            # with residue values
 pdc_residues(x)
 ```
@@ -32,7 +32,7 @@ install.packages("protdcal",
 ```
 
 **Both engines.** To also reproduce feature sets computed with ProtDCal 4,
-add the legacy engine: the companion package
+add the JAR engine: the companion package
 [protdcaljar](https://github.com/ruizblanco/protdcaljar), which contains
 ProtDCal 4.5, and Java 8 or later.
 
@@ -43,7 +43,7 @@ install.packages(c("protdcal", "protdcaljar"),
 
 protdcal finds Java on the system path; otherwise give its location with
 `pdc_engine_jar(java = "path/to/java")`. `pdc_doctor(pdc_engine())` checks
-the legacy engine: the program, its libraries and the Java version.
+the JAR engine: the program, its libraries and the Java version.
 protdcaljar can be added to an R-only installation at any time, and
 removed again; the R engine does not change.
 
@@ -53,7 +53,7 @@ repositories with remotes:
 ```r
 install.packages("remotes")
 remotes::install_github("ruizblanco/r-protdcal")
-remotes::install_github("ruizblanco/protdcaljar")   # only for the legacy engine
+remotes::install_github("ruizblanco/protdcaljar")   # only for the JAR engine
 ```
 
 `pak::pak()` takes the same names (`pak::pak("ruizblanco/r-protdcal")`,
@@ -68,17 +68,16 @@ R-universe.
 | For | Needs | Comes from |
 |---|---|---|
 | Installing and running, both installations | R 4.1 or later, and the R packages digest, processx, ps and yaml (parallel, stats and utils come with R) | `install.packages()` from R-universe, or `install_github()`, installs the R packages from CRAN; no compiler is needed, since the package has no compiled code |
-| The legacy engine | protdcaljar (ProtDCal 4.5 with the two libraries it loads, CDK and JAMA), and Java 8 or later (a runtime is enough) | protdcaljar from R-universe or GitHub, as above; Java from the operating system or a distribution such as [Eclipse Temurin](https://adoptium.net) |
+| The JAR engine | protdcaljar (ProtDCal 4.5 with the two libraries it loads, CDK and JAMA), and Java 8 or later (a runtime is enough) | protdcaljar from R-universe or GitHub, as above; Java from the operating system or a distribution such as [Eclipse Temurin](https://adoptium.net) |
 | Parallel workers (`workers = 4`) | nothing more: the workers are R processes on the same machine, started with the parallel package, each loading the installed protdcal | R |
-| The tests | testthat 3 or later, withr, zip; with protdcaljar and Java, also the tests of the legacy engine and the comparisons of the R engine with it | `install.packages()` |
-| Refitting the constants (`data-raw/fitting/`) | pkgload; for the force-field targets, Python 3 with OpenMM and PDBFixer | `install.packages()`; Python packages from conda-forge, as in `environment.yml` |
+| The tests | testthat 3 or later, withr, zip; with protdcaljar and Java, also the tests of the JAR engine and the comparisons of the R engine with it | `install.packages()` |
 | Rendering `docs/tables` | rmarkdown, knitr, pkgload, and pandoc | `install.packages()`; pandoc comes with RStudio or from [pandoc.org](https://pandoc.org) |
 
 What the R packages do: digest computes the SHA-256 fingerprints that every
 result records (the R engine's constants file; the JAR, its libraries and
 Java); yaml reads the constants file; processx starts Java with a time limit
 and in its own working folder; ps reads the machine's memory, which is
-checked before the legacy engine starts several Java runs at once. Each Java
+checked before the JAR engine starts several Java runs at once. Each Java
 run may use up to `memory_mb` (1024 MB by default) of memory; the R engine
 needs no setting.
 
@@ -192,7 +191,7 @@ that would give other values. Every result records the same information in
   computes something other than its documentation, the R engine computes
   the documented quantity, so some values differ from ProtDCal 4 by design.
   Undefined values are `NA`.
-- **JAR engine** (`pdc_engine_jar()`, the legacy engine): the original
+- **JAR engine** (`pdc_engine_jar()`): the original
   ProtDCal 4.5 program, distributed in the companion package
   [protdcaljar](https://github.com/ruizblanco/protdcaljar), run through the
   package's JAR wrapper, to reproduce
@@ -219,14 +218,11 @@ read, written and converted to `.idl` with `pdc_project_read()`,
 - `docs/tables/`: the descriptor reference, one page per table of the
   ProtDCal supporting information, with the formula and meaning of every
   descriptor and advice for building feature sets. Start at
-  `docs/tables/index.Rmd`; `docs/tables/legacy.Rmd` lists what changes when
+  `docs/tables/index.Rmd`; `docs/tables/jar-engine.Rmd` lists what changes when
   moving from ProtDCal 4. Render with `Rscript docs/tables/render.R`.
-- `docs/R_ENGINE_REPORT.md`: the R engine and its validation against
-  ProtDCal; `docs/ARCHITECTURE.md`: the two-engine layout and its costs;
-  `docs/TESTING.md`: the test suite and its baseline;
-  `docs/NATIVE_CONTRACT.md`: the observed behaviour of the ProtDCal JAR that
-  the JAR wrapper relies on; `docs/FITTING_FEASIBILITY.md`: the data, method
-  and results of the fits of the R engine's constants (`data-raw/fitting/`).
+- For maintainers: `docs/ARCHITECTURE.md`, the two-engine layout;
+  `docs/TESTING.md`, the test suite; `docs/NATIVE_CONTRACT.md`, the
+  observed behaviour of the ProtDCal JAR that the JAR wrapper relies on.
 
 ## JAR engine and wrapper
 
@@ -260,10 +256,7 @@ its layout: `ProtDCal.jar`, the two libraries that command-line runs load
 generates its own copies). The other eight libraries named in the JAR's
 manifest serve only the graphical interface; the results are byte-identical
 without them, and they are fingerprinted when present. The companion package
-protdcaljar ships exactly these six files. For development, the full
-distribution in `ProtDCal_v4.5/` (git-ignored) also provides the example
-structures of `Datasets/Pdb_Protein_Format`, used by tests and benchmarks,
-and `Help/pages`, used by the documentation.
+protdcaljar ships exactly these six files.
 
 ## Development
 

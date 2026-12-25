@@ -22,9 +22,9 @@ dependencies:
   - r-rmarkdown
   - r-knitr
   - pandoc
-  # The legacy engine (ProtDCal 4.5 from protdcaljar)
+  # The JAR engine (ProtDCal 4.5 from protdcaljar)
   - openjdk=8
-  # Force-field targets of the constant fits (data-raw/fitting)
+  # Force-field energies used to fit the constants of the R engine
   - python
   - openmm
   - pdbfixer

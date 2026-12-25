@@ -22,9 +22,9 @@ several chains each chain is modified separately (see below). The modifier
 `NO` leaves the values unchanged.
 
 The formulas are those of the R engine, the default engine of
-`pdc_calculate()`. Where the legacy engine (the original ProtDCal 4 program,
+`pdc_calculate()`. Where the JAR engine (the original ProtDCal 4 program,
 available as `pdc_engine_jar()`) gives other values, an orange note says so;
-[moving from the legacy engine](legacy.html) collects these notes.
+[the JAR engine page](jar-engine.html) collects these notes.
 
 What modifiers add. A residue property alone ignores the order of the
 residues: two sequences with the same composition give the same `N1` or
@@ -59,10 +59,10 @@ Two general rules apply to all modifiers:
 ## `AC` and `GR`: residues without a neighbour
 
 A residue with no residue at distance $k$ keeps its value (rule 1), as in the
-legacy engine. Table SM-10's sum would give 0.
+JAR engine. Table SM-10's sum would give 0.
 
 ::: {.legacy}
-**Legacy engine.** The JAR's `GR` decides that a residue had no
+**JAR engine.** The JAR's `GR` decides that a residue had no
 neighbour by testing whether $L_i (L_{i-k} + L_{i+k}) = L_i$. When the
 neighbours sum to exactly 1 the residue does have neighbours, but the JAR
 leaves $L_i$ undivided by $kN$. The R engine applies the operator. This
@@ -74,15 +74,13 @@ happens for indices with values such as 0.5, or $-0.8$ and $1.8$ (`HP`).
 Both engines let each segment contribute the square root of the geometric
 mean of its non-zero values, $\big(\prod |L_j|\big)^{1/(2|\sigma|)}$, which
 keeps segments of different lengths on the same scale as the values
-themselves. Table SM-10 and the help page write the square root of the
-product, $\big(\prod L_j\big)^{1/2}$; the table above gives what ProtDCal
-computes.
+themselves.
 
 The exponent uses the full length $|\sigma|$ of the segment even when some of
 its values are 0 and left out of the product.
 
 ::: {.legacy}
-**Legacy engine.** On a chain shorter than $m$ the JAR does not apply
+**JAR engine.** On a chain shorter than $m$ the JAR does not apply
 `KH<m>` ("the residues length is short"). A project then keeps the unmodified
 values, as the R engine does, but an IDL run reports 0.
 :::
@@ -100,9 +98,7 @@ Each adjacent pair enters the values of both of its residues, so
 $$\sum_{i=1}^{N} IB_i = \frac{N-1}{2} \sum_{i=1}^{N} \sum_{j:\, d_{ij} = 1} (S_i S_j)^{-1/2} = (N-1) \sum_{\text{adjacent pairs}} (S_i S_j)^{-1/2} = IB .$$
 
 The invariant `N1` of the modified values over the whole protein therefore
-equals the published index. The help page shows yet another formula,
-$n^2 (n-1)/(n+1)$ with $L$ in place of $S$; the table above gives what
-ProtDCal computes.
+equals the published index.
 
 ## `IB`: short chains and zero sums
 
@@ -117,7 +113,7 @@ Both engines sum absolute values, which keeps $S \ge 0$; Table SM-10 writes
 $S_i$ without absolute values.
 
 ::: {.legacy}
-**Legacy engine.**
+**JAR engine.**
 
 - On a chain of one, the JAR returns the value itself but then multiplies it
   by $(N-1)/2 = 0$.
@@ -146,7 +142,7 @@ So a structure with chains A and B gives, for any modifier and the group
 separate proteins.
 
 ::: {.legacy}
-**Legacy engine.** The modifier routines of the JAR also loop over the
+**JAR engine.** The modifier routines of the JAR also loop over the
 chains, with $N$ the length of each chain, and so give the same definition
 in projects. In IDL runs (the JAR wrapper's runs) they append the modifier to
 the index name inside that loop (`Mw` becomes `Mw_AC1`), so the second chain

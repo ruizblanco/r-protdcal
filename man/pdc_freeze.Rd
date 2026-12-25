@@ -24,7 +24,7 @@ pdc_freeze(x, columns = NULL)
 \details{
 The same tag can mean different values in the two engines: the R engine
 corrects what ProtDCal 4 computes differently from its documentation
-(\file{docs/tables/legacy.Rmd} of the package sources). A feature set
+(\file{docs/tables/jar-engine.Rmd} of the package sources). A feature set
 therefore records its engine, and its replay is refused
 (\code{protdcal_feature_set_error}), before any calculation, when
 \itemize{

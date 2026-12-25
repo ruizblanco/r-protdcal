@@ -10,6 +10,4 @@
 ^ProtDCal_v4\.5$
 ^environment\.yml$
 ^docs$
-^benchmarks$
-^data-raw$
 ^LICENSE\.md$

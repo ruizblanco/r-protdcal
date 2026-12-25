@@ -1,8 +1,8 @@
 # Reference oracle: runs the configured ProtDCal JAR (4.5; 4.0 gives the same
 # values) in a disposable
 # workspace and returns its numbers at full precision. It is used to measure
-# the native R engine against the JAR (where no correction applies) and by the
-# extraction scripts in data-raw/. It is test and development tooling only:
+# the native R engine against the JAR (where no correction applies). It is
+# test and development tooling only:
 # the native engine never needs Java.
 #
 # Requires PROTDCAL_TEST_JAVA, and PROTDCAL_TEST_JAR or the companion package

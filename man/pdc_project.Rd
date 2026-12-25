@@ -104,8 +104,7 @@ lines, \code{modifier:} one modifier, \code{property NAME:} the values
 \code{A = 1.0}, ... and \code{group NAME:} ranges such as \code{3-10}.
 
 \strong{ProtDCal 4 format.} Header and value lines alternate. The reader
-follows what the ProtDCal program does where its help says otherwise:
-options field 2 is the geometric and field 3 the harmonic mean option (files
+follows what the ProtDCal program does: options field 2 is the geometric and field 3 the harmonic mean option (files
 written by the package name them in this order,
 \code{geometricMeanType,harmonicMeanType}, and files with ProtDCal's
 reversed header are read the same way), and only \code{pdb} selects

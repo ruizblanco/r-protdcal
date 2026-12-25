@@ -22,10 +22,10 @@ invariants: `wNc(None)_NO_PRT_N1` is the number of contacts of the protein,
 `DA_NO_HEX_Ar` the mean buried area of its helix residues.
 
 The definitions are those of the R engine, the default engine of
-`pdc_calculate()`. The legacy engine (the original ProtDCal 4 program) does
+`pdc_calculate()`. The JAR engine (the original ProtDCal 4 program) does
 not calculate structures through this package; where it computes something
-else, an orange note says so, and [moving from the legacy
-engine](legacy.html) collects these notes.
+else, an orange note says so, and the [JAR engine
+page](jar-engine.html) collects these notes.
 
 ## Overview
 
@@ -66,14 +66,12 @@ hydrophobic residues contact polar ones. The JAR's further weights `Ap`,
 `NumAtoms`, `Psi` and `Phi` are not offered.
 
 ::: {.legacy}
-**Legacy engine.** ProtDCal 4 refuses `Pa`, `Pb`, `Pt` and custom properties
+**JAR engine.** ProtDCal 4 refuses `Pa`, `Pb`, `Pt` and custom properties
 as weights, fails on contact indices with a modifier, and its
 per-residue weights after `Xi` are shifted to other quantities. `wCLQ`
 divides by the connected pairs only, which makes the unweighted index 1 for
 every residue with a triangle and 0 otherwise. `wRWCO` gives no values (a
-programming error stores "undefined" for every residue). Its local contacts
-(`wFLC`, `wNLC`) start at a separation of 2, as in the R engine, while the
-help pages count from 1.
+programming error stores "undefined" for every residue).
 :::
 
 ## Accessible areas and the unfolded state: `A`, `DA`, `DAnp`
@@ -92,7 +90,7 @@ rule of the water indices, and `Gs(U)` with `DGs`.
 The accessible area of an atom is that of a sphere of radius $r + 1.4$ Å
 (probe 1.4 Å) not inside the sphere of any other atom, measured on 3,840
 test points per atom (an icosahedron subdivided three times). The radii are
-those of the legacy engine (constants file, section `surface`):
+those of the JAR engine (constants file, section `surface`):
 
 ```{r radii}
 el <- pdc_constant("surface", "radius_element")
@@ -115,7 +113,7 @@ anywhere on a cone about the N–C$\alpha$ bond. It is placed as in a chain,
 on a virtual previous C at the backbone angle
 $\phi = `r num(pdc_constant("hydrogen_bond", "gap_phi"))`$° (`hydrogen_bond/gap_phi`),
 the angle that puts the hydrogens of the residues of the example structures
-closest to their place (`data-raw/amide-gap-phi.R`). On the NMR structures,
+closest to their place. On the NMR structures,
 with residues removed to make gaps, the hydrogen points a median 30° from the
 real one, whatever the size of the gap; a template fitted on the residue's
 own atoms points about 60° away. Only the residue after the gap is
@@ -160,8 +158,8 @@ The non-polar and polar areas are maximized separately over the rotations
 of the chain: $\phi$ (the amide hydrogen and the preceding unit about N-CA;
 not for proline), $\psi$ (the O and the following unit about CA-C) and every
 side-chain angle $\chi$ (the rings and the planar end groups are rigid). The
-search, `data-raw/unfolded-areas.R`, starts from residues of the 16 example
-structures of the legacy distribution (bond lengths and angles as found
+search starts from residues of the 16 example
+structures of the ProtDCal distribution (bond lengths and angles as found
 there) and from random conformations, in steps of 30°; every residue of
 those structures in its own conformation is included. $A^{U,np}_{t,e}$ and
 $A^{U,p}_{t,e}$ are the largest areas found. No residue of a folded protein
@@ -173,29 +171,21 @@ count as exposed, about 95 Å² for every residue type, which no residue of a
 chain can ever reach.
 
 ```{r unfolded}
-u <- utils::read.csv(file.path("..", "..", "data-raw", "unfolded-areas.csv"))
-ui <- u[u$variant == "internal", ]
 unp <- unname(pdc_unfolded_areas("nonpolar")); up <- unname(pdc_unfolded_areas("polar"))
 legacy_u <- unname(pdc_constant("legacy", "area_unfolded")); legacy_np <- unname(pdc_constant("legacy", "area_unfolded_nonpolar"))
-for (e in c("internal", "chain_start", "chain_end", "isolated")) {
-  ue <- u[u$variant == e, ]
-  stopifnot(all(abs(unname(pdc_unfolded_areas("nonpolar", e)) - ue$nonpolar) < 1e-4),
-            all(abs(unname(pdc_unfolded_areas("polar", e)) - ue$polar) < 1e-4))
-}
 md_table(data.frame(
   Residue = pdc_aa3,
   `$A^{U,np}$` = num(unp), `$A^{U,p}$` = num(up), `$A^U$` = num(unp + up),
   `$A^U$ first` = num(unname(pdc_unfolded_areas("total", "chain_start"))),
   `$A^U$ last` = num(unname(pdc_unfolded_areas("total", "chain_end"))),
   `$A^U$ alone` = num(unname(pdc_unfolded_areas("total", "isolated"))),
-  `Legacy $A^U$` = num(signif(legacy_u, 7)), `Legacy $A^{U,np}$` = num(signif(legacy_np, 7)),
-  `Residues (searched)` = paste0(ui$residues, " (", ui$searched, ")"),
+  `JAR engine $A^U$` = num(signif(legacy_u, 7)), `JAR engine $A^{U,np}$` = num(signif(legacy_np, 7)),
   check.names = FALSE))
 ```
 
 Areas in Å², kept in the constants file (section `unfolded_state`: the
 internal non-polar and polar areas as `nonpolar` and `polar`, the others with
-the suffixes `_chain_start`, `_chain_end` and `_isolated`; the legacy
+the suffixes `_chain_start`, `_chain_end` and `_isolated`; the JAR
 engine's areas in section `legacy`). The columns *first*, *last* and *alone*
 are the totals of the chain ends and of a residue without neighbours.
 
@@ -207,7 +197,7 @@ and unfolded areas, and every descriptor listed in this section is built on
 them or on the same comparison. They change whenever the surface parameters
 (radii, probe, tessellation) or the unfolded areas change, and the unfolded
 areas themselves must be estimated again after a change of the surface
-parameters (`data-raw/unfolded-areas.R`). See
+parameters. See
 [composite descriptors](composites.html).
 :::
 
@@ -227,7 +217,7 @@ ratio <- range(pdc_unfolded_areas() / pdc_constant("legacy", "area_unfolded"))
 A threshold $p$ refers to the residue in a fully extended chain: the most
 exposed residue of 1UBQ has `r num(round(100 * max(frac), 1))` % of its
 unfolded area, the median residue `r num(round(100 * stats::median(frac), 1))` %.
-The legacy engine's areas are `r num(round(100 / ratio[2]))`-`r num(round(100 / ratio[1]))` %
+The JAR engine's areas are `r num(round(100 / ratio[2]))`-`r num(round(100 / ratio[1]))` %
 of the internal areas, so with them the same residues reach up to
 `r num(round(100 * max(frac_legacy)))` % and a threshold selects more
 residues (Table SM-11).
@@ -249,33 +239,29 @@ legacy <- c(sum(a$total - lu), max(a$total - lu), sum(a$nonpolar - lnp), max(a$n
 md_table(data.frame(
   Descriptor = c("`DA_NO_PRT_N1`", "`DA_NO_PRT_MX`", "`DAnp_NO_PRT_N1`", "`DAnp_NO_PRT_MX`"),
   `R engine` = num(signif(unlist(x[1, c("DA_NO_PRT_N1", "DA_NO_PRT_MX", "DAnp_NO_PRT_N1", "DAnp_NO_PRT_MX")]), 7)),
-  `R areas, legacy unfolded areas` = num(signif(legacy, 7)),
+  `R areas, JAR engine unfolded areas` = num(signif(legacy, 7)),
   check.names = FALSE))
 ```
 
-1UBQ (`A_NO_PRT_N1` = `r num(signif(x$A_NO_PRT_N1, 7))` Å²). With the legacy
+1UBQ (`A_NO_PRT_N1` = `r num(signif(x$A_NO_PRT_N1, 7))` Å²). With the JAR engine's
 unfolded areas, some residues have a positive difference (`MX` > 0).
 
 ```{r check16}
 md_table(data.frame(
-  `Unfolded areas` = c("legacy table", "maximum exposure (R engine)"),
+  `Unfolded areas` = c("JAR engine table", "maximum exposure (R engine)"),
   `DA > 0` = c(42, 0), `DAnp > 0` = c(15, 0), `polar difference > 0` = c(157, 0),
   check.names = FALSE))
 ```
 
 Residues with a positive difference among the 1,195 residues of the 16
 example structures of the ProtDCal distribution, both with the surface of the
-R engine. With the legacy
+R engine. With the JAR engine's
 areas the excess reaches 61.6 Å² for `DA` (a glycine) and 70.7 Å² for the
 polar part.
 
 ::: {.legacy}
-**Legacy engine.**
+**JAR engine.**
 
-- *Sign.* The help pages describe `DA` and `DAnp` as the unfolded
-  minus the folded area; the engine computes the folded minus the unfolded
-  area, as the R engine does. The help's non-polar area is "the area of all
-  atoms but nitrogen and oxygen"; the engine leaves out the hydrogens as well.
 - *Unfolded areas.* The engine's table (`LoadProperties`, of
   undocumented origin; alanine 103.19 Å², glycine 69.12 Å²) is exceeded by
   folded residues, so `DA` and `DAnp` can be positive, and so can the polar
@@ -301,7 +287,7 @@ polar part.
 Contacts between chains count, so complexes and multi-domain structures are
 described as a whole. The topological distance $d_{ij}$ of two residues of
 one chain is the difference of their residue numbers in the PDB file, as in
-the legacy engine: missing residues count, insertion codes do not. The
+the JAR engine: missing residues count, insertion codes do not. The
 topological distance of two residues of different chains is the shorter of
 the two concatenations of their chains: $d_{ij} = \min(d_{ij}(AB), d_{ij}(BA))$. For residues of
 different chains, chain $A$ followed by chain $B$ gives
@@ -343,7 +329,7 @@ md_table(data.frame(
   Structure = c("1UBQ (chain A, residues 1-76)", "1UBQ, residues 39-76 as chain B numbered 1-38",
                 "1UBQ without residues 30-34"),
   `wNc(None)` = x[, 1], `wNc(TopDist)` = x[, 2], `wCO(TopDist)` = num(signif(x[, 3], 7)),
-  `Legacy wNc(TopDist)` = c("3757", "no contacts between A and B", "3677"), check.names = FALSE))
+  `JAR engine wNc(TopDist)` = c("3757", "no contacts between A and B", "3677"), check.names = FALSE))
 ```
 
 Split into two chains, 1UBQ keeps its 151 contacts: wherever chain $A$ then
@@ -352,16 +338,10 @@ near the two ends (the strands 1-7 and 64-72 pair in ubiquitin) are closer in
 the order $B$ then $A$, so `wNc(TopDist)` and `wCO` decrease.
 
 ::: {.legacy}
-**Legacy engine.**
-
-- *Contacts between chains.* The JAR computes contact indices chain
-  by chain: a residue's contacts are searched in its own chain only, and the
-  topological distance of residues of different chains is undefined. Every
-  contact between chains is lost.
-- *Residue numbers.* As in the R engine, the topological distance is
-  the difference of residue numbers, which the help pages do not say. With
-  residues 30-34 removed from 1UBQ, `wNc(TopDist)` is 3677 in both engines;
-  positions in the file would give 3392.
+**JAR engine.** The JAR computes contact indices chain by chain: a
+residue's contacts are searched in its own chain only, and the topological
+distance of residues of different chains is undefined. Every contact between
+chains is lost.
 :::
 
 ## Contact order `wCO`
@@ -393,18 +373,15 @@ stopifnot(isTRUE(all.equal(unname(y), unname(z))))
 md_table(data.frame(
   Weight = c("None", "HP", "Mw", "TopDist"),
   `R engine (tags and projects)` = num(signif(y, 7)),
-  `Legacy engine, IDL` = c("0.01315789", "0.005160335", "176.2358", "0.3273789"),
-  `Legacy engine, project` = rep("no values (N1 0)", 4), check.names = FALSE))
+  `JAR engine, IDL` = c("0.01315789", "0.005160335", "176.2358", "0.3273789"),
+  `JAR engine, project` = rep("no values (N1 0)", 4), check.names = FALSE))
 ```
 
 `wCO` of 1UBQ (`N1`).
 
 ::: {.legacy}
-**Legacy engine.**
+**JAR engine.**
 
-- *Formula.* IDL runs compute the formula above, which is the formula image
-  of the help. The help's text, citing Plaxco, includes the sequence
-  separation; in ProtDCal it is supplied by the weight `TopDist`.
 - *Project runs.* The project configuration creates `wCO` without its
   parameters (`new wCO()`, unlike every other contact index), so the contact
   test fails and every residue value is undefined: the residue table shows
@@ -445,21 +422,21 @@ the number of contacts per residue, which the spatial cut-off `s_cont`
 sets, and not faster than the other contact indices with the length of the
 protein. At the default `s_cont` of 8 Å (about 4 contacts per residue) it
 takes about as long as `wNc`; at 20 Å (about 60 contacts per residue) about
-seven times as long (`benchmarks/wclq-time.R`).
+seven times as long.
 
 ::: {.legacy}
-**Legacy engine.** ProtDCal checks every pair of residues of the chain for
+**JAR engine.** ProtDCal checks every pair of residues of the chain for
 each residue, so the time of `wCLQ` grows with the cube of the chain length,
 against the square for the other contact indices: each doubling of a chain
 multiplies it by about eight. For one chain of 864 residues it takes about
-67 s, against 4 s for `wNc` or `wCO` (ProtDCal 4.5, `s_cont` 8 Å,
-`benchmarks/wclq-time.R`). Long chains and large data sets are much slower
+67 s, against 4 s for `wNc` or `wCO` (ProtDCal 4.5, `s_cont` 8 Å).
+Long chains and large data sets are much slower
 with `wCLQ` in the project.
 :::
 
 ## Torsion angles and their classes
 
-The classes follow Table SM-3 of the supporting information and the legacy
+The classes follow Table SM-3 of the supporting information and the JAR
 engine: the irregular class holds every angle that is neither helix-like nor
 sheet-like, and the weight of a residue's angle is the product of the weights
 of the two residues that define the angle. Unlike the secondary-structure
@@ -518,27 +495,16 @@ md_table(data.frame(
 Counts (`N1` of the unweighted classes) on 1UBQ: each angle puts 75 residues
 in a class, all but the first (for $\phi$) or the last (for $\psi$). Without
 the two atoms, $\phi$ of residues 10, 30 and 31 and $\psi$ of residues 9, 10
-and 30 cannot be computed, so 72 residues remain in each case. The legacy
+and 30 cannot be computed, so 72 residues remain in each case. The JAR
 engine gives the same numbers in both rows.
 
 ::: {.legacy}
-**Legacy engine.** The JAR computes exactly these classes and weights
+**JAR engine.** The JAR computes exactly these classes and weights
 (`wPhiH` ... `wPsiI` in the source; on 1BNI, `wPsiS(Mw)` 519,418 and
 `wPhiH(HP)` −45.27 are reproduced exactly), so its values and the R engine's
-agree. Only its help pages differ:
-
-- *Classes.* The help pages *Irregular type torsion angle* put $\psi$ in the
-  irregular class only between 15° and 94° or below −77°, and $\phi$ only
-  below −159° or above −27°. Read literally, an angle in the gaps ($\phi$
-  between −99° and −87°; $\psi$ between −17° and 15° or above 154°) would be in
-  no class. The engine and Table SM-3 of the SI put these angles in the
-  irregular class.
-- *Weights.* The formula images of the help pages give the weight of residue
-  $i$ alone, $\delta_i \, \omega_i$. The engine uses the product over the two
-  residues that define the angle: $w_{i-1} w_i$ for $\phi$, $w_i w_{i+1}$ for
-  $\psi$.
-- *Modifiers.* The legacy engine loses the protein when a torsion-class index
-  has a modifier other than `NO`; the R engine accepts every modifier.
+agree, except with modifiers: the JAR engine loses the protein when a
+torsion-class index has a modifier other than `NO`; the R engine accepts
+every modifier.
 :::
 
 ## Reference

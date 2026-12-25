@@ -17,9 +17,9 @@ one number. In this table, $L_1, \dots, L_N$ are the values of the index
 (after the modifier) for the $N$ residues of the group.
 
 The formulas are those of the R engine, the default engine of
-`pdc_calculate()`. Where the legacy engine (the original ProtDCal 4 program,
+`pdc_calculate()`. Where the JAR engine (the original ProtDCal 4 program,
 available as `pdc_engine_jar()`) gives other values, an orange note says so;
-[moving from the legacy engine](legacy.html) collects these notes.
+[the JAR engine page](jar-engine.html) collects these notes.
 
 Choosing means. Means describe the typical residue of a group and do not
 grow with the number of residues, so they compare proteins of different
@@ -45,7 +45,7 @@ reciprocals, and $N'$ depends on the option chosen for zeros (see below):
 $N' = N$ with options 0 and 1, and $N'$ = the number of non-zero values with
 option 2.
 
-Undefined (`NA`; the legacy engine prints -9999):
+Undefined (`NA`; the JAR engine prints -9999):
 
 - every mean of an empty group, or of a group in which any residue value is
   undefined;
@@ -59,9 +59,7 @@ None of the means depends on the order in which the residues are taken.
 The documentation uses the acronyms of the code:
 `Ar` is the arithmetic mean and `M` the harmonic mean.
 
-Table SM-7 of the supporting information calls the arithmetic mean `M` and
-the harmonic mean `A`. The help pages, the tutorial and both engines use `Ar`
-and `M`; a descriptor such as `HP_NO_PRT_M` is the harmonic mean, not the
+A descriptor such as `HP_NO_PRT_M` is therefore the harmonic mean, not the
 arithmetic one.
 
 ## Zeros in `G` and `M`
@@ -76,25 +74,25 @@ The treatment of zeros is chosen separately for each mean
 (`settings = list(geometric_zero = , harmonic_zero = )` in `pdc_calculate()`,
 fields 2 and 3 of the options line of a project, see below):
 
-| Option | Help and tutorial | R engine |
-|---|---|---|
-| 0 | "Ignore the 0 values": zeros left out of the operations but counted in $N$. | Zeros skipped, $N' = N$. |
-| 1 | "Print -9999": -9999 when the mean is undefined, i.e. for `G` when the group is empty and for `M` when any value is 0. | Alias of option 0: the mean is undefined (`NA`) only for an empty or all-zero group, as with every option. |
-| 2 | "Delete the 0 values": zeros left out and not counted in $N$. | Zeros skipped, $N'$ = the number of non-zero values. |
+| Option | R engine |
+|---|---|
+| 0 | Zeros skipped, $N' = N$. |
+| 1 | Alias of option 0: the mean is undefined (`NA`) only for an empty or all-zero group, as with every option. |
+| 2 | Zeros skipped, $N'$ = the number of non-zero values. |
 
 With this rule, a zero in a mixed group no longer makes `M` undefined:
 since zeros are skipped, the reciprocal $1/0$ never enters the sum. Only a
 group with no non-zero value has nothing to average.
 
 ::: {.legacy}
-**Legacy engine.** In the JAR (`Means`):
+**JAR engine.** In the JAR (`Means`):
 
 - *All-zero group:* `G` is 0 under every option, and `M` is -9999. The code
   of `G` stores the missing-value code -9999 in a local variable but then
   returns 0.
 - *Option 1:* `G` is 0 as soon as one value is 0. `M` is computed as with
   option 0 (the routines of options 0 and 1 are identical); -9999 is never
-  printed for a zero in a mixed group, contrary to the help.
+  printed for a zero in a mixed group.
 - Options 0 and 2 on mixed groups: as in the R engine.
 
 For values (0, 2, 4, 8), option 1 gives `G` = 0 in the JAR and
@@ -116,12 +114,12 @@ sign of the majority says whether the group is dominated by negative or by
 positive values, as the sign of `Ar` does for the arithmetic mean.
 
 ::: {.legacy}
-**Legacy engine.** The JAR gives `G` the sign of the product: negative when
+**JAR engine.** The JAR gives `G` the sign of the product: negative when
 the number of negative values is odd. That sign depends on the parity of a
 count rather than on the values: $(-1, -2, -3, -4, 5)$ gives a positive `G`
 and $(1, 2, 3, 4, -5)$ a negative one, and over a residue-type group of an
 index that is negative for that residue, `G` alternates in sign with the
-number of such residues. Both engines give the same magnitude, so legacy
+number of such residues. Both engines give the same magnitude, so the JAR engine's
 values can be converted when the signs of the values are known.
 :::
 
@@ -147,11 +145,11 @@ JAR does not read the names (it only checks that the line starts with
 `geometric_zero` and `harmonic_zero`.
 
 ::: {.legacy}
-**Legacy files and documentation.** The header written by ProtDCal's own
-interface, the help page *Projects* and the tutorial name the fields the
-other way round, `decimals,harmonicMeanType,geometricMeanType,...`; field 2
-is nevertheless the geometric mean option. The package reads files with
-either header, with the same meaning.
+**Project files of ProtDCal 4.** The header written by ProtDCal's own
+interface names the fields the other way round,
+`decimals,harmonicMeanType,geometricMeanType,...`; field 2 is nevertheless
+the geometric mean option. The package reads files with either header, with
+the same meaning.
 :::
 
 ## Worked example
@@ -177,17 +175,17 @@ legacy <- got
 legacy[4, 2] <- 0  # option 1: G = 0 when a value is 0
 md_table(data.frame(Invariant = c("Ar", "P2", "P3", "G", "M"),
                     `Option 0` = signif(got[, 1], 4), `Option 1` = signif(got[, 2], 4), `Option 2` = signif(got[, 3], 4),
-                    `Legacy engine, where it differs` = c("", "", "", "option 1: 0", ""),
+                    `JAR engine, where it differs` = c("", "", "", "option 1: 0", ""),
                     check.names = FALSE))
 ```
 
 `Ar`, `P2` and `P3` do not depend on the option. `G` is negative because
-three of the five non-zero values are negative (the legacy engine gives
+three of the five non-zero values are negative (the JAR engine gives
 the same sign here, from the product of three negative values).
 
 For the all-zero group of the sequence `NN`, `G` and `M` are
 `r paste(unique(run(0, "NN")[4:5]), collapse = ", ")` under every option;
-the legacy engine gives `G` = 0 and `M` = -9999.
+the JAR engine gives `G` = 0 and `M` = -9999.
 
 ## Reference
 

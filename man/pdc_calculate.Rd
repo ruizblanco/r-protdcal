@@ -148,7 +148,7 @@ descriptor reference of the package sources (\file{docs/tables}), which also
 lists where the original program computes something else: for example the
 exchanged GLN/GLU values of several property scales, the skewness and
 kurtosis, the doubled residues of chains not named A, and the accessible
-areas. Most descriptors agree with the legacy engine to a relative
+areas. Most descriptors agree with the JAR engine to a relative
 difference of 1e-9. The JAR engine calculates sequences only, and only the
 descriptors of the JAR wrapper's allowlist (see \code{\link{pdc_engine_jar}}); it
 refuses anything else before starting Java.

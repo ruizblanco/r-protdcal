@@ -17,7 +17,7 @@ one number. In this table, $L_1, \dots, L_N$ are the values of the index
 (after the modifier) for the $N$ residues of the group.
 
 The formulas are those of the R engine, the default engine of
-`pdc_calculate()`; the legacy engine (the original ProtDCal 4 program,
+`pdc_calculate()`; the JAR engine (the original ProtDCal 4 program,
 available as `pdc_engine_jar()`) computes the same values.
 
 Choosing norms. Norms grow with the number of residues: they describe the
@@ -39,22 +39,16 @@ size.
 
 Common rules:
 
-- An empty group has undefined norms (`NA`; the legacy engine prints -9999).
+- An empty group has undefined norms (`NA`; the JAR engine prints -9999).
   So does a group in which any residue value is undefined.
 - The norms do not depend on the order in which the residues are taken.
 
 ## Signed values in `N1` and `N3`
 
-`N1` and `N3` use the signed values, as both engines do; this table
-replaces the absolute values of Table SM-6.
-
-Table SM-6 of the supporting information writes `N1` and `N3` with absolute
-values, $\sum |L_i|$ and $\left(\sum |L_i|^3\right)^{1/3}$; the formula images
-of the help pages write them without. For an index whose values are never
-negative (`Mw`, `ISA`, areas, counts) the two readings agree. For an index
-with negative values (`HP`, `Z1`-`Z3`, `DHf`, `Xi`, `Gw(U)`, `Gs(U)`, energies,
-and any index after `ES`) they differ, and the engines take the signed
-reading:
+`N1` and `N3` use the signed values, not their absolute values. For an
+index whose values are never negative (`Mw`, `ISA`, areas, counts) this makes
+no difference. For an index with negative values (`HP`, `Z1`-`Z3`, `DHf`,
+`Xi`, `Gw(U)`, `Gs(U)`, energies, and any index after `ES`):
 
 - `N1` is the total of the index over the group, which is how ProtDCal uses
   it throughout: `Mw_NO_PRT_N1` is the molecular weight of the residues,

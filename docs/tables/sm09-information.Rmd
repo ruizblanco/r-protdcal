@@ -19,9 +19,9 @@ of bins, given in the descriptor tag (`MI5`, `SI50`, ...) or by the `bins`
 setting of a project.
 
 The formulas are those of the R engine, the default engine of
-`pdc_calculate()`. Where the legacy engine (the original ProtDCal 4 program,
+`pdc_calculate()`. Where the JAR engine (the original ProtDCal 4 program,
 available as `pdc_engine_jar()`) gives other values, an orange note says so;
-[moving from the legacy engine](legacy.html) collects these notes.
+[the JAR engine page](jar-engine.html) collects these notes.
 
 Choosing the number of bins. The information content measures how evenly
 the values of an index spread over its range, in bits: 0 when all residues
@@ -55,7 +55,7 @@ Special cases:
 
 - All values equal ($L_\text{max} = L_\text{min}$): `MI`, `TI` and `SI` are 0.
 - Fewer than two residues, an empty group, or an undefined residue value:
-  undefined (`NA`; the legacy engine prints -9999).
+  undefined (`NA`; the JAR engine prints -9999).
 
 `MI` is at most $\log_2 K$ and at most $\log_2 N$. With $K = 1$ every value is
 in the one bin and all three invariants are 0.
@@ -64,10 +64,10 @@ in the one bin and all three invariants are 0.
 
 The R engine uses exactly $K$ bins, with the
 maximum in the last bin, as Table SM-9 defines; the note below describes the
-legacy engine.
+JAR engine.
 
 ::: {.legacy}
-**Legacy engine.** The JAR (`Classics`) builds the bins by adding the width
+**JAR engine.** The JAR (`Classics`) builds the bins by adding the width
 to the edges repeatedly, $[L_\text{min}, L_\text{min} + w)$,
 $[L_\text{min} + w, L_\text{min} + 2w)$, ..., while the lower edge does not
 exceed the maximum. As every bin is open above, the maximum normally falls in
@@ -82,8 +82,8 @@ Consequences:
   maximum and the rest; where the last bin holds only the maximum, the two
   engines agree.
 
-Legacy values cannot be converted; they must be recalculated. Where a value
-lies exactly on an edge, the legacy bin depends on the last bits of the
+Its values cannot be converted; they must be recalculated. Where a value
+lies exactly on an edge, the JAR engine's bin depends on the last bits of the
 additions.
 :::
 
@@ -100,7 +100,7 @@ ks <- c(1, 4)
 tags <- as.vector(outer(c("MI", "TI", "SI"), ks, function(a, k) paste0("p_NO_PRT_", a, k)))
 got <- unlist(pdc_calculate(c(example = "ARNDCQ"), tags, properties = list(p = values))[1, -1L])
 
-# The legacy bins, written out for this note only (the R engine has no legacy mode).
+# The legacy bins, written out for this note only (the R engine has no such mode).
 legacy_counts <- function(x, k) {
   width <- (max(x) - min(x)) / k
   edges <- edge <- min(x)
@@ -114,13 +114,13 @@ stopifnot(all.equal(unname(got), unlist(lapply(ks, function(k) { mi <- entropy(r
 md_table(data.frame(Invariant = sub("^p_NO_PRT_", "", tags),
                     `Bin counts, R engine` = rep(vapply(ks, function(k) paste(r_counts(x, k), collapse = ", "), ""), each = 3),
                     `R engine` = signif(got, 4),
-                    `Bin counts, legacy` = rep(vapply(ks, function(k) paste(legacy_counts(x, k), collapse = ", "), ""), each = 3),
-                    `Legacy engine` = signif(legacy, 4),
+                    `Bin counts, JAR engine` = rep(vapply(ks, function(k) paste(legacy_counts(x, k), collapse = ", "), ""), each = 3),
+                    `JAR engine` = signif(legacy, 4),
                     check.names = FALSE))
 ```
 
 With $K = 4$ the bins have width 1 and the last, $[4, 5]$, holds 4, 4.5 and 5;
-the legacy engine puts 5 in a fifth bin $[5, 6)$.
+the JAR engine puts 5 in a fifth bin $[5, 6)$.
 
 ## Reference
 

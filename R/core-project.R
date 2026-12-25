@@ -463,7 +463,7 @@ pdc_project_template <- function(path = NULL, input = c("fasta", "pdb")) {
     "#   None (unweighted) or a residue property:",
     paste0("#     ", strwrap(paste(weights, collapse = " "), 70)),
     "#   Repeat a contact index to use several weights, e.g. wNc(None) and wNc(HP).",
-    "# * wCLQ is the slowest index. Legacy engine: its time grows with the cube of",
+    "# * wCLQ is the slowest index. JAR engine: its time grows with the cube of",
     "#   the chain length (about 67 s for 864 residues, against 4 s for wNc). R",
     "#   engine: with the square of the contacts per residue, which s_cont sets.",
     "# * Modifier: NO (none), AC<k> or GR<k> (autocorrelation or gravitational at",

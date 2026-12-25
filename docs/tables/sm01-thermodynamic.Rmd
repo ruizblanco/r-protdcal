@@ -25,10 +25,10 @@ project functions of [Table SM-5](sm05-functions.html) add them up into
 free-energy models of the protein.
 
 The definitions are those of the R engine, the default engine of
-`pdc_calculate()`. The legacy engine (the original ProtDCal 4 program) does
+`pdc_calculate()`. The JAR engine (the original ProtDCal 4 program) does
 not calculate structures through this package; where it computes something
-else, an orange note says so, and [moving from the legacy
-engine](legacy.html) collects these notes. All constants are in the
+else, an orange note says so, and the [JAR engine
+page](jar-engine.html) collects these notes. All constants are in the
 constants file of the package (`pdc_constants()`).
 
 ## Overview
@@ -62,15 +62,13 @@ with the functions. In a feature set the constant factor makes no
 difference to models that scale their inputs.
 
 ::: {.legacy}
-**Legacy engine.** ProtDCal 4 multiplies `DGLJ`, `DGel`, `DGtor` and `DGw`
+**JAR engine.** ProtDCal 4 multiplies `DGLJ`, `DGel`, `DGtor` and `DGw`
 by its own fitted constants 63.9809, 7.607573, 1.219202 and 0.295857;
-legacy values are the R engine's times the ratio of the two constants, apart
+its values are the R engine's times the ratio of the two constants, apart
 from the other differences of this page. Its `DGel` uses the `ECI` values of GLN and GLU
 exchanged (Table SM-4); its surface, and hence `Gs(F)`, `DGs` and
 `wDHBd`, differ (Table SM-3); and its `DGc(F)` is 0 for the first residue
-of each chain, so that its sum falls short of `DGconf`. The help page
-*Gc(F)* describes a chain-entropy formula that no version of ProtDCal
-computes; the configurational term of ProtDCal is `DGconf`.
+of each chain, so that its sum falls short of `DGconf`.
 :::
 
 ## Water molecules of the folded state: `W(F)`, `Gw(F)`, `DGw`
@@ -107,7 +105,7 @@ truncated to two decimals, is above 5 % of its unfolded area (the areas of
 maximum exposure of Table SM-3). An internal residue has $W(F)_i = 0$
 and $G_w(F)_i = 0$. $RT$ = `r num(pdc_constant("thermodynamics", "RT"))`
 kJ/mol and $k_w$ = `r num(pdc_constant("water", "kw"))`: $k_w$ is a fitted
-constant (legacy engine 0.295857, help 0.459179), fitted for the R engine
+constant (JAR engine 0.295857), fitted for the R engine
 with the functions ([the functions](sm05-functions.html#fitted-constants)).
 These constants, $N^w$ and the
 5 % are in the constants file (section `water`).
@@ -138,36 +136,28 @@ stopifnot(length(unique(x[1:3, 1])) == 1L, x[4, 1] < x[1, 1], x[5, 1] > x[1, 1])
 md_table(data.frame(
   Settings = c("defaults (area 5, dHSG 9.4)", "area 25", "area 75", "dHSG 7.6", "dHSG 10.6"),
   `W(F)` = x[, 1], `Gw(F)` = num(signif(x[, 2], 7)), DGw = num(signif(x[, 3], 7)), `wSp(None)` = x[, 4],
-  `Legacy W(F)` = rep("1479", 5), check.names = FALSE))
+  `JAR engine W(F)` = rep("1479", 5), check.names = FALSE))
 ```
 
 `N1` of 1UBQ. The water indices do not follow `area` (`wSp` does); they
-follow `dHSG`. The legacy engine gives 1479, −1152.881 and −88.65619 for
+follow `dHSG`. The JAR engine gives 1479, −1152.881 and −88.65619 for
 `W(F)`, `Gw(F)` and `DGw` in every row, and 61, 52 and 15 for `wSp` at
 `area` 5, 25 and 75. With the R engine's unfolded areas, 1UBQ has the
-same 61 superficial residues at 5 % as with the legacy engine's, so `W(F)`
-and `Gw(F)` are the legacy values; `DGw` is the legacy value times the
-ratio of the two fitted $k_w$ (0.295857 in the legacy engine). For other structures the two tables can
+same 61 superficial residues at 5 % as with the JAR engine's, so `W(F)`
+and `Gw(F)` are the JAR engine's values; `DGw` is its value times the
+ratio of the two fitted $k_w$ (0.295857 in the JAR engine). For other structures the two tables can
 select different residues at 5 %, since the R engine's areas are 1.2 to 1.8
 times larger. `wSp` differs at the higher thresholds through the tables and
-the residue areas, smaller than the legacy engine's.
+the residue areas, smaller than the JAR engine's.
 
 ::: {.legacy}
-**Legacy engine.**
+**JAR engine.**
 
-- *Superficial residues.* The help defines a superficial residue as
-  one whose "accessible surface area is different than zero" and applies the
-  condition to the neighbours $j$ only. The engine uses the fixed 5 % rule
-  above (`ResidueUtility.Superficial`, which truncates the area to two
-  decimals), and also requires residue $i$ to be superficial. The help does
-  not say that the distance is measured between C$\alpha$ atoms, nor that
-  residue $i$ is its own neighbour.
-- *`dHSG`.* The help documents `dHSG` as the "distance cutoff for
-  HSG" (7.6-10.6 Å), but the engine compares the C$\alpha$ distance with the
-  literal 9.4 and never reads the parameter: `W(F)`, `Gw(F)` and `DGw` are
-  the same for any `dHSG`. The two engines agree at the default 9.4 Å.
+- *`dHSG`.* The engine compares the C$\alpha$ distance with the
+  literal 9.4 Å and never reads the setting `dHSG`: `W(F)`, `Gw(F)` and `DGw`
+  are the same for any `dHSG`. The two engines agree at the default 9.4 Å.
 - *Unfolded areas.* The engine compares the residue areas with its own
-  unfolded areas (Table SM-3, legacy columns), which folded residues can
+  unfolded areas (Table SM-3, JAR engine columns), which folded residues can
   exceed. They are 57-84 % of the R engine's, so the engine can count more
   superficial residues and more waters; for 1UBQ both count 61 at 5 % and the
   same 1479 waters.
@@ -216,13 +206,13 @@ to water, and the water forms a water-water bond instead.
 
 ```{r hb-models}
 md_table(data.frame(
-  Model = c("Harano et al. (2007)", "Ruiz-Blanco et al. (2014), the slide",
-            "ProtDCal and the R engine", "ProtDCal help (not used)"),
+  Model = c("Harano et al. (2007)", "Ruiz-Blanco et al. (2014)",
+            "ProtDCal and the R engine"),
   Derivation = c("$\\Delta G_{Hbd}$ (amide-amide) / 2 = 35.16 / 2",
                  "$\\Delta H_{H_2O\\cdots H_2O} - \\Delta H_{t\\text{-}NMA\\cdots H_2O}$, 0.7 and 2.8 kcal/mol at 4.187 kJ/kcal",
-                 "0.7 and 2.8 kcal/mol at 4.184 kJ/kcal", "unknown"),
-  `$c_N$` = c("17.58", "2.931", num(pdc_constant("hydrogen_bond", "energy_n")), "9.21"),
-  `$c_O$` = c("17.58", "11.724", num(pdc_constant("hydrogen_bond", "energy_o")), "19.05"),
+                 "0.7 and 2.8 kcal/mol at 4.184 kJ/kcal"),
+  `$c_N$` = c("17.58", "2.931", num(pdc_constant("hydrogen_bond", "energy_n"))),
+  `$c_O$` = c("17.58", "11.724", num(pdc_constant("hydrogen_bond", "energy_o"))),
   check.names = FALSE))
 ```
 
@@ -255,32 +245,20 @@ md_table(data.frame(
   Quantity = c("unpaired buried N-H", "unpaired buried O", "buried proline N (not counted)",
                "`wDHBd(None)` `N1`", "`DGHBd` (kJ/mol)"),
   `R engine` = c(sum(u$N), sum(u$O), pro_n, num(w), num(dg)),
-  `With the help's energies` = c("", "", "", "", num(9.21 * sum(u$N) + 19.05 * sum(u$O))),
-  `Legacy engine` = c("", "", "", "19.5", "298.737"),
+  `JAR engine` = c("", "", "", "19.5", "298.737"),
   check.names = FALSE))
 ```
 
-The legacy values are larger because its bond search stops at the first bond
+The JAR engine's values are larger because its bond search stops at the first bond
 of either kind and its surface and hydrogens differ; the energies, the
 burial threshold and the treatment of proline are the same in both engines.
 
 ::: {.legacy}
-**Legacy engine.**
-
-- *Energies.* The help page *DGHBd* gives 9.21 and 19.05 kJ/mol
-  (2.20 and 4.55 kcal/mol), which match neither the engine nor the models
-  above. The engine uses 2.929 and 11.715 (`FunctionsTools.DGMissedHbond_aa`).
-- *Proline.* The help counts every buried backbone nitrogen. The
-  engine tests a proline only at its O, in `wDHBd` and in `DGHBd`.
-- *Bond search.* The engine stops the search of a residue at its
-  first bond of either kind, so a residue whose N-H bond is found first is
-  never tested at its O (and the reverse); the untested atom counts as
-  unpaired when it is buried. Its burial uses its own surface, which leaves
-  out the first atom of every grid box.
-- *Use in the functions.* In the engine, `DGHBd` is part of
-  `DGpack`, and through it of `DGscr` and `DGfold`, as in the R engine
-  (Table SM-5); the help adds it as a separate term of `DGscr` and
-  `DGfold`.
+**JAR engine.** The engine stops the search of a residue at its first bond
+of either kind, so a residue whose N-H bond is found first is never tested
+at its O (and the reverse); the untested atom counts as unpaired when it is
+buried. Its burial uses its own surface, which leaves out the first atom of
+every grid box.
 :::
 
 ## References

@@ -48,7 +48,7 @@ its parameters and are not listed separately.
 
 The unfolded areas (section `unfolded_state`) are not free parameters: they
 are estimated with the radii, probe and tessellation of the surface (section
-`surface`) by `data-raw/unfolded-areas.R`. A change of a surface
+`surface`). A change of a surface
 parameter therefore requires estimating the unfolded areas again; otherwise
 a folded residue could exceed its unfolded area. Everything that uses the
 unfolded areas below inherits the surface parameters through them.
@@ -113,8 +113,8 @@ md_table(data.frame(
 ```
 
 `section/*` stands for every constant of a section. "Fitted" marks the
-constants that were obtained by fitting to experimental data, fitted for the
-R engine to its own terms ([the functions](sm05-functions.html#fitted-constants)).
+constants fitted to experimental data or force-field energies
+([the functions](sm05-functions.html#fitted-constants)).
 
 ## Fitted parameters on two levels
 
@@ -135,6 +135,4 @@ first level changes `DGpack`, `DGwat`, `DGscr`, `DGfold` and `ln(kf)` and
 requires refitting the second level; fitting the second level alone keeps
 the first level fixed at its current values. The R engine fits the first
 level to force-field energies and then the second level with the first in
-place. The legacy
-engine shows the consequence: its weights were fitted to its own term
-constants and lose their meaning with any other.
+place.

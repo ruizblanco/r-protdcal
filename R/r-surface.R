@@ -93,8 +93,7 @@ pdc_atom_areas <- function(xyz, radius, tess = pdc_tessellation()) {
 # i + 1), in the conformation that exposes it most, non-polar (C, S) and
 # polar (N, O, H) parts separately; the total is their sum. A residue without
 # a bonded neighbour on one side (chain ends, gaps) has its own values.
-# Estimated by data-raw/unfolded-areas.R from the 16 example structures of
-# ProtDCal 4.5 and kept in the constants file (section `unfolded_state`);
+# Estimated from the 16 example structures of ProtDCal 4.5 and kept in the constants file (section `unfolded_state`);
 # read them with pdc_unfolded_areas() and pdc_residue_unfolded(). Every index of the R engine that compares an area
 # with the unfolded state uses them: DA, DAnp, INT, SUP, wSp, the surface
 # rule of the water indices, Gs(U) and DGs. ProtDCal's own unfolded areas
@@ -142,7 +141,7 @@ pdc_residue_unfolded <- function(protein, table = NULL, part = "total") {
 # masses (template_mass), and the hydrogen is set from N. The four template
 # atoms lie in one plane, so the rotation is that of the plane of the three
 # fitted atoms and has a closed form for all residues at once; it equals
-# CDK's Kabsch alignment used by ProtDCal (benchmarks/jar-source-repro.R).
+# CDK's Kabsch alignment used by ProtDCal.
 # A residue without the three atoms gets no hydrogen and leaves the others
 # unchanged; proline has none (D064). Returns the hydrogens and their
 # residues.

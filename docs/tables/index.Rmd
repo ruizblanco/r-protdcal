@@ -99,24 +99,23 @@ port of the original Java program: it aims at
 
 Its values therefore differ from those of the original program, ProtDCal 4,
 for some descriptors; these differences are expected and intended. ProtDCal
-4 remains available as the legacy engine (`pdc_engine_jar()`), to reproduce
-feature sets computed with it. [Moving from the legacy
-engine](legacy.html) lists every difference and how much it matters.
+4 remains available as the JAR engine (`pdc_engine_jar()`), to reproduce
+feature sets computed with it; the [JAR engine
+page](jar-engine.html) lists every difference and how much it matters.
 
 **Constants.** Every fixed constant of the indices and functions (radii,
 hydrogen-bond geometry and energies, unfolded areas, energy constants, the
 weights of the project functions) is set in the constants file of the
 package, `inst/constants/r-engine.yml`, with its unit and source;
-`pdc_constants()` lists them. Constants that ProtDCal obtained by fitting to
-experimental data are fitted again to the R engine's own terms, because the
-published values were fitted to ProtDCal's own versions of the terms (see
-[the functions](sm05-functions.html#fitted-constants)); a refit only needs a
-new version of the file.
+`pdc_constants()` lists them. The constants of the energy terms and of the
+project functions are fitted to the R engine's own terms (see
+[the functions](sm05-functions.html#fitted-constants)). Results record the
+version and SHA-256 of the file.
 
 Boxes on these pages:
 
 ::: {.legacy}
-How the legacy engine (ProtDCal 4) differs, where it does.
+How the JAR engine (ProtDCal 4) differs, where it does.
 :::
 
 ::: {.dependency}
@@ -143,7 +142,7 @@ rendered (`Rscript docs/tables/render.R`, output in `docs/tables/_html`).
 | SM-10 | Modifiers `AC`, `GR`, `KH`, `IB`, `ES` | [sm10-modifiers](sm10-modifiers.html) |
 | SM-11 | Groups of residues | [sm11-groups](sm11-groups.html) |
 | — | Composite descriptors and the parameters they depend on | [composites](composites.html) |
-| — | Moving from the legacy engine (ProtDCal 4) | [legacy](legacy.html) |
+| — | The JAR engine (ProtDCal 4.5): when to use it, where its values differ | [jar-engine](jar-engine.html) |
 
 ## Reference
 

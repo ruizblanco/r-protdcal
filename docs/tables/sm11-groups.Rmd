@@ -17,9 +17,9 @@ invariant aggregates (Tables SM-6 to SM-9). A descriptor is the combination
 index, modifier, group and invariant, for example `HP_AC2_NPR_Ar`.
 
 The definitions are those of the R engine, the default engine of
-`pdc_calculate()`. Where the legacy engine (the original ProtDCal 4 program,
+`pdc_calculate()`. Where the JAR engine (the original ProtDCal 4 program,
 available as `pdc_engine_jar()`) does something else, an orange note says
-so; [moving from the legacy engine](legacy.html) collects these notes.
+so; [the JAR engine page](jar-engine.html) collects these notes.
 
 Choosing groups. Groups let a descriptor focus on the residues that matter
 for a property: the charged residues for electrostatics (`PCR`, `NCR`), the
@@ -92,7 +92,7 @@ values:
   in another.
 
 A column is **trivial** when it has no defined value (`NA`; -9999 in the
-output of the legacy engine), or when its defined values are all equal within
+output of the JAR engine), or when its defined values are all equal within
 a relative tolerance of $10^{-10}$, which absorbs the rounding of sums of
 identical values. Undefined values do not count: a column equal to
 `r num(pdc_residue_properties$Mw[pdc_aa1 == "A"])`
@@ -116,7 +116,7 @@ a model, and drop the same columns elsewhere; results calculated in parts
 should be combined first.
 
 ::: {.legacy}
-**Legacy engine.** The JAR leaves a fixed list of combinations out of its
+**JAR engine.** The JAR leaves a fixed list of combinations out of its
 output, whatever the data, without a message (`Environment` lists the
 restricted indices and invariants):
 
@@ -157,17 +157,17 @@ legacy_out <- (p$group %in% pdc_aa3 & p$index %in% c("Mw", "HP") & !p$invariant 
 trivial <- tags %in% attr(kept, "trivial")
 stopifnot(identical(names(kept)[-1L], tags[!trivial]))
 md_table(data.frame(
-  ` ` = c("Columns of the project", "Left out by the legacy engine", "Trivial in this data set (removed by drop_trivial)",
-          "Left out by the legacy engine and trivial", "Left out by the legacy engine, not trivial",
-          "Trivial, not left out by the legacy engine"),
+  ` ` = c("Columns of the project", "Left out by the JAR engine", "Trivial in this data set (removed by drop_trivial)",
+          "Left out by the JAR engine and trivial", "Left out by the JAR engine, not trivial",
+          "Trivial, not left out by the JAR engine"),
   Columns = c(length(tags), sum(legacy_out), sum(trivial), sum(legacy_out & trivial), sum(legacy_out & !trivial),
               sum(!legacy_out & trivial)), check.names = FALSE))
 ```
 
 ```{r example-lists, results = "asis"}
 quote_tags <- function(x) if (length(x)) paste0("`", x, "`", collapse = ", ") else "none"
-cat("Left out by the legacy engine but kept here: ", quote_tags(tags[legacy_out & !trivial]), ".\n\n",
-    "Removed here although the legacy engine gives them: ", quote_tags(tags[!legacy_out & trivial]), ".\n", sep = "")
+cat("Left out by the JAR engine but kept here: ", quote_tags(tags[legacy_out & !trivial]), ".\n\n",
+    "Removed here although the JAR engine gives them: ", quote_tags(tags[!legacy_out & trivial]), ".\n", sep = "")
 ```
 
 ## Custom ranges beyond the last residue
@@ -179,7 +179,7 @@ after the end contributes nothing. A group without any residue has undefined
 invariants (`NA`).
 
 ::: {.legacy}
-**Legacy engine.** The JAR ignores a range whose end lies after the last
+**JAR engine.** The JAR ignores a range whose end lies after the last
 residue completely, wherever it starts; a range that ends exactly at the last
 residue is used. On a 20-residue protein, `18 0 25 0` gives an empty group
 (-9999) instead of positions 18-20, and `3 0 4 0` plus `18 0 25 0` gives only
@@ -201,7 +201,7 @@ is not in the structure. The R engine reads the chain identifier from its
 column, so a digit identifier is a chain like any other.
 
 ::: {.legacy}
-**Legacy engine.**
+**JAR engine.**
 
 - *Chains other than `A`.* The JAR's reader stores the residues of a
   chain whose identifier is not `A` (and not blank) a second time, so every
@@ -235,7 +235,7 @@ of maximum exposure of Table SM-3), and internal otherwise. `SUP<p>`
 holds the superficial residues, the same ones that `wSp` counts with
 `percent_area = p`, and `INT<p>` the others. The two groups of one threshold
 are therefore complementary. A residue exactly at $p$ % is superficial, as in
-the legacy engine, so with $p = 0$ every residue is superficial and `INT0` is
+the JAR engine, so with $p = 0$ every residue is superficial and `INT0` is
 empty (undefined invariants, `NA`). In a tag, the threshold is part of the
 group (`INT25`, `SUP12.5`). In a project, the groups `INT` and `SUP` take
 the parameter `area` (`percent_area`, default 5). The water indices `W(F)`,
@@ -263,7 +263,7 @@ r <- unlist(pdc_calculate(f1ubq, tags, properties = one)[1, tags])
 alone <- vapply(tags, function(t) pdc_calculate(f1ubq, t, properties = one)[[t]], numeric(1))
 stopifnot(identical(r, alone))
 count <- function(x) ifelse(is.na(x), "empty (NA)", format(x))
-# Legacy engine (ProtDCal 4.5), 1UBQ: project runs with area = p; IDL files
+# JAR engine (ProtDCal 4.5), 1UBQ: project runs with area = p; IDL files
 # with the single tag one_NO_INT<p>.0_N1 or one_NO_SUP<p>.0_N1 (after
 # A_NO_PRT_N1); and the IDL file with INT5.0, SUP5.0, INT25.0, SUP25.0.
 jar_project <- c("empty (-9999)", "76", "15", "61", "24", "52", "65", "11")
@@ -271,13 +271,13 @@ jar_idl_alone <- c("76", "76", "15", "15", "24", "24", "65", "65")
 jar_idl_together <- c("", "", "24", "24", "24", "24", "", "")
 md_table(data.frame(
   Group = paste0("`", rep(c("INT", "SUP"), length(thresholds)), rep(thresholds, each = 2), "`"),
-  `R engine` = count(r), `Legacy, project` = jar_project, `Legacy, IDL, one tag` = jar_idl_alone,
-  `Legacy, IDL, four tags` = jar_idl_together, check.names = FALSE))
+  `R engine` = count(r), `JAR engine, project` = jar_project, `JAR engine, IDL, one tag` = jar_idl_alone,
+  `JAR engine, IDL, four tags` = jar_idl_together, check.names = FALSE))
 ```
 
 Members of the groups of 1UBQ (76 residues), counted as the `N1` of a
 property equal to 1 for every residue. The R engine gives the same counts
-when each tag is calculated on its own. The legacy engine compares with its
+when each tag is calculated on its own. The JAR engine compares with its
 own unfolded areas, 57-84 % of the R engine's, and its residue
 areas are 6-10 % larger. So even where its rule is right, as in
 project runs, its groups differ above small thresholds: both give 61
@@ -287,7 +287,7 @@ extended chain; the most exposed residue of 1UBQ, the C-terminal glycine,
 reaches 68 % of it, so `SUP95` is empty (Table SM-3).
 
 ::: {.legacy}
-**Legacy engine.**
+**JAR engine.**
 
 - *`SUP<p>` holds the internal residues in IDL runs.* For each `INT`
   or `SUP` tag of an IDL file, the JAR's group builder stores the superficial
