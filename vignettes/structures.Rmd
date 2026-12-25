@@ -1,0 +1,143 @@
+---
+title: "Structures and energy functions"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Structures and energy functions}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+A 3D structure gives protdcal much more to describe than a sequence: the
+surface of each residue, its contacts, its backbone angles, its energies,
+and the secondary structure. This article shows the structural descriptors
+and the free-energy functions computed from them.
+
+```{r}
+library(protdcal)
+structures <- system.file("extdata", "structures", package = "protdcal")
+list.files(structures)
+```
+
+## What is read from a PDB file
+
+The `ATOM` records of the first model; waters, ligands and other `HETATM`
+records are ignored; of alternate locations, the first one listed. Every
+chain is part of the protein. The `HELIX`, `SHEET` and `TURN` records
+define the structure groups `HEX`, `SHT` and `TRN`; the residues in none of
+them form `RCL` (coil). The protein is named by its file.
+
+## Structural indices
+
+```{r}
+idx <- pdc_catalog("index")
+idx[idx$structure, c("id", "family", "description")]
+```
+
+Three families:
+
+- **Thermodynamic indices** (`structure_thermo`): residue shares of the
+  folding free energy: electrostatics `DGel`, Lennard-Jones contacts `DGLJ`,
+  backbone torsions `DGtor`, the water shell `Gw(F)` and `DGw`, the surface
+  `Gs(F)` and `DGs`, the configurational entropy `DGc(F)`, and the backbone
+  hydrogen bonds `HBd`.
+- **Topographic indices** (`topographic`): accessible area `A`, buried area
+  `DA` and buried non-polar area `DAnp`, the folding degree `lnFD`, and the
+  backbone angles `Phi` and `Psi`.
+- **Contact indices** (`contact`, names starting with `w`): number of
+  contacts `wNc`, contact order `wCO`, local contacts `wNLC`, cliquishness
+  `wCLQ`, the secondary-structure classes of the backbone angles (`wPhiH`,
+  `wPsiS`, ...) and others.
+
+## Weighted contact indices
+
+A contact index counts or sums over the residues in contact with each
+residue: two residues are in contact when they are at least `t_cont`
+positions apart in the chain and their Cα atoms at most `s_cont` Å apart (4
+and 8 by default). A weight multiplies each contact by a property of the two
+residues: `wNc(None)` counts contacts, `wNc(HP)` sums the products of the
+hydrophobicities of the residues in contact, which is large for a
+hydrophobic core.
+
+```{r}
+pdc_calculate(structures, c("wNc(None)_NO_PRT_Ar", "wNc(HP)_NO_PRT_Ar", "wNc(HP)_NO_SHT_Ar", "wCO(None)_NO_PRT_N1"))
+```
+
+The weights are the residue properties (`HP`, `Mw`, `ECI`, the z-scales,
+...), the topological distance `TopDist`, and any custom property
+(`pdc_catalog("weight")`).
+
+## Structure groups
+
+`HEX`, `SHT`, `TRN` and `RCL` follow the secondary structure of the file.
+`SUP<p>` and `INT<p>` hold the surface and the core residues: a residue is on
+the surface when its accessible area exceeds `p` % of its area in the
+unfolded state.
+
+```{r}
+pdc_calculate(structures, c("HP_NO_SUP25_Ar", "HP_NO_INT25_Ar", "DGel_NO_HEX_N1", "DGel_NO_SHT_N1"))
+```
+
+## Energy functions
+
+The functions of a project give one value per protein, in kJ/mol except
+`ln(kf)`:
+
+| Function | Meaning |
+|---|---|
+| `DGconf` | configurational free energy: the entropy lost by the chain on folding |
+| `DGwat` | solvent free energy: hydrophobic effect of the buried non-polar area and the water shell |
+| `DGHBd` | cost of the buried backbone N-H and O left without a hydrogen bond |
+| `DGpack` | packing: Lennard-Jones contacts, electrostatics, torsions and `DGHBd` |
+| `DGfold` | folding free energy, from `DGpack`, `DGconf` and `DGwat` (Ruiz-Blanco et al. 2013) |
+| `DGscr` | score of structural models of the same protein: the lowest is the most native-like (Ruiz-Blanco et al. 2014) |
+| `ln(kf)` | natural logarithm of the folding rate constant (Ruiz-Blanco et al. 2015) |
+
+```{r}
+proj <- pdc_project(indices = "HP", functions = c("DGconf", "DGwat", "DGHBd", "DGpack", "DGfold", "DGscr", "ln(kf)"),
+                    input = "pdb")
+energies <- pdc_calculate(structures, project = proj)
+energies[, -2]
+```
+
+The weights of these functions are fitted to the R engine's own energy
+terms: the energy factors to all-atom force-field energies, the weights of
+`DGfold` and `ln(kf)` to measured folding free energies and folding rates.
+They are listed, with every other constant of the R engine, by
+`pdc_constants()`; each result records the version of the constants it was
+computed with.
+
+```{r}
+k <- pdc_constants()
+k[startsWith(k$constant, "functions/"), c("constant", "value", "unit")]
+```
+
+## Settings
+
+The settings of a project or of `pdc_calculate()` change the definitions of
+the structural descriptors:
+
+```{r}
+pdc_calculate(structures, "wNc(None)_NO_PRT_Ar", settings = list(s_cont = 6))
+```
+
+| Setting | Effect |
+|---|---|
+| `t_cont`, `s_cont` | the contact definition of the contact indices |
+| `percent_area` | the surface threshold of `wSp` |
+| `dHSG` | the distance of the residues whose waters count in `W(F)`, `Gw(F)` and `DGw` |
+
+## Scoring structural models
+
+`DGscr` ranks alternative models of one protein, such as the outputs of a
+structure predictor or the frames of a simulation: compute it for every
+model and keep the lowest.
+
+```{r, eval = FALSE}
+models <- list.files("models_of_my_protein", pattern = "pdb$", full.names = TRUE)
+s <- pdc_calculate(models, project = pdc_project("HP", functions = "DGscr", input = "pdb"), workers = 4)
+s[order(s$DGscr), c("id", "DGscr")]
+```

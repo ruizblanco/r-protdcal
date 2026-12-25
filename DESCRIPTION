@@ -31,11 +31,14 @@ Imports:
     utils,
     yaml
 Suggests:
+    knitr,
     pkgload,
     protdcaljar,
+    rmarkdown,
     testthat (>= 3.0.0),
     withr,
     zip
+VignetteBuilder: knitr
 Config/testthat/edition: 3
 Config/testthat/parallel: true
 SystemRequirements: Java 8 or later, only for the JAR engine

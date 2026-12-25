@@ -67,3 +67,7 @@ tests/testthat/_problems/
 # Rendered R engine tables (docs/tables/render.R)
 /docs/tables/_html/
 
+/vignettes/*.html
+/vignettes/*.R
+/doc/
+/Meta/

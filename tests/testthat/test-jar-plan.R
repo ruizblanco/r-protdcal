@@ -286,6 +286,15 @@ test_that("inherited Java option variables never reach the engine", {
 
 test_that("numbers are written so that they read back exactly", {
   x <- c(0, -1.5, 0.1, 1 / 3, 2 / 3, 1e-300, 123456789.123456789, 5e22, .Machine$double.eps, 100)
-  expect_identical(as.numeric(pdc_number_text(x)), x)
+  txt <- pdc_number_text(x)
+  # 15 significant digits when they read back, otherwise the 17 that identify any double.
+  expect_true(all(txt == sprintf("%.15g", x) | txt == sprintf("%.17g", x)))
   expect_identical(pdc_number_text(c(0.1, 100)), c("0.1", "100"))
+  # Java reads decimal text with correct rounding; R does so only with extended precision
+  # (not where long double is double, as on macOS arm64), where the last bit may differ.
+  if (.Machine$sizeof.longdouble > 8L) {
+    expect_identical(as.numeric(txt), x)
+  } else {
+    expect_equal(as.numeric(txt), x, tolerance = 4 * .Machine$double.eps)
+  }
 })

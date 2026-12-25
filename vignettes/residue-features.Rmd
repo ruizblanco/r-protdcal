@@ -1,0 +1,106 @@
+---
+title: "Residue-level features"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Residue-level features}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+Some tasks describe residues rather than proteins: predicting binding,
+catalytic or post-translationally modified sites, disorder, or the effect of
+a mutation. For these, protdcal returns the value of every index at every
+residue, after the modifier: one row per residue, one column per index.
+
+```{r}
+library(protdcal)
+fasta <- system.file("extdata", "proteins.fasta", package = "protdcal")
+structures <- system.file("extdata", "structures", package = "protdcal")
+```
+
+## Residue values
+
+`residues = TRUE` keeps the residue values behind the descriptors;
+`pdc_residues()` returns them as a table:
+
+```{r}
+x <- pdc_calculate(fasta, c("HP_NO_PRT_N1", "HP_AC2_PRT_N1"), residues = TRUE)
+r <- pdc_residues(x)
+head(r)
+```
+
+The columns `id`, `chain`, `position` (the order in the chain), `number`
+and `icode` (the residue number and insertion code of a PDB file) and
+`residue` identify each residue; the other columns are named
+`INDEX_MODIFIER`. Groups and invariants do not apply: they only aggregate
+these values into protein descriptors. `HP_AC2` is the hydrophobicity
+autocorrelated with the residues at distance 2, so it describes the
+residue's local environment along the chain.
+
+## Every index at every residue
+
+To generate residue features broadly, take every index of the template, the
+smallest aggregation (`PRT`, `N1`), and the modifiers wanted; then join the
+residue tables:
+
+```{r}
+template <- file.path(tempdir(), "sequences.proj")
+pdc_project_template(template, input = "fasta")
+indices <- pdc_project_read(template)$indices
+
+residue_values <- function(proteins, modifier, input = "fasta") {
+  p <- pdc_project(indices = indices, groups = "PRT", invariants = "N1",
+                   modifier = modifier, input = input)
+  pdc_residues(pdc_calculate(proteins, project = p, residues = TRUE))
+}
+keys <- c("id", "chain", "position", "number", "icode", "residue")
+parts <- lapply(c("NO", "AC1", "AC2", "GR1"), function(m) residue_values(fasta, m))
+res <- Reduce(function(a, b) merge(a, b, by = keys, sort = FALSE), parts)
+dim(res)
+names(res)[1:12]
+```
+
+## Residues of structures
+
+For structures, the structural indices add the residue's surface area,
+energies, contacts and backbone angles:
+
+```{r}
+p <- pdc_project(indices = c("HP", "A", "DA", "DGel", "DGLJ", "HBd", "wNc(None)", "wNc(HP)", "lnFD", "Phi", "Psi"),
+                 input = "pdb")
+ubq <- pdc_residues(pdc_calculate(file.path(structures, "1UBQ.pdb"), project = p, residues = TRUE))
+head(ubq[, -(4:5)])
+```
+
+## Adding residue labels
+
+The residue table joins with any residue annotation by protein, chain and
+residue number. A label table usually comes from a database or from an
+alignment; here a small one marks the hydrophobic patch of ubiquitin
+(Leu8, Ile44, Val70), the surface by which it binds most of its partners:
+
+```{r}
+labels <- data.frame(id = "1UBQ.pdb", chain = "A", number = c(8, 44, 70),
+                     site = TRUE)
+train <- merge(ubq, labels, by = c("id", "chain", "number"), all.x = TRUE)
+train$site <- !is.na(train$site)
+table(train$site)
+```
+
+## Things to keep in mind
+
+- `position` counts the residues of a chain in the order of the file;
+  `number` is the residue number of the PDB file, which may start anywhere
+  and have gaps. Join structure annotations by `number`, sequence
+  annotations by `position` (for sequences, `chain` is empty and `number`
+  is `NA`).
+- Modifiers that look along the chain (`AC`, `GR`, `KH`) find fewer
+  neighbours near the ends of a chain: the values of the first and last
+  residues are built from fewer terms.
+- The protein descriptors of a project and its residue values come from the
+  same calculation, so a model can combine both: join the protein table to
+  the residue table by `id`.

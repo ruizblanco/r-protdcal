@@ -1,0 +1,123 @@
+---
+title: "Getting started with protdcal"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with protdcal}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+protdcal turns protein sequences and 3D structures into tables of numerical
+descriptors: one row per protein, one column per descriptor, ready to be
+used as features in machine learning, QSAR or statistical models.
+
+```{r}
+library(protdcal)
+```
+
+## How a descriptor is built
+
+Every descriptor is computed in four steps, and its name, the *tag*
+`INDEX_MODIFIER_GROUP_INVARIANT`, lists them:
+
+1. **Index.** One value per residue: a residue property such as the
+   hydrophobicity `HP` or the molar weight `Mw`, a thermodynamic quantity
+   such as the electrostatic energy `DGel`, or a structural quantity such as
+   the contact number `wNc`.
+2. **Modifier.** Optionally mixes each residue's value with those of its
+   neighbours along the chain: `NO` (none), `AC2` (autocorrelation at
+   distance 2), `GR1`, `KH3`, `IB`, `ES`.
+3. **Group.** The residues the descriptor looks at: the whole protein
+   (`PRT`), the non-polar residues (`NPR`), the residues of helices (`HEX`),
+   the alanines (`ALA`), a range of positions you define, ...
+4. **Invariant.** Turns the values of the group into one number: the sum
+   (`N1`), the mean (`Ar`), the variance (`V`), the maximum (`MX`), the
+   information content in 50 bins (`MI50`), ...
+
+`HP_AC2_NPR_Ar` is therefore the mean, over the non-polar residues, of the
+hydrophobicity autocorrelated at distance 2. `pdc_parse_descriptors()` reads
+a tag the same way:
+
+```{r}
+pdc_parse_descriptors("HP_AC2_NPR_Ar")[, c("index", "modifier", "modifier_parameter", "group", "invariant")]
+```
+
+## Example data
+
+The package ships a small data set, used throughout these articles:
+
+- `proteins.fasta`: 20 sequences of small single-domain proteins (40 to 76
+  residues), the chains of PDB entries with measured folding rates, named by
+  PDB identifier and chain (`1UBQ_A`, ...);
+- `structures/`: five PDB entries of well-studied folding models: ubiquitin
+  (1UBQ), chymotrypsin inhibitor 2 (2CI2), the cold shock protein CspB
+  (1CSP), the α-spectrin SH3 domain (1SHG) and the engrailed homeodomain
+  (1ENH).
+
+```{r}
+fasta <- system.file("extdata", "proteins.fasta", package = "protdcal")
+structures <- system.file("extdata", "structures", package = "protdcal")
+seqs <- pdc_read_fasta(fasta)
+head(nchar(seqs))
+```
+
+## A first calculation
+
+`pdc_calculate()` takes the proteins and the descriptors. Proteins can be a
+named character vector of sequences, FASTA or PDB files, or directories that
+contain them.
+
+```{r}
+pdc_calculate(fasta, c("Mw_NO_PRT_N1", "HP_NO_PRT_Ar", "HP_AC2_NPR_Ar"))[1:5, ]
+```
+
+The same call works for structures. Structural descriptors, such as the
+number of contacts `wNc` or the buried area `DA`, need coordinates:
+
+```{r}
+pdc_calculate(structures, c("HP_NO_PRT_Ar", "wNc(None)_NO_PRT_Ar", "DA_NO_PRT_N1"))
+```
+
+Structures are named by their file. Only the `ATOM` records of the first
+model are read; waters and ligands are ignored.
+
+## Finding the building blocks
+
+`pdc_catalog()` lists the indices, modifiers, groups, invariants and contact
+weights with their meaning; `structure` tells which ones need a structure.
+
+```{r}
+idx <- pdc_catalog("index")
+head(idx[, c("id", "family", "structure", "description")], 12)
+table(idx$family)
+```
+
+## Where to go next
+
+The first use of protdcal in a new project is usually a broad one: compute
+many descriptors, then let the data and the model decide which ones matter.
+The articles below follow that path.
+
+| I want to | Article |
+|---|---|
+| understand and edit a project file, the list of what to compute | [Project files](project-files.html) |
+| compute every protein-level descriptor of a data set | [Protein-level features at scale](protein-features.html) |
+| compute descriptors of each residue, for residue-level models | [Residue-level features](residue-features.html) |
+| use 3D structures: contacts, areas, energies, folding free energy | [Structures and energy functions](structures.html) |
+| compute exactly the selected features for new proteins | [Feature sets for inference](feature-sets.html) |
+| add my own residue scales and regions | [Custom properties and groups](custom-properties-groups.html) |
+
+The formula and meaning of every descriptor are in the descriptor reference
+of the package sources (`docs/tables`). The values of ProtDCal 4 itself can
+be reproduced with the JAR engine, `pdc_engine_jar()`, from the companion
+package protdcaljar; see `?pdc_engine_r` for what distinguishes the two
+engines.
+
+## Citation
+
+`citation("protdcal")` lists the papers to cite: the ProtDCal paper, and
+the papers of the energy functions when you use them.

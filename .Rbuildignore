@@ -11,3 +11,4 @@
 ^environment\.yml$
 ^docs$
 ^LICENSE\.md$
+^use_cases$

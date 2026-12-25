@@ -5,11 +5,11 @@
 On Windows (R 4.4.3, OpenJDK 8 from the Conda environment of `environment.yml`, ProtDCal 4.5), the complete suite (both engines) last reported:
 
 - **29 files, 223 test blocks**
-- **7,356 passing expectations**
+- **7,357 passing expectations**
 - **0 failures, warnings, or skips** (native integration required)
 - With the JAR of the companion package protdcaljar instead of the full distribution (`PROTDCAL_TEST_JAR` unset) the same suite passes; only the test that compares the two layouts is skipped
 - R-only installation (no protdcaljar, no Java on the path, `PROTDCAL_TEST_*` unset): all 223 blocks run, 5,347 expectations pass, 0 failures; the 80 blocks that need ProtDCal and Java (the JAR engine and the comparisons of the R engine with it) are skipped
-- `R CMD check --no-manual`: Status OK (0 errors, 0 warnings, 0 notes); inside the check 7,324 expectations pass and 2 are skipped (the example structures are not part of the built package)
+- `R CMD check --no-manual`, vignettes rebuilt: Status OK (0 errors, 0 warnings, 0 notes); inside the check 7,334 expectations pass and 2 are skipped (they need the structures of the full ProtDCal distribution, which is not part of the built package)
 
 The count is useful as a regression signal, but coverage is also recorded by dimensions and actual engine runs. The semantic tag matrix checks **73,416 combinations**: 21 documented sequence index IDs × 38 groups × 2 documented tag modifiers × 23 invariants × 2 tag orders. Parsing is chunked into assertions to keep diagnostics manageable.
 
