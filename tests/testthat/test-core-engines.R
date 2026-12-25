@@ -31,7 +31,7 @@ test_that("the front end resolves engines and keeps the order of proteins and co
     expect_match(pdc_engine_jar(timeout = 5L)$jar, "protdcaljar/java/ProtDCal.jar$")
   })
   expect_error(pdc_bundled_jar(""), "remotes::install_github\\(\"ruizblanco/protdcaljar\"\\)", class = "protdcal_missing_engine")
-  expect_error(pdc_bundled_jar(""), "pak::pak\\(\"ruizblanco/protdcaljar\"\\)", class = "protdcal_missing_engine")
+  expect_error(pdc_bundled_jar(""), "https://ruizblanco.r-universe.dev", fixed = TRUE, class = "protdcal_missing_engine")
   expect_error(pdc_as_engine(42), "must be", class = "protdcal_invalid_argument")
   expect_s3_class(pdc_as_engine(pdc_engine("ProtDCal.jar")), "pdc_engine_jar")
   expect_output(print(pdc_engine_r()), "constants from r-engine.yml")

@@ -19,7 +19,7 @@ The protdcal package offers two engines behind one function,
 - the **legacy engine** (`pdc_engine_jar()`), the original ProtDCal 4
   program (the Java JAR, versions 4.0 and 4.5, which give identical values),
   run through the package's JAR wrapper. ProtDCal 4.5 is distributed in the
-  companion package protdcaljar (`remotes::install_github("ruizblanco/protdcaljar")`); the
+  companion package protdcaljar (from [R-universe](https://ruizblanco.r-universe.dev), see the README); the
   legacy engine also needs Java.
 
 The R engine is more than a port of the Java code. It was written to be

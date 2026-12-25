@@ -42,5 +42,6 @@ SystemRequirements: Java 8 or later, only for the legacy engine
     (pdc_engine_jar()), which runs ProtDCal 4.5 from the companion package
     'protdcaljar'; the R engine needs neither.
 Remotes: ruizblanco/protdcaljar
+Additional_repositories: https://ruizblanco.r-universe.dev
 URL: https://github.com/ruizblanco/r-protdcal
 BugReports: https://github.com/ruizblanco/r-protdcal/issues

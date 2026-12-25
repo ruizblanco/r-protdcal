@@ -15,26 +15,30 @@ pdc_residues(x)
 
 ## Installation
 
-protdcal installs from GitHub. Choose one of two installations.
+protdcal and its companion package protdcaljar are published on
+[R-universe](https://ruizblanco.r-universe.dev), which builds binary
+packages for Windows, macOS and Linux: `install.packages()` installs them
+as it installs CRAN packages, without Rtools or any other tool. The second
+repository in the commands below supplies the dependencies from CRAN.
+Choose one of two installations.
 
 **R engine only.** The package alone computes every descriptor with the R
 engine. It needs neither Java nor the ProtDCal program, and does not
 install them.
 
 ```r
-install.packages("remotes")
-remotes::install_github("ruizblanco/r-protdcal")
+install.packages("protdcal",
+                 repos = c("https://ruizblanco.r-universe.dev", "https://cloud.r-project.org"))
 ```
 
 **Both engines.** To also reproduce feature sets computed with ProtDCal 4,
-add the legacy engine: install the companion package
+add the legacy engine: the companion package
 [protdcaljar](https://github.com/ruizblanco/protdcaljar), which contains
 ProtDCal 4.5, and Java 8 or later.
 
 ```r
-install.packages("remotes")
-remotes::install_github("ruizblanco/r-protdcal")
-remotes::install_github("ruizblanco/protdcaljar")
+install.packages(c("protdcal", "protdcaljar"),
+                 repos = c("https://ruizblanco.r-universe.dev", "https://cloud.r-project.org"))
 ```
 
 protdcal finds Java on the system path; otherwise give its location with
@@ -43,18 +47,28 @@ the legacy engine: the program, its libraries and the Java version.
 protdcaljar can be added to an R-only installation at any time, and
 removed again; the R engine does not change.
 
+**From GitHub.** The development version installs from the source
+repositories with remotes:
+
+```r
+install.packages("remotes")
+remotes::install_github("ruizblanco/r-protdcal")
+remotes::install_github("ruizblanco/protdcaljar")   # only for the legacy engine
+```
+
 `pak::pak()` takes the same names (`pak::pak("ruizblanco/r-protdcal")`,
 `pak::pak("ruizblanco/protdcaljar")`) on macOS and Linux, and on Windows
 with [Rtools](https://cran.r-project.org/bin/windows/Rtools/) installed.
 Without Rtools, pak refuses on Windows to install packages from GitHub,
-even packages without compiled code such as these two; use remotes.
+even packages without compiled code such as these two; use remotes or
+R-universe.
 
 ### Dependencies
 
 | For | Needs | Comes from |
 |---|---|---|
-| Installing and running, both installations | R 4.1 or later, and the R packages digest, processx, ps and yaml (parallel, stats and utils come with R) | `install_github()` installs the R packages from CRAN; no compiler is needed, since the package has no compiled code |
-| The legacy engine | protdcaljar (ProtDCal 4.5 with the two libraries it loads, CDK and JAMA), and Java 8 or later (a runtime is enough) | protdcaljar from GitHub, as above; Java from the operating system or a distribution such as [Eclipse Temurin](https://adoptium.net) |
+| Installing and running, both installations | R 4.1 or later, and the R packages digest, processx, ps and yaml (parallel, stats and utils come with R) | `install.packages()` from R-universe, or `install_github()`, installs the R packages from CRAN; no compiler is needed, since the package has no compiled code |
+| The legacy engine | protdcaljar (ProtDCal 4.5 with the two libraries it loads, CDK and JAMA), and Java 8 or later (a runtime is enough) | protdcaljar from R-universe or GitHub, as above; Java from the operating system or a distribution such as [Eclipse Temurin](https://adoptium.net) |
 | Parallel workers (`workers = 4`) | nothing more: the workers are R processes on the same machine, started with the parallel package, each loading the installed protdcal | R |
 | The tests | testthat 3 or later, withr, zip; with protdcaljar and Java, also the tests of the legacy engine and the comparisons of the R engine with it | `install.packages()` |
 | Refitting the constants (`data-raw/fitting/`) | pkgload; for the force-field targets, Python 3 with OpenMM and PDBFixer | `install.packages()`; Python packages from conda-forge, as in `environment.yml` |
@@ -67,6 +81,106 @@ and in its own working folder; ps reads the machine's memory, which is
 checked before the legacy engine starts several Java runs at once. Each Java
 run may use up to `memory_mb` (1024 MB by default) of memory; the R engine
 needs no setting.
+
+## Usage
+
+### Descriptors of sequences
+
+A descriptor is named by a tag `INDEX_MODIFIER_GROUP_INVARIANT`: a residue
+index (a property such as the hydrophobicity `HP`, or a structural index
+such as the contact number `wNc`), a modifier that mixes each residue's value
+with its neighbours along the chain (`NO` for none, `AC2` autocorrelation at
+distance 2, ...), the group of residues it is summed over (`PRT` the whole
+protein, `NPR` the non-polar residues, `HEX` the helices, ...) and the
+invariant that turns the group's values into one number (`N1` the sum, `Ar`
+the arithmetic mean, `MI50` the information content with 50 bins, ...).
+
+```r
+library(protdcal)
+seqs <- c(protein1 = "MKTAYIAKQRQISFVKSHFSRQ", protein2 = "ACDEFGHIKLMNPQRSTVWY")
+pdc_calculate(seqs, c("Mw_NO_PRT_N1", "HP_AC2_PRT_Ar", "HP_NO_NPR_MI50"))
+#>         id Mw_NO_PRT_N1 HP_AC2_PRT_Ar HP_NO_NPR_MI50
+#> 1 protein1         2634     -1.383636       2.250000
+#> 2 protein2         2375     -1.117000       3.169925
+```
+
+`x` also takes FASTA files, PDB files or directories holding them
+(`pdc_calculate("proteins.fasta", ...)`). Every row is a protein, every
+column a descriptor; undefined values are `NA`.
+
+### Finding descriptors
+
+`pdc_catalog()` lists the indices, modifiers, groups, invariants and weights
+with their meaning, and which engine calculates each; `pdc_parse_descriptors()`
+splits a tag into its parts and checks it. The descriptor reference in
+`docs/tables/` explains every one of them.
+
+```r
+pdc_catalog("index")
+pdc_parse_descriptors("HP_AC2_NPR_Ar")
+```
+
+### Structures, projects and folding energies
+
+A project combines indices, groups and invariants into a set of
+descriptors, and adds the free-energy functions of ProtDCal for structures:
+`DGfold` (folding free energy), `DGwat`, `DGconf`, `DGpack`, `DGHBd`,
+`DGscr` (score of structural models) and `ln(kf)` (folding rate).
+
+```r
+proj <- pdc_project(indices = c("HP", "Mw", "wNc", "DGel"), modifier = "AC2",
+                    groups = c("PRT", "HEX", "SHT"), invariants = c("N1", "Ar", "MI50"),
+                    functions = c("DGfold", "ln(kf)"), input = "pdb")
+pdc_project_summary(proj)       # 38 descriptors: 36 tags plus 2 functions
+res <- pdc_calculate("structures/", project = proj, workers = 4)
+```
+
+Projects are also files: `pdc_project_template("my.proj", input = "pdb")`
+writes every option; delete or comment out (`#`) the lines not wanted, and
+calculate with `pdc_calculate(x, project = "my.proj")`.
+`pdc_project_write()` and `pdc_project_read()` save and load a project, and
+read the `.proj` files of ProtDCal 4. With `workers`, proteins are
+calculated in parallel R processes.
+
+### Residue values
+
+```r
+x <- pdc_calculate(seqs, "HP_AC2_PRT_N1", residues = TRUE)
+pdc_residues(x)                 # one row per residue: id, chain, position, residue, HP_AC2
+```
+
+### Custom properties and groups
+
+Any residue scale can be used as an index, and any range of positions as a
+group:
+
+```r
+kd <- list(KD = c(A = 1.8, R = -4.5, N = -3.5, D = -3.5, C = 2.5, Q = -3.5, E = -3.5,
+                  G = -0.4, H = -3.2, I = 4.5, L = 3.8, K = -3.9, M = 1.9, F = 2.8,
+                  P = -1.6, S = -0.8, T = -0.7, W = -0.9, Y = -1.3, V = 4.2))
+pdc_calculate(seqs, "KD_AC1_PRT_Ar", properties = kd)
+pdc_calculate(seqs, "HP_NO_seg1_N1", groups = list(seg1 = c(1, 10)))
+```
+
+Property files (also ProtDCal's `PropertyIndices.idx`) are read with
+`pdc_read_properties()`, or passed by path in `properties`.
+
+### Feature sets for new proteins
+
+For a model, select the informative columns on the training proteins, freeze
+them, and calculate exactly the same columns for new proteins:
+
+```r
+train <- pdc_calculate(seqs, project = pdc_project(c("HP", "Mw"), invariants = c("N1", "Ar", "V")),
+                       drop_trivial = TRUE)
+features <- pdc_freeze(train)
+pdc_calculate(c(protein3 = "MSTNPKPQRKTKRNTNRRPQDVKFPGG"), features)
+```
+
+A feature set records its engine, custom properties, groups, settings and
+the version of the constants file; it refuses to calculate with anything
+that would give other values. Every result records the same information in
+`attr(result, "engine")`.
 
 ## Two engines, one interface
 
@@ -170,6 +284,36 @@ details and the current baseline.
 and `plain` numeric styles, exact ordered schema checks and raw-token
 preservation; it keeps `-9999` by default, and optional conversion to `NA`
 retains a sentinel mask.
+
+## Citation
+
+`citation("protdcal")` gives these references, also in BibTeX. To cite
+protdcal in publications, cite the ProtDCal paper:
+
+- Ruiz-Blanco, Y.B., Paz, W., Green, J. and Marrero-Ponce, Y. (2015)
+  ProtDCal: A program to compute general-purpose-numerical descriptors for
+  sequences and 3D-structures of proteins. *BMC Bioinformatics*, 16, 162.
+  [doi:10.1186/s12859-015-0586-0](https://doi.org/10.1186/s12859-015-0586-0)
+
+When using the thermodynamic indices or the project functions, cite also
+the models they implement:
+
+- Ruiz-Blanco, Y.B., Marrero-Ponce, Y., Paz, W., García, Y. and Salgado, J.
+  (2013) Global stability of protein folding from an empirical free energy
+  function. *Journal of Theoretical Biology*, 321, 44-53.
+  [doi:10.1016/j.jtbi.2012.12.023](https://doi.org/10.1016/j.jtbi.2012.12.023)
+  (`DGconf`, `DGfold`, `DGwat`, `DGpack`)
+- Ruiz-Blanco, Y.B., Marrero-Ponce, Y., García, Y., Puris, A., Bello, R.,
+  Green, J. and Sotomayor-Torres, C.M. (2014) A physics-based scoring
+  function for protein structural decoys: Dynamic testing on targets of
+  CASP-ROLL. *Chemical Physics Letters*, 610-611, 135-140.
+  [doi:10.1016/j.cplett.2014.07.014](https://doi.org/10.1016/j.cplett.2014.07.014)
+  (`DGscr`)
+- Ruiz-Blanco, Y.B., Marrero-Ponce, Y., Prieto, P.J., Salgado, J.,
+  García, Y. and Sotomayor-Torres, C.M. (2015) A Hooke's law-based approach
+  to protein folding rate. *Journal of Theoretical Biology*, 364, 407-417.
+  [doi:10.1016/j.jtbi.2014.09.002](https://doi.org/10.1016/j.jtbi.2014.09.002)
+  (`ln(kf)`)
 
 ## License
 
