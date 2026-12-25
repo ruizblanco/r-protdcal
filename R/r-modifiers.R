@@ -1,6 +1,6 @@
 # Modification operators ("Windex"). Each takes a residue x column matrix and
 # returns a matrix of the same shape. Formulas are documented in
-# docs/tables/sm10-modifiers.Rmd. An operator that cannot be applied to a
+# vignettes/articles/sm10-modifiers.Rmd. An operator that cannot be applied to a
 # residue (no vicinity, too short a chain, a zero denominator) returns the
 # residue's unmodified value. Modifiers act on each chain separately: N is
 # the length of the chain, and residues of different chains are never

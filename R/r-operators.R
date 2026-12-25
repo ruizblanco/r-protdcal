@@ -1,7 +1,7 @@
 # Aggregation operators ("invariants"). pdc_aggregate() takes the values of
 # one group (rows, in visiting order) for several columns and returns one row
 # per requested invariant; undefined results are NA. Formulas are documented
-# in docs/tables/sm06-invariants.Rmd.
+# in vignettes/articles/sm06-norms.Rmd.
 
 pdc_signed_cbrt <- function(x) sign(x) * abs(x)^(1 / 3)
 

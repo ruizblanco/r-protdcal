@@ -1,11 +1,6 @@
 ---
 title: "Groups of residues"
 subtitle: "Table SM-11: property, residue-type, structural and custom groups"
-output:
-  html_document:
-    css: tables.css
-    toc: true
-    mathjax: default
 ---
 
 ```{r setup, include = FALSE}

@@ -18,9 +18,10 @@ dependencies:
   - r-jsonlite
   - r-cli
   - r-covr
-  # Rendering docs/tables
+  # Vignettes and the package website
   - r-rmarkdown
   - r-knitr
+  - r-pkgdown
   - pandoc
   # The JAR engine (ProtDCal 4.5 from protdcaljar)
   - openjdk=8

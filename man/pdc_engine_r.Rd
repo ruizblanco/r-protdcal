@@ -48,7 +48,8 @@ a kurtosis that depends on the order of the residues, or accessible areas
 that depend on where the structure lies in space), the R engine computes the
 documented or physically consistent quantity. Values can therefore differ
 from those of the JAR engine for some descriptors; the descriptor
-reference of the package sources (\file{docs/tables}) explains each
+reference of the package website
+(\url{https://ruizblanco.github.io/r-protdcal/articles/descriptors.html}) explains each
 definition and lists these differences. Undefined values are \code{NA}.
 
 \strong{Constants.} Every fixed constant of the R engine (atomic radii,
@@ -101,9 +102,9 @@ and glutamate values are exchanged in seven properties (\code{IP},
 \code{DGel} uses \code{ECI}), and \code{Pt} matches none of the turn scales
 of its cited source; corrected values can be supplied as custom
 \code{properties}. The JAR prints a calculated result of exactly -9999 in
-the same way as an undefined value; both become \code{NA}. The page
-\file{docs/tables/jar-engine.Rmd} of the source repository lists these and
-all other known differences.
+the same way as an undefined value; both become \code{NA}. The JAR engine page of the package website
+(\url{https://ruizblanco.github.io/r-protdcal/articles/jar-engine.html}) lists these and all other known
+differences.
 
 Engines are plugins of \code{pdc_calculate()}: an engine is an object with
 methods for four internal generics (prepare, run a chunk, number of chunks,

@@ -144,7 +144,8 @@ table of ProtDCal 4.5: unmodified values, one column \code{INDEX_NO} per
 index.
 
 \strong{Relation to ProtDCal 4.} The definitions are those documented in the
-descriptor reference of the package sources (\file{docs/tables}), which also
+descriptor reference of the package website
+(\url{https://ruizblanco.github.io/r-protdcal/articles/descriptors.html}), which also
 lists where the original program computes something else: for example the
 exchanged GLN/GLU values of several property scales, the skewness and
 kurtosis, the doubled residues of chains not named A, and the accessible

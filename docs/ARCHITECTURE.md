@@ -79,7 +79,7 @@ is raised in the calling process with its classes and fields.
 
 1. **A result says which engine made it.** The same tag can have different
    values in the two engines (the JAR engine's deviations are listed on the
-   [JAR engine page](tables/jar-engine.Rmd)). `pdc_calculate()` attaches
+   [JAR engine page](../vignettes/articles/jar-engine.Rmd)). `pdc_calculate()` attaches
    `attr(, "engine")`; a frozen feature set records the engine's identity,
    and its replay is refused before any calculation with another engine or
    identity, with a warning when the package version differs.

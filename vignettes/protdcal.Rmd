@@ -111,8 +111,8 @@ The articles below follow that path.
 | compute exactly the selected features for new proteins | [Feature sets for inference](feature-sets.html) |
 | add my own residue scales and regions | [Custom properties and groups](custom-properties-groups.html) |
 
-The formula and meaning of every descriptor are in the descriptor reference
-of the package sources (`docs/tables`). The values of ProtDCal 4 itself can
+The formula and meaning of every descriptor are in the
+[descriptor reference](https://ruizblanco.github.io/r-protdcal/articles/descriptors.html) of the package website. The values of ProtDCal 4 itself can
 be reproduced with the JAR engine, `pdc_engine_jar()`, from the companion
 package protdcaljar; see `?pdc_engine_r` for what distinguishes the two
 engines.

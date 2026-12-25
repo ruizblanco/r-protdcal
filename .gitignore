@@ -64,10 +64,10 @@ desktop.ini
 # Failure reports of testthat
 tests/testthat/_problems/
 
-# Rendered R engine tables (docs/tables/render.R)
-/docs/tables/_html/
-
 /vignettes/*.html
 /vignettes/*.R
 /doc/
 /Meta/
+
+# Package website (pkgdown, _pkgdown.yml)
+/_site/

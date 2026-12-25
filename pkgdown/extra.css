@@ -1,5 +1,4 @@
-/* Styles of the descriptor reference (docs/tables). */
-body { max-width: 1100px; }
+/* Styles of the descriptor reference (vignettes/articles). */
 table { font-size: 0.92em; }
 td, th { padding: 2px 8px; }
 
@@ -12,7 +11,7 @@ td, th { padding: 2px 8px; }
 }
 
 /* Composite descriptors: the value changes when a parameter of a base
-   descriptor changes (docs/tables/composites.Rmd). */
+   descriptor changes (vignettes/articles/composites.Rmd). */
 .dependency {
   border-left: 5px solid #7b4fa0;
   background: #f5f0fa;

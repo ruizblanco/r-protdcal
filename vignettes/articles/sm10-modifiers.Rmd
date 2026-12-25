@@ -1,11 +1,6 @@
 ---
 title: "Modifiers"
 subtitle: "Table SM-10: modification operators (Windex) AC, GR, KH, IB, ES"
-output:
-  html_document:
-    css: tables.css
-    toc: true
-    mathjax: default
 ---
 
 ```{r setup, include = FALSE}

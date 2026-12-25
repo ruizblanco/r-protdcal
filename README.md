@@ -71,7 +71,7 @@ R-universe.
 | The JAR engine | protdcaljar (ProtDCal 4.5 with the two libraries it loads, CDK and JAMA), and Java 8 or later (a runtime is enough) | protdcaljar from R-universe or GitHub, as above; Java from the operating system or a distribution such as [Eclipse Temurin](https://adoptium.net) |
 | Parallel workers (`workers = 4`) | nothing more: the workers are R processes on the same machine, started with the parallel package, each loading the installed protdcal | R |
 | The tests | testthat 3 or later, withr, zip; with protdcaljar and Java, also the tests of the JAR engine and the comparisons of the R engine with it | `install.packages()` |
-| Building the vignettes; rendering `docs/tables` | rmarkdown, knitr, and pandoc; pkgload for `docs/tables` | `install.packages()`; pandoc comes with RStudio or from [pandoc.org](https://pandoc.org) |
+| Building the vignettes and the website | rmarkdown, knitr, and pandoc; pkgdown and pkgload for the website | `install.packages()`; pandoc comes with RStudio or from [pandoc.org](https://pandoc.org) |
 
 What the R packages do: digest computes the SHA-256 fingerprints that every
 result records (the R engine's constants file; the JAR, its libraries and
@@ -83,7 +83,7 @@ needs no setting.
 
 ## Usage
 
-The [use cases](use_cases/README.md) develop each of these tasks on the
+The [use cases](https://ruizblanco.github.io/r-protdcal/articles/protdcal.html) develop each of these tasks on the
 example data of the package (`system.file("extdata", package = "protdcal")`).
 
 ### Descriptors of sequences
@@ -114,8 +114,9 @@ column a descriptor; undefined values are `NA`.
 
 `pdc_catalog()` lists the indices, modifiers, groups, invariants and weights
 with their meaning, and which engine calculates each; `pdc_parse_descriptors()`
-splits a tag into its parts and checks it. The descriptor reference in
-`docs/tables/` explains every one of them.
+splits a tag into its parts and checks it. The
+[descriptor reference](https://ruizblanco.github.io/r-protdcal/articles/descriptors.html) explains every one of
+them.
 
 ```r
 pdc_catalog("index")
@@ -217,21 +218,26 @@ read, written and converted to `.idl` with `pdc_project_read()`,
 
 ## Documentation
 
-- [Use cases](use_cases/README.md): worked examples, one vignette each, on
-  the example data of the package: getting started, project files,
-  protein-level features at scale, residue-level features, structures and
-  energy functions, feature sets for inference, custom properties and
-  groups. With the package installed from R-universe:
-  `browseVignettes("protdcal")`.
-- `?pdc_calculate`, `?pdc_project`, `?pdc_freeze`, `?pdc_engine_r`: the functions.
-- `docs/tables/`: the descriptor reference, one page per table of the
-  ProtDCal supporting information, with the formula and meaning of every
-  descriptor and advice for building feature sets. Start at
-  `docs/tables/index.Rmd`; `docs/tables/jar-engine.Rmd` lists what changes when
-  moving from ProtDCal 4. Render with `Rscript docs/tables/render.R`.
+The [package website](https://ruizblanco.github.io/r-protdcal/) holds the documentation:
+
+- **Use cases**: worked examples, one vignette each, on the example data of
+  the package: getting started, project files, protein-level features at
+  scale, residue-level features, structures and energy functions, feature
+  sets for inference, custom properties and groups. In R, with the package
+  installed from R-universe: `browseVignettes("protdcal")`; their sources
+  are indexed in [use_cases](https://github.com/ruizblanco/r-protdcal/blob/main/use_cases/README.md).
+- **Descriptor reference**: one page per table of the ProtDCal supporting
+  information, with the formula and meaning of every descriptor and advice
+  for building feature sets ([overview](https://ruizblanco.github.io/r-protdcal/articles/descriptors.html)). The
+  [JAR engine page](https://ruizblanco.github.io/r-protdcal/articles/jar-engine.html) lists where ProtDCal 4
+  computes something else. Sources: `vignettes/articles/`.
+- **Reference**: the help pages (`?pdc_calculate`, `?pdc_project`,
+  `?pdc_freeze`, `?pdc_engine_r`).
 - For maintainers: `docs/ARCHITECTURE.md`, the two-engine layout;
   `docs/TESTING.md`, the test suite; `docs/NATIVE_CONTRACT.md`, the
   observed behaviour of the ProtDCal JAR that the JAR wrapper relies on.
+  The website is built with pkgdown (`_pkgdown.yml`) and published from
+  `main` by `.github/workflows/pkgdown.yaml`.
 
 ## JAR engine and wrapper
 

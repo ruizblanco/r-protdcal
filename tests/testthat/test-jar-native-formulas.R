@@ -1,6 +1,6 @@
 # Engine results against the published definitions (SI Tables SM-4, SM-6 to
 # SM-11). Each test states where the engine agrees with the paper and where it
-# does not; differences are listed in docs/tables/jar-engine.Rmd under the ID given.
+# does not; differences are listed in vignettes/articles/jar-engine.Rmd under the ID given.
 
 si_residues <- strsplit("ARNDCQEGHILKMFPSTWYV", "")[[1L]]
 # Table SM-4, read from the article supplement, rows ALA ... VAL as printed there.

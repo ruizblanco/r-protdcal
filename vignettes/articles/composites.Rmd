@@ -1,11 +1,6 @@
 ---
 title: "Composite descriptors"
 subtitle: "Descriptors built from other descriptors, and the parameters they depend on"
-output:
-  html_document:
-    css: tables.css
-    toc: true
-    mathjax: default
 ---
 
 ```{r setup, include = FALSE}
@@ -53,7 +48,7 @@ parameter therefore requires estimating the unfolded areas again; otherwise
 a folded residue could exceed its unfolded area. Everything that uses the
 unfolded areas below inherits the surface parameters through them.
 
-## Composite descriptors
+## Composites of the R engine
 
 ```{r composites}
 # Base descriptors and parameters of each composite descriptor of the R

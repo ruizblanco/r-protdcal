@@ -1,11 +1,6 @@
 ---
 title: "The JAR engine"
 subtitle: "ProtDCal 4.5 in the package: when to use it, and where its values differ"
-output:
-  html_document:
-    css: tables.css
-    toc: true
-    mathjax: default
 ---
 
 ```{r setup, include = FALSE}
@@ -29,7 +24,8 @@ structures, and computes the documented quantity where ProtDCal 4 does not
 (the tables below).
 
 **Installing and calling it.** Install the companion package protdcaljar,
-which contains ProtDCal 4.5 (see the README), and Java 8 or later. Then:
+which contains ProtDCal 4.5 ([installation](../index.html#installation)),
+and Java 8 or later. Then:
 
 ```r
 jar <- pdc_engine_jar()          # the JAR of protdcaljar; or pdc_engine_jar("path/to/ProtDCal.jar")

@@ -2,7 +2,7 @@
 
 **Scope.** Observed behavior of the ProtDCal 4.5 JAR (SHA-256 `ac3bb20911deeb4cce6b57026300e516cd4bed1e7526ed831a568c4e188e6a3c`), characterized first on ProtDCal 4.0 (SHA-256 `3a3fb574a34b646ac8f054c3403fa95aa7a75f6bcb00f8d63e3264d0e0c65446`) and re-run in full on 4.5 (section 13), on Windows, OpenJDK 8, running **sequence-only FASTA** fixtures in `.proj` and `.idl` modes. Nothing here is a guarantee about other builds, platforms, structure (PDB) input, or scientific correctness. Statements in sections 1-5 are pinned by assertions in [tests/testthat/test-jar-native-contract.R](../tests/testthat/test-jar-native-contract.R) and those in sections 7-8 by [tests/testthat/test-jar-native-parameters.R](../tests/testthat/test-jar-native-parameters.R), except where marked untested or unknown; both files refuse to run (or are skipped if native integration is not *required*) when the JAR fingerprint differs. Re-characterize after any engine change.
 
-The internal plan and workspace (section 11) enforce the input side of this contract. The wrapper's runner, which the JAR engine of `pdc_calculate()` uses for each chunk, checks the output (section 12). Differences from the paper, the help and the R engine are collected in [tables/jar-engine.Rmd](tables/jar-engine.Rmd).
+The internal plan and workspace (section 11) enforce the input side of this contract. The wrapper's runner, which the JAR engine of `pdc_calculate()` uses for each chunk, checks the output (section 12). Differences from the paper, the help and the R engine are collected in [tables/jar-engine.Rmd](../vignettes/articles/jar-engine.Rmd).
 
 ## 1. How the engine is invoked
 
@@ -187,7 +187,7 @@ New engine facts:
 - **In both cases the table keeps a clean beginning.** Rows are written one at a time, so the table alone looks valid.
 - **JVM that cannot start:** nonzero status, no output files.
 - **A successful run** writes exactly `<name>.log` (0 bytes) and `<name>_Prot.txt` (4.5: and `<name>_AA.txt`, section 13), nothing on stderr, and on stdout the configuration line, `N proteins will be processed....` and the banner. The table ends with `\r\n`.
-- Custom property names starting with a lowercase `w` abort IDL runs, and `-9999` as a property value is left out of the sums ([JAR engine page](tables/jar-engine.Rmd)). The plan refuses both.
+- Custom property names starting with a lowercase `w` abort IDL runs, and `-9999` as a property value is left out of the sums ([JAR engine page](../vignettes/articles/jar-engine.Rmd)). The plan refuses both.
 - A calculated result of exactly -9999 cannot be told from an undefined value.
 
 Checks, in order; the first failure raises an error that carries the raw run and never a table:
@@ -205,7 +205,7 @@ A verified table that contains `K` columns is returned unchanged with one warnin
 
 The package's characterized JAR is ProtDCal 4.5. Its libraries, `parameter.cfg`, `PropertyIndices.idx`, `groups.gdm`, help pages and example projects are byte-identical to those of 4.0; 18 of its 399 classes differ (the command-line runner, tasks, workers, output writers, `BasicProperties`, `IndexTools`, some GUI classes). Release notes: the residue output can now be obtained from the command line; "small updates to improve the performance".
 
-**Same numbers.** Every test of sections 1-12 passes unchanged on 4.5. On 8 sequences (every sequence index, modifier, group and invariant) and 6 structures (every structure index and weight), 4.0 and 4.5 give identical values, bit for bit, and identical residue tables; the differences listed on the [JAR engine page](tables/jar-engine.Rmd) are all still present.
+**Same numbers.** Every test of sections 1-12 passes unchanged on 4.5. On 8 sequences (every sequence index, modifier, group and invariant) and 6 structures (every structure index and weight), 4.0 and 4.5 give identical values, bit for bit, and identical residue tables; the differences listed on the [JAR engine page](../vignettes/articles/jar-engine.Rmd) are all still present.
 
 **Speed.** No measurable change: 60 sequences x 900 descriptors 25.0-27.0 s (4.0) and 28.7-30.3 s (4.5); six structures 5.8-6.0 s in both.
 

@@ -1,11 +1,6 @@
 ---
 title: "Invariants: information content"
 subtitle: "Table SM-9: aggregation operators MI, TI, SI"
-output:
-  html_document:
-    css: tables.css
-    toc: true
-    mathjax: default
 ---
 
 ```{r setup, include = FALSE}

@@ -1,10 +1,6 @@
 ---
 title: "ProtDCal descriptors in R"
 subtitle: "Reference of the descriptors computed by the R engine of the protdcal package"
-output:
-  html_document:
-    css: tables.css
-    mathjax: default
 ---
 
 ```{r setup, include = FALSE}
@@ -123,8 +119,8 @@ A composite descriptor, built from other descriptors: its value changes when
 a parameter of a base descriptor changes ([composite descriptors](composites.html)).
 :::
 
-Values shown in the tables are computed by the package when the pages are
-rendered (`Rscript docs/tables/render.R`, output in `docs/tables/_html`).
+Values shown in the tables are computed by the R engine of the package when
+the pages are built.
 
 ## Pages
 

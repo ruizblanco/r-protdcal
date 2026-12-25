@@ -1,11 +1,6 @@
 ---
 title: "Project functions: free-energy and folding-rate models"
 subtitle: "Table SM-5: DGpack, DGwat, DGconf, DGscr, DGfold, DGHBd, ln(kf)"
-output:
-  html_document:
-    css: tables.css
-    toc: true
-    mathjax: default
 ---
 
 ```{r setup, include = FALSE}

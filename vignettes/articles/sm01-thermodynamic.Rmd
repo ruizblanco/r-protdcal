@@ -1,11 +1,6 @@
 ---
 title: "Thermodynamic indices of structures"
 subtitle: "Table SM-1: free-energy contributions of the residues of a folded protein"
-output:
-  html_document:
-    css: tables.css
-    toc: true
-    mathjax: default
 ---
 
 ```{r setup, include = FALSE}

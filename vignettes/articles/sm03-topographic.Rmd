@@ -1,11 +1,6 @@
 ---
 title: "Topographic indices of structures"
 subtitle: "Table SM-3: accessible areas, contacts, compactness and backbone torsions"
-output:
-  html_document:
-    css: tables.css
-    toc: true
-    mathjax: default
 ---
 
 ```{r setup, include = FALSE}

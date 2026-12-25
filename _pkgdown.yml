@@ -1,0 +1,109 @@
+url: https://ruizblanco.github.io/r-protdcal/
+
+destination: _site
+
+template:
+  bootstrap: 5
+  math-rendering: mathjax
+
+navbar:
+  structure:
+    left: [intro, reference, usecases, descriptors, jar]
+    right: [search, github]
+  components:
+    usecases:
+      text: Use cases
+      menu:
+      - text: Project files
+        href: articles/project-files.html
+      - text: Protein-level features at scale
+        href: articles/protein-features.html
+      - text: Residue-level features
+        href: articles/residue-features.html
+      - text: Structures and energy functions
+        href: articles/structures.html
+      - text: Feature sets for inference
+        href: articles/feature-sets.html
+      - text: Custom properties and groups
+        href: articles/custom-properties-groups.html
+    descriptors:
+      text: Descriptors
+      menu:
+      - text: Overview
+        href: articles/descriptors.html
+      - text: -------
+      - text: "Indices"
+      - text: Thermodynamic indices of structures (SM-1)
+        href: articles/sm01-thermodynamic.html
+      - text: Thermodynamic indices of sequences (SM-2)
+        href: articles/sm02-sequence-thermodynamic.html
+      - text: Topographic indices of structures (SM-3)
+        href: articles/sm03-topographic.html
+      - text: Residue properties (SM-4)
+        href: articles/sm04-residue-properties.html
+      - text: Project functions (SM-5)
+        href: articles/sm05-functions.html
+      - text: -------
+      - text: "Invariants, modifiers, groups"
+      - text: Norms (SM-6)
+        href: articles/sm06-norms.html
+      - text: Means (SM-7)
+        href: articles/sm07-means.html
+      - text: Statistics (SM-8)
+        href: articles/sm08-statistical-invariants.html
+      - text: Information content (SM-9)
+        href: articles/sm09-information.html
+      - text: Modifiers (SM-10)
+        href: articles/sm10-modifiers.html
+      - text: Groups of residues (SM-11)
+        href: articles/sm11-groups.html
+      - text: -------
+      - text: Composite descriptors
+        href: articles/composites.html
+    jar:
+      text: JAR engine
+      href: articles/jar-engine.html
+
+articles:
+- title: Use cases
+  navbar: ~
+  contents:
+  - project-files
+  - protein-features
+  - residue-features
+  - structures
+  - feature-sets
+  - custom-properties-groups
+- title: Descriptor reference
+  contents:
+  - articles/descriptors
+  - articles/sm01-thermodynamic
+  - articles/sm02-sequence-thermodynamic
+  - articles/sm03-topographic
+  - articles/sm04-residue-properties
+  - articles/sm05-functions
+  - articles/sm06-norms
+  - articles/sm07-means
+  - articles/sm08-statistical-invariants
+  - articles/sm09-information
+  - articles/sm10-modifiers
+  - articles/sm11-groups
+  - articles/composites
+- title: Engines
+  contents:
+  - articles/jar-engine
+
+reference:
+- title: Calculating descriptors
+  contents:
+  - pdc_calculate
+  - pdc_engine_r
+  - pdc_freeze
+  - pdc_trivial_columns
+- title: Projects, properties and groups
+  contents:
+  - pdc_project
+  - pdc_read_properties
+- title: Index of functions
+  contents:
+  - protdcal-api

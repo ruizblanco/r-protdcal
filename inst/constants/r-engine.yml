@@ -20,7 +20,7 @@
 #           "SI" the supporting information of the ProtDCal article
 #           (Ruiz-Blanco et al. 2015), "ProtDCal" its program (the JAR
 #           engine). D numbers are the reference keys of the differences
-#           from ProtDCal 4 (docs/tables/jar-engine.Rmd).
+#           from ProtDCal 4 (vignettes/articles/jar-engine.Rmd).
 #
 # Composite descriptors (DGw, DGs, DA, DAnp, the surface groups, DGwat,
 # DGpack, DGscr, DGfold, ln(kf), ...) are built from other descriptors: their
@@ -30,7 +30,7 @@
 # dgfold_w1-w3, lnkf), or all in one fit. The unfolded areas are estimated
 # with the surface constants: estimate them again after a change of the
 # radii, probe or tessellation. The dependencies are
-# listed in docs/tables/composites.Rmd.
+# listed in vignettes/articles/composites.Rmd.
 #
 # The residue property scales (HP, ECI, ...) used as weights and in some
 # indices are data, not fitted constants: they stay in R/core-data.R.

@@ -1,11 +1,6 @@
 ---
 title: "Invariants: norms"
 subtitle: "Table SM-6: aggregation operators N1, N2, N3"
-output:
-  html_document:
-    css: tables.css
-    toc: true
-    mathjax: default
 ---
 
 ```{r setup, include = FALSE}

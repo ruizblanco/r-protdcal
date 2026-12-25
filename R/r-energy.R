@@ -1,4 +1,4 @@
-# Energy and hydrogen-bond indices of structures (docs/tables/sm01-thermodynamic.Rmd).
+# Energy and hydrogen-bond indices of structures (vignettes/articles/sm01-thermodynamic.Rmd).
 # Every fixed constant is read from the constants file
 # (inst/constants/r-engine.yml, R/r-constants.R), which gives its source:
 # ktor, kel (DGel = -kel / (2 <r^2>) sum_j q_i q_j r_i r_j / r_ij, <r^2> the

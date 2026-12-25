@@ -1,7 +1,7 @@
-# Shared setup of the R engine tables (docs/tables/*.Rmd). The documents are
-# knitted with docs/tables as the working directory; values are read from the
-# package source two levels up, so the tables always show what the R engine
-# computes.
+# Shared setup of the descriptor reference (vignettes/articles/*.Rmd, pages of
+# the package website only). The documents are knitted with vignettes/articles
+# as the working directory; values are computed from the package source two
+# levels up, so the tables always show what the R engine computes.
 
 pkgload::load_all(normalizePath(file.path("..", "..")), quiet = TRUE, export_all = TRUE)
 knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE, comment = "")

@@ -1,4 +1,4 @@
-# Contact indices of structures (docs/tables/sm03-topographic.Rmd).
+# Contact indices of structures (vignettes/articles/sm03-topographic.Rmd).
 # Residues i and j are in contact when their topological distance d_ij is at
 # least t_cont and their C-alpha atoms are at most s_cont apart, also when
 # they belong to different chains. The weight of a pair is the product

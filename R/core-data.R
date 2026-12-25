@@ -8,7 +8,7 @@ pdc_aa3 <- c("ALA", "ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "GLY", "HIS", "ILE
 # Built-in property indices, with the values of GLN and GLU in IP, Pa, Pb,
 # Z1-Z3 and ECI in their right place, and Pt from Levitt's scale LEVM780103
 # (the JAR has the GLN/GLU values exchanged, and a Pt column of unknown
-# source; docs/tables/jar-engine.Rmd).
+# source; vignettes/articles/jar-engine.Rmd).
 pdc_residue_properties <- list(
   "Mw" = c(71, 156, 114, 115, 103, 128, 129, 57, 137, 113,
       113, 128, 131, 147, 97, 87, 101, 186, 163, 99),

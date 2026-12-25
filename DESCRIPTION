@@ -46,5 +46,5 @@ SystemRequirements: Java 8 or later, only for the JAR engine
     'protdcaljar'; the R engine needs neither.
 Remotes: ruizblanco/protdcaljar
 Additional_repositories: https://ruizblanco.r-universe.dev
-URL: https://github.com/ruizblanco/r-protdcal
+URL: https://ruizblanco.github.io/r-protdcal/, https://github.com/ruizblanco/r-protdcal
 BugReports: https://github.com/ruizblanco/r-protdcal/issues

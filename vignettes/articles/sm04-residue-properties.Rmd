@@ -1,11 +1,6 @@
 ---
 title: "Residue properties"
 subtitle: "Table SM-4: structural and physico-chemical amino acid properties"
-output:
-  html_document:
-    css: tables.css
-    toc: true
-    mathjax: default
 ---
 
 ```{r setup, include = FALSE}

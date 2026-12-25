@@ -12,3 +12,8 @@
 ^docs$
 ^LICENSE\.md$
 ^use_cases$
+^_pkgdown\.yml$
+^_site$
+^pkgdown$
+^\.github$
+^vignettes/articles$

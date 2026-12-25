@@ -1,11 +1,6 @@
 ---
 title: "Invariants: statistics"
 subtitle: "Table SM-8: variance, skewness, kurtosis, percentiles and range"
-output:
-  html_document:
-    css: tables.css
-    toc: true
-    mathjax: default
 ---
 
 ```{r setup, include = FALSE}

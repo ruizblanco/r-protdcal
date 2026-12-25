@@ -1,11 +1,6 @@
 ---
 title: "Invariants: means"
 subtitle: "Table SM-7: aggregation operators Ar, P2, P3, G, M"
-output:
-  html_document:
-    css: tables.css
-    toc: true
-    mathjax: default
 ---
 
 ```{r setup, include = FALSE}

@@ -1,11 +1,6 @@
 ---
 title: "Thermodynamic indices of sequences"
 subtitle: "Table SM-2: water and hydrophobic terms of the residues of an unfolded chain"
-output:
-  html_document:
-    css: tables.css
-    toc: true
-    mathjax: default
 ---
 
 ```{r setup, include = FALSE}
