@@ -1,0 +1,29 @@
+pandoc: 3.8.3
+pkgdown: 2.2.1
+pkgdown_sha: ~
+articles:
+  articles/composites: composites.html
+  custom-properties-groups: custom-properties-groups.html
+  articles/descriptors: descriptors.html
+  feature-sets: feature-sets.html
+  articles/jar-engine: jar-engine.html
+  project-files: project-files.html
+  protdcal: protdcal.html
+  protein-features: protein-features.html
+  residue-features: residue-features.html
+  articles/sm01-thermodynamic: sm01-thermodynamic.html
+  articles/sm02-sequence-thermodynamic: sm02-sequence-thermodynamic.html
+  articles/sm03-topographic: sm03-topographic.html
+  articles/sm04-residue-properties: sm04-residue-properties.html
+  articles/sm05-functions: sm05-functions.html
+  articles/sm06-norms: sm06-norms.html
+  articles/sm07-means: sm07-means.html
+  articles/sm08-statistical-invariants: sm08-statistical-invariants.html
+  articles/sm09-information: sm09-information.html
+  articles/sm10-modifiers: sm10-modifiers.html
+  articles/sm11-groups: sm11-groups.html
+  structures: structures.html
+last_built: 2026-12-25T20:42Z
+urls:
+  reference: https://ruizblanco.github.io/r-protdcal/reference
+  article: https://ruizblanco.github.io/r-protdcal/articles
