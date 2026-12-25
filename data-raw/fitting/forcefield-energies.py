@@ -28,8 +28,10 @@ check-structures.R:
      defines); Lennard-Jones is the nonbonded energy with every charge set to
      zero, Coulomb the rest.
 
-Run from the package root with the Python of the development environment:
-  python data-raw/fitting/forcefield-energies.py [processes] [entry ...]
+Run from the package root in the development environment, activated (numpy
+needs the environment's libraries on the path; a bare call of its python.exe
+crashes in LAPACK):
+  conda run -n protdcal-dev python data-raw/fitting/forcefield-energies.py [processes] [file ...]
 Without entries, every chain of a row with fit = TRUE in CD-2 to CD-5 is
 calculated. Writes data-raw/fitting/structures/forcefield-energies.csv
 (kJ/mol), resuming from the rows already there.
@@ -41,6 +43,10 @@ import multiprocessing
 import os
 import sys
 import tempfile
+
+# Every OpenMM calculation on the CPU, PDBFixer's placement of missing atoms
+# included, so that the values do not depend on the machine's GPU.
+os.environ["OPENMM_DEFAULT_PLATFORM"] = "CPU"
 
 ROOT = os.path.join("data-raw", "fitting", "structures")
 OUT = os.path.join(ROOT, "forcefield-energies.csv")

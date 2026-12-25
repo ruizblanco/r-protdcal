@@ -52,34 +52,26 @@ through_origin <- function(y, x) {
              n = length(y))
 }
 
-# DGel with the square of the mean radius: the R engine's sum times
-# <r^2> / <r>^2 of the C-alpha distances to the centroid of each chain.
-radius_ratio <- function(file) {
-  vapply(file, function(e) {
-    ca <- pdc_read_pdb(file.path(st, "chains", paste0(e, ".pdb")))[[1L]]$structure$backbone$CA
-    r <- sqrt(colSums((t(ca) - colMeans(ca))^2))
-    mean(r^2) / mean(r)^2
-  }, 1.0)
-}
-
 # 1. klj, kel, ktor -------------------------------------------------------
+# Structures the force field cannot use: residues without a template (two
+# cytochromes whose heme was removed; `error`) and clashes the restrained
+# minimization cannot relax (positive Lennard-Jones energy: 1TIT, C-alpha
+# atoms of residues 16 and 62 at 2.8 A in the deposited model).
 ff <- read(st, "forcefield-energies.csv")
-ff <- ff[!nzchar(ff$error) | is.na(ff$error), ]
+ff <- ff[(!nzchar(ff$error) | is.na(ff$error)) & ff$lj < 0, ]
 base <- merge(unique(use(c("CD-2", "CD-3", "CD-4", "CD-5"))[, setdiff(names(terms), "error")]), ff,
               by = c("file", "residues"))
-base$DGel_sqmean <- base$DGel * radius_ratio(base$file)
 step1 <- rbind(
   cbind(constant = "klj", target = "Amber ff14SB Lennard-Jones", through_origin(base$lj, base$DGLJ)),
-  cbind(constant = "kel", target = "Amber ff14SB Coulomb, mean of r^2", through_origin(base$coulomb, base$DGel)),
+  cbind(constant = "kel", target = "Amber ff14SB Coulomb, mean of r^2", through_origin(base$coulomb, base$DGel_meansq)),
   cbind(constant = "kel", target = "Amber ff14SB Coulomb, square of mean r", through_origin(base$coulomb, base$DGel_sqmean)),
   cbind(constant = "ktor", target = "Amber ff14SB backbone torsions (phi, psi)", through_origin(base$torsion_backbone, base$DGtor)),
   cbind(constant = "ktor", target = "Amber ff14SB all torsions", through_origin(base$torsion, base$DGtor)))
 a6 <- thesis("annex06-cd2-gromos.csv")
 g <- merge(use("CD-2"), a6, by.x = "entry", by.y = "pdb")
-g$DGel_sqmean <- g$DGel * radius_ratio(g$file)
 step1 <- rbind(step1,
   cbind(constant = "klj", target = "GROMOS96 VdW (annex 6)", through_origin(g$gromos_dGvdw, g$DGLJ)),
-  cbind(constant = "kel", target = "GROMOS96 electrostatics (annex 6), mean of r^2", through_origin(g$gromos_dGel, g$DGel)),
+  cbind(constant = "kel", target = "GROMOS96 electrostatics (annex 6), mean of r^2", through_origin(g$gromos_dGel, g$DGel_meansq)),
   cbind(constant = "kel", target = "GROMOS96 electrostatics (annex 6), square of mean r", through_origin(g$gromos_dGel, g$DGel_sqmean)),
   cbind(constant = "ktor", target = "GROMOS96 torsion (annex 6)", through_origin(g$gromos_dGtor, g$DGtor)))
 print(step1, digits = 4)
@@ -94,7 +86,7 @@ tor <- step1[step1$target == "Amber ff14SB backbone torsions (phi, psi)", ]
 keep("klj", lj$k, lj$se, lj$target)
 keep("kel", el$k, el$se, el$target)
 keep("ktor", tor$k, tor$se, tor$target)
-el_of <- function(d) if (el_norm == "sqmean") d$DGel * radius_ratio(d$file) else d$DGel
+el_of <- function(d) d[[paste0("DGel_", el_norm)]]
 
 # 2. knp, kw ------------------------------------------------------------------
 cd1 <- use("CD-1")
@@ -203,10 +195,9 @@ if (all(cd4$energy > 0)) {
 dec_path <- file.path(st, "decoy-terms.csv")
 if (file.exists(dec_path)) {
   dec <- read(dec_path)
-  dec <- dec[stats::complete.cases(dec[, c("DAnp", "DGw", "DGLJ", "DGel", "DGtor", "DGHBd", "rmsd")]), ]
-  if (el_norm == "sqmean") stop("decoy DGel with the square of the mean radius: add the radius ratio to decoy-terms.R")
+  dec <- dec[stats::complete.cases(dec[, c("DAnp", "DGw", "DGLJ", "DGel_meansq", "DGel_sqmean", "DGtor", "DGHBd", "rmsd")]), ]
   dec$wat <- k("knp") * dec$DAnp + k("kw") * dec$DGw
-  dec$pack <- k("klj") * dec$DGLJ + k("kel") * dec$DGel + k("ktor") * dec$DGtor + dec$DGHBd
+  dec$pack <- k("klj") * dec$DGLJ + k("kel") * el_of(dec) + k("ktor") * dec$DGtor + dec$DGHBd
   choose_model <- function(c) {
     d <- dec[!dec$native, ]
     d$score <- d$wat + c * d$pack

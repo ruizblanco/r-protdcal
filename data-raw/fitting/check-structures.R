@@ -20,12 +20,14 @@
 #    Modified amino acids (HETATM records named in MODRES records, such as
 #    selenomethionine) become ATOM records of their parent amino acid, with
 #    the parent's heavy atoms only (decision D072).
-# 3. The R engine, with the constants of the constants file (fitted factors
-#    1, intercepts 0), calculates the per-protein terms the thesis tables
-#    list; written to data-raw/fitting/structures/r-engine-terms.csv. No
-#    constant is fitted here.
+# 3. The R engine, with the constants file at unit values (fitted factors 1,
+#    intercepts 0; fitting-helpers.R), calculates the per-protein terms the
+#    thesis tables list, DGel under both normalizations (D073); written to
+#    data-raw/fitting/structures/r-engine-terms.csv. No constant is fitted
+#    here.
 
 suppressMessages(pkgload::load_all(".", quiet = TRUE))
+source(file.path("data-raw", "fitting", "fitting-helpers.R"))
 args <- commandArgs(TRUE)
 workers <- if (length(args)) as.integer(args[[1L]]) else 4L
 root <- file.path("data-raw", "fitting")
@@ -180,17 +182,24 @@ for (k in seq_len(nrow(usable))) {
   writeLines(c(x[ss], atoms, "END"), file.path(chains_dir, paste0(usable$file[k], ".pdb")))
 }
 
-# R engine terms (no fit). Sums from the means (Ar) times the residues.
+# R engine terms (no fit) at unit constants. Sums from the means (Ar) times
+# the residues.
+unit_constants()
+el_norm <- engine_el_norm()
 proj <- pdc_project(c("DGel", "DGLJ", "DGtor", "DA", "DAnp", "DGw", "Gw(F)", "Gw(U)", "lnFD"), invariants = "Ar",
                     functions = c("DGconf", "DGwat", "DGpack", "DGHBd"), input = "pdb")
 files <- file.path(chains_dir, paste0(usable$file, ".pdb"))
 # Results are cached by the MD5 of the chain file (structures/terms-cache.rds),
 # so that a rerun calculates only new or changed chains and an interrupted
 # run resumes; batches of 100 files, a batch that fails is calculated file by
-# file, and a file that fails is reported in `error`. Delete the cache after
-# changing the package or its constants.
+# file, and a file that fails is reported in `error`. Entries record the
+# electrostatic normalization of the package (entries without it predate the
+# square of the mean radius); delete the cache after any other change of the
+# package's terms.
 cache_path <- file.path(root, "structures", "terms-cache.rds")
 cache <- if (file.exists(cache_path)) readRDS(cache_path) else NULL
+if (!is.null(cache) && is.null(cache$el_norm)) cache$el_norm <- "meansq"
+cache <- cache[cache$el_norm == el_norm, ]
 md5 <- unname(tools::md5sum(files))
 one <- function(f, w) tryCatch(pdc_calculate(f, project = proj, workers = w), error = function(e) conditionMessage(e))
 calculate <- function(batch) {
@@ -210,6 +219,7 @@ batches <- split(todo, ceiling(seq_along(todo) / 100))
 for (b in seq_along(batches)) {
   x <- calculate(files[batches[[b]]])
   x$md5 <- md5[batches[[b]]]
+  x$el_norm <- el_norm
   cache <- rbind(cache, x)
   saveRDS(cache, cache_path)
   message("batch ", b, " of ", length(batches), " done")
@@ -219,8 +229,11 @@ values$id <- basename(files)
 usable$error <- ifelse(is.na(values$DGconf), "calculation failed", "")
 n <- usable$residues
 sum_of <- function(index) values[[paste0(index, "_NO_PRT_Ar")]] * n
-terms <- data.frame(file = usable$file, residues = n,
-                    DGconf = values$DGconf, DGel = sum_of("DGel"), DGLJ = sum_of("DGLJ"), DGtor = sum_of("DGtor"),
+ratio <- vapply(files, function(f) radius_ratio(pdc_read_pdb(f)[[1L]]$structure$backbone$CA), 1.0, USE.NAMES = FALSE)
+el <- dgel_both(sum_of("DGel"), ratio, el_norm)
+terms <- data.frame(file = usable$file, residues = n, radius_ratio = ratio,
+                    DGconf = values$DGconf, DGel_meansq = el$meansq, DGel_sqmean = el$sqmean, DGLJ = sum_of("DGLJ"),
+                    DGtor = sum_of("DGtor"),
                     DGHBd = values$DGHBd, DGpack = values$DGpack, DA = sum_of("DA"), DAnp = sum_of("DAnp"),
                     DGw = sum_of("DGw"), GwF = sum_of("Gw(F)"), GwU = sum_of("Gw(U)"), DGwat = values$DGwat,
                     mean_lnFD = values$lnFD_NO_PRT_Ar, error = usable$error)
