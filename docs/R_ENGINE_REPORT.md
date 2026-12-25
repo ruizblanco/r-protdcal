@@ -52,7 +52,7 @@ Two engines behind one front end, `pdc_calculate()`:
 | Part | Files | Content |
 |---|---|---|
 | Front end | `R/core-calculate.R`, `R/core-request.R`, `R/core-engine.R` | `pdc_calculate()`; request (tags or project, custom resources, settings) validated once; four-method plugin interface; chunks and parallel workers for any engine |
-| Shared input and grammar | `R/core-input.R`, `R/core-pdb.R`, `R/core-grammar.R`, `R/core-data.R` | FASTA, sequences, PDB (first model, first altLoc, chains, HELIX/SHEET/TURN); descriptor grammar and catalog; residue tables |
+| Shared input and grammar | `R/core-input.R`, `R/core-pdb.R`, `R/core-grammar.R`, `R/core-data.R` | FASTA, sequences, PDB (first model, first altLoc of each residue, chains, HELIX/SHEET/TURN); descriptor grammar and catalog; residue tables |
 | Projects and IDL | `R/core-project.R` | `.proj` reading and writing (ProtDCal 4 format and an annotated dialect), comprehensive template, expansion, IDL files |
 | R engine | `R/r-*.R` | 15 property indices, `Gw(U)`, `Gs(U)`, `W(U)`, custom properties (also read from delimited files); modifiers `NO`, `AC`, `GR`, `KH`, `IB`, `ES`; residue, property, custom and structure groups; 23 invariants; torsions, surface (`A`, `DA`, `DAnp`, `INT`, `SUP`, `wSp`, `W(F)`, `Gw(F)`, `Gs(F)`, `DGs`, `DGw`), energies (`HBd`, `wDHBd`, `DGel`, `DGLJ`, `DGtor`, `lnFD`, `DGc(F)`), contact indices with any weight, project functions; residue values after the modifier |
 | Constants | `inst/constants/r-engine.yml`, `R/r-constants.R` | every fixed constant of the R engine, with unit, source and, for fitted constants, `fitted: factor` or `intercept`; read and checked when the package loads; `pdc_constants()` |
@@ -213,7 +213,7 @@ Summary of `ARCHITECTURE.md`:
 | `test-core-project.R` | project building, both dialects, template, IDL, JAR runs of written files, weighted 3D round trip | partly |
 | `test-r-engine.R` | parsing, modifiers, invariants, standard S and K, means, custom resources, property files in both layouts and their refusals, FASTA, parallel = serial | no |
 | `test-r-engine-parity.R` | sequence indices, custom properties, groups and settings against the JAR | yes |
-| `test-r-structure.R` | PDB reading, chains, secondary structure, torsions; comparison on nine structures | partly (example data) |
+| `test-r-structure.R` | PDB reading, chains, alternate locations, secondary structure, torsions; comparison on nine structures | partly (example data) |
 | `test-r-surface.R` | radii, isolated residues (exact), non-polar areas of all 20 residue types, `DA`/`DAnp`/polar difference never positive, chain ends and gaps, file hydrogens, OXT, `INT`/`SUP`/`wSp`, `W(F)`, `Gw(F)`, `DGw` | no |
 | `test-r-constants.R` | the constants file: complete, sources given, residue codes N and Y kept, fitted constants 1 and 0, malformed files refused, an edited file changes the values, provenance in the result | no |
 | `test-r-energy.R` | `HBd`, `lnFD` exact, `DGel`, `DGLJ`, `DGtor` exact up to the fitted factors, chain B = chain A, `DGc(F)` sums to `DGconf`, `wDHBd`, functions | no |

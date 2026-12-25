@@ -48,6 +48,38 @@ test_that("PDB files are read: residues, chains, backbone and secondary-structur
   expect_error(pdc_calculate(c(a = "ACD"), "Mw_NO_HEX_N1"), "structure", class = "protdcal_input_error")
 })
 
+test_that("alternate locations: one conformer per residue, the first listed in it", {
+  lines <- readLines(ubq())
+  # Leu 8: N, C and O without a location, CA and side chain in A and B (as in
+  # PDB entry 1GPP); Thr 9: every atom in B, then in A.
+  shift <- function(x, d) {
+    substr(x, 31L, 38L) <- sprintf("%8.3f", as.numeric(substr(x, 31L, 38L)) + d)
+    x
+  }
+  alt <- function(x, a) {
+    substr(x, 17L, 17L) <- a
+    x
+  }
+  leu <- grep("^ATOM .{8}(CA |CB |CG |CD1|CD2) LEU A   8", lines)
+  thr <- grep("^ATOM .{12}THR A   9", lines)
+  out <- lines
+  out[leu] <- alt(out[leu], "A")
+  out[thr] <- alt(shift(out[thr], 0.5), "B")
+  out <- append(out, alt(shift(lines[leu], 1), "B"), after = max(leu))
+  thr <- thr + length(leu)
+  out <- append(out, alt(lines[thr - length(leu)], "A"), after = max(thr))
+  path <- tempfile(fileext = ".pdb")
+  writeLines(out, path)
+  x <- pdc_read_pdb(path)[[1L]]
+  y <- pdc_read_pdb(ubq())[[1L]]
+  expect_false(anyNA(unlist(x$structure$backbone)))
+  expect_identical(nrow(x$structure$atoms), nrow(y$structure$atoms))
+  expect_equal(x$structure$backbone$CA[8L, ], y$structure$backbone$CA[8L, ])
+  expect_equal(x$structure$backbone$CA[9L, 1L], y$structure$backbone$CA[9L, 1L] + 0.5)
+  expect_equal(pdc_calculate(path, "DGLJ_NO_PRT_Ar")$DGLJ_NO_PRT_Ar,
+               pdc_calculate(ubq(), "DGLJ_NO_PRT_Ar")$DGLJ_NO_PRT_Ar, tolerance = 0.05)
+})
+
 test_that("secondary-structure groups count each residue once, whatever the chain (D032-D034)", {
   one <- list(one = stats::setNames(rep(1, 20), pdc_aa1))
   tags <- paste0("one_NO_", c("PRT", "HEX", "SHT", "TRN", "RCL"), "_N1")

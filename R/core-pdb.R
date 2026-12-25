@@ -1,7 +1,8 @@
 # PDB input for the R engine.
 #
 # What is read: ATOM records of the first model (HETATM records, waters and
-# ligands, are ignored); for alternate locations the first one listed; the
+# ligands, are ignored); for alternate locations the first one listed in each
+# residue; the
 # secondary structure from HELIX, SHEET and TURN records. The protein
 # identifier is the file name, as in ProtDCal 4.0 output tables.
 
@@ -18,11 +19,15 @@ pdc_pdb_atoms <- function(lines, path) {
   if (!length(atoms)) pdc_pdb_error("The PDB file contains no ATOM records.", path)
   atoms <- formatC(atoms, width = -80L)
   alt <- pdc_pdb_field(atoms, 17L, 17L)
-  res_key <- pdc_pdb_field(atoms, 18L, 27L)
+  res_key <- pdc_pdb_field(atoms, 22L, 27L)
   name <- trimws(pdc_pdb_field(atoms, 13L, 16L))
-  # Keep, for every atom, the first alternate location listed.
-  first_alt <- !duplicated(paste(res_key, name))
-  keep <- first_alt & (alt == " " | alt == alt[first_alt][match(res_key, res_key[first_alt])])
+  # Alternate locations: every residue keeps its atoms without one and those
+  # of the first location listed in the residue (one conformer per residue,
+  # whether or not its first atom has a location), each atom once.
+  located <- alt != " "
+  chosen <- alt[located][match(res_key, res_key[located])]
+  keep <- !located | alt == chosen
+  keep <- keep & !duplicated(ifelse(keep, paste(res_key, name), NA_character_), incomparables = NA_character_)
   atoms <- atoms[keep]
   df <- data.frame(
     name = trimws(pdc_pdb_field(atoms, 13L, 16L)),
