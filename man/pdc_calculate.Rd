@@ -114,7 +114,11 @@ column without information for the proteins at hand can be removed with
 \code{drop_trivial = TRUE}.
 
 \strong{Structures.} The R engine calculates every structure index and
-group, and allows weighted contact indices such as \code{wNc(HP)}. Accessible
+group, and allows weighted contact indices such as \code{wNc(HP)}. From a
+PDB file it reads the ATOM records of the first model (HETATM records, such
+as waters, ligands and modified residues, are left out); where atoms have
+alternate locations, each residue takes the first location listed in it,
+so that all its atoms belong to one conformer. Accessible
 areas are computed from the atoms of the file (hydrogens of the file left
 out, one amide hydrogen per residue placed with ProtDCal's template). The unfolded state used by
 \code{DA}, \code{DAnp}, the surface groups and the water indices is the
