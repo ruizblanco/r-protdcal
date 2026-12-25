@@ -130,7 +130,7 @@ inside changes scale (§3.3–3.6).
 
 **Deviations:**
 
-- The area term sums ΔA_np over the non-polar and aromatic residues only (`nonpolar_aromatic`). The thesis uses the protein's total ΔA_np.
+- The area term summed ΔA_np over the non-polar and aromatic residues only. It now sums every residue, as the thesis does (D074).
 - Unfolded areas come from the R engine's own surface estimate (`data-raw/unfolded-areas.R`), not from Table 3.1.
 - The surface test uses the same 5 % rule against those areas.
 
@@ -193,10 +193,29 @@ are in the counting:
 - prolines are left out of the N count;
 - every bond of the residue is searched (D048, D064).
 
-**Deviation:** the counts differ substantially from annex 7 (§5).
-ΔG_HBd is the largest positive term of ΔG_cp, so this deviation moves
-`dgfold_w1` and `dgscr_pack` most. It does not stop the refit, because the
-refit absorbs it.
+**Deviation:** the counts differ substantially from annex 7 (§5). The cause
+is the bond search, not the burial threshold:
+
+- **Threshold.** Counting atoms below 10⁻⁹ Å² instead of 0.01 Å² gives the
+  same counts on all 24 CD-2 chains. The smallest non-zero area of a
+  tessellated atom is far above 0.01 Å², so the threshold only means
+  "exactly zero". Raising it to 1 or 5 Å² does not reproduce annex 7 (r 0.67
+  and 0.62).
+- **Geometry.** Thesis Figure 3.1 states the R engine's criteria
+  (H···O < 2.5 Å, N–H···O 120–180°).
+- **Search.** ProtDCal's search (D048) checks the residue's own N–H and C=O
+  in one loop over the partners and stops at the first bond of either kind.
+  When the N–H bond is found first, as it is for most residues in helices
+  and sheets, the carbonyl is never checked and counts as unbonded if it is
+  buried. Reimplemented on the R engine's hydrogens and areas, that search
+  reproduces annex 7: r = 0.994 (0.62 with the full search), median ratio
+  0.97, 19 of 24 chains within 5 %, 4 exact. The rest comes from the amide
+  hydrogens (D056) and the surface (D038).
+
+The thesis's ΔG_HBd therefore counted, at four times the N–H penalty, most
+buried carbonyls that do have a bond. The R engine's count is the one the
+model describes. ΔG_HBd is the largest positive term of ΔG_cp, so the
+correction moves `dgfold_w1` and `dgscr_pack` most; the refit absorbs it.
 
 ### 3.7 Backbone torsion (eq. 16, thesis 3.1.6)
 
@@ -471,16 +490,25 @@ Two ways of fitting `klj`, `kel` and `ktor` are possible:
 
 This is D073. Option 1 is the minimum: its data are complete.
 
-## 7. Decisions for the user
+## 7. Decisions (settled 2026-12-25)
 
-Numbered after the last settled decision (D067):
-
-- **D068 — segment ranges:** the residue ranges of 1DIV_N/C, 1FNF_9/10, 1PHP_N/C, 1PGB_AB/B and 1RLQ_A, and of the CD-4 domains 1FMK, 1PIN, 1HNG and 2PTL. Alternatively, leave those rows out (14 of CD-2 to CD-5).
-- **D069 — ln(kf) formulation:** keep the R engine's formula (help) and refit it, or change it to the thesis model (ΔG_s from the reduced terms, the mean of −ln F_D). The second needs ΔA and ΣCqq̄ in the function, and changes the descriptor.
-- **D070 — `dgscr_pack`:** w1 (eq. 37 literally) or w1 / w2, or tuned on the decoys.
-- **D071 — `dgfold_w3`:** keep an intercept (help) or fit through the origin (thesis).
-- **D072 — modified residues:** convert MSE and other modified residues to their parent amino acid in the fitting copies, or drop the 235 rows.
-- **D073 — force-field targets:** annex 6 as printed, or recomputed (§6).
+- **D068 — segment ranges:** the CD-2 ranges of 1DIV, 1FNF and 1PHP are
+  recovered from the annex values: the window of the stated length whose
+  terms match annexes 6 and 7.
+- **D069 — ln(kf):** the R engine's formula (help) is kept and refitted.
+- **D070 — `dgscr_pack`:** w1 or w1 / w2, whichever selects better models on
+  the decoys (CD-6, CD-7); w1 / w2 if the two are similar.
+- **D071 — `dgfold_w3`:** kept if statistically significant, dropped
+  otherwise.
+- **D072 — modified residues:** converted to their parent amino acid in the
+  fitting copies of the chains.
+- **D073 — force-field targets:** recomputed with an open force field
+  (OpenMM); the printed values of annex 6 if that fails. For ΔG_el, both
+  normalizations (the mean of r_i², the square of the mean r_i) are fitted
+  and the better one is kept.
+- **D074 — area term of `DGwat`:** summed over every residue (the protein's
+  ΔA_np, as in eq. 8), not only over the non-polar and aromatic residues.
+  Implemented in the R engine.
 
 ## 8. R engine issues found
 

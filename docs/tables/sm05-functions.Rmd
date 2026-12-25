@@ -70,13 +70,15 @@ with the indices `DGLJ`, `DGel` and `DGtor` of Table SM-1 and `DGHBd` of
 Table SM-1, section "Unpaired backbone hydrogen bonds". The remaining terms:
 
 $$
-\Delta G_{wat} = k_{np} \sum_i \delta^{np+arm}_i\, \Delta A^{np}_i + \sum_i \Delta G_{w,i},
+\Delta G_{wat} = k_{np} \sum_i \Delta A^{np}_i + \sum_i \Delta G_{w,i},
 \qquad
 \Delta G_{conf} = k_{conf}\, \Delta N,
 $$
 
-where $\delta^{np+arm}_i = 1$ for the residues G, A, C, V, L, I, M, P, F, Y,
-W and H, $\Delta A^{np}_i$ is `DAnp` (Table SM-3) and $\Delta N = \sum_i
+where $\Delta A^{np}_i$ is `DAnp` (Table SM-3), summed over every residue:
+the hydrophobic term follows the change of non-polar area of the whole
+protein, as in the model it comes from (the non-polar groups of polar
+residues, such as the methylenes of lysine, are buried as well). $\Delta N = \sum_i
 \Delta N_i$ the change of configurational degrees of freedom of the help
 page *DGconf*. The share of each residue, $k_{conf}\, \Delta N_i$, is the
 index `DGc(F)` (Table SM-1): with it, `DGconf` can be split over groups of
@@ -105,7 +107,7 @@ $$
 \qquad
 \Delta G_{fold} = \Delta G_{pack} + \Delta G_{conf} + \Delta G_{wat},
 \qquad
-\Delta G_{wat} = \sum_i \delta^{np+arm}_i\, \Delta A^{np}_i + \sum_i \Delta G_{w,i}.
+\Delta G_{wat} = \sum_i \Delta A^{np}_i + \sum_i \Delta G_{w,i}.
 $$
 
 $k_{conf}$ is not fitted: it is $2.08\,RT$, the entropy of the
@@ -117,7 +119,7 @@ fitted: it comes from Thukral et al. (2007) and accounts for the larger
 variability of $\psi$.
 
 With $k_{np} = 1$ kJ/(mol Å²) the area term of `DGwat`, a sum of buried
-areas in Å², is far larger than the energies (1UBQ below: about −4400
+areas in Å², is far larger than the energies (1UBQ below: about −7700
 against a `DGpack` of about −70 kJ/mol), so `DGwat`, `DGscr` and `DGfold`
 follow the buried non-polar area. The functions are sums of their terms
 with unit weights, not calibrated free energies, until the constants are
@@ -185,7 +187,8 @@ el <- 7.607573 * y$DGel_NO_PRT_N1
 tor <- 1.219202 * y$DGtor_NO_PRT_N1
 pack <- lj + el + tor + y$DGHBd
 p0 <- pdc_read_pdb(ubq)[[1L]]
-np <- p0$residues %in% pdc_constant("functions", "nonpolar_aromatic")
+# The legacy engine sums the area term over the non-polar and aromatic residues only (D074).
+np <- p0$residues %in% c("G", "A", "C", "V", "L", "I", "M", "P", "F", "Y", "W", "H")
 wat <- 0.078953 * sum((pdc_residue_areas(p0)$nonpolar - pdc_residue_unfolded(p0, part = "nonpolar"))[np]) +
   0.295857 * y$DGw_NO_PRT_N1
 help_pack <- 23.043617 / 63.9809 * lj + 0.167777 / 7.607573 * el + tor + y$DGHBd

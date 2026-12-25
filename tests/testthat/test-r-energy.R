@@ -131,12 +131,13 @@ test_that("project functions: DGconf exact, DGpack the full packing term (D049),
   # Columns: descriptors, then functions in project order (as in 4.0).
   expect_identical(names(corrected), c("id", pdc_project_descriptors(project)))
   expect_equal(corrected$DGconf, 356.0314555, tolerance = 1e-9)
-  # DGwat = knp sum over non-polar and aromatic residues of DAnp + sum DGw,
-  # knp = 1 (JAR: 0.078953 and its own unfolded areas, D066, and surface, D038).
+  # DGwat = knp sum over every residue of DAnp + sum DGw, knp = 1 (D074; JAR:
+  # 0.078953 over the non-polar and aromatic residues only, with its own
+  # unfolded areas, D066, and surface, D038).
   p <- pdc_read_pdb(path)[[1L]]
-  np <- p$residues %in% c("G", "A", "C", "V", "L", "I", "M", "P", "F", "Y", "W", "H")
   danp <- pdc_residue_areas(p)$nonpolar - pdc_residue_unfolded(p, part = "nonpolar")
-  expect_equal(corrected$DGwat, sum(danp[np]) + corrected$DGw_NO_PRT_N1, tolerance = 1e-12)
+  expect_equal(corrected$DGwat, sum(danp) + corrected$DGw_NO_PRT_N1, tolerance = 1e-12)
+  expect_equal(corrected$DGwat, corrected$DAnp_NO_PRT_N1 + corrected$DGw_NO_PRT_N1, tolerance = 1e-12)
   # DGpack is the full packing term, as in ProtDCal: contacts, torsions and
   # unpaired hydrogen bonds; DGscr and DGfold contain it (D049). The fitted
   # weights are 1 and the constant term 0 (D067; ProtDCal: DGpack scaled by

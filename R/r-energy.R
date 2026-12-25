@@ -156,11 +156,10 @@ pdc_protein_functions <- function(protein, functions, ctx) {
     if (!exists(name, envir = terms, inherits = FALSE)) {
       value <- switch(name,
         DGconf = pdc_constant("conformation", "kconf") * sum(pdc_conf_dn(protein)),
-        DGwat = {
-          danp <- pdc_structure_index(protein, "DAnp", NA_character_, ctx)
-          np <- protein$residues %in% pdc_constant("functions", "nonpolar_aromatic")
-          pdc_constant("functions", "knp") * sum(danp[np]) + total("DGw")
-        },
+        # D074: the buried non-polar area of every residue (the protein's
+        # change of non-polar area, as in the model), not only of the
+        # non-polar and aromatic residues.
+        DGwat = pdc_constant("functions", "knp") * total("DAnp") + total("DGw"),
         DGpack = total("DGLJ") + total("DGel") + get("DGtor") + get("DGHBd"),
         DGHBd = {
           u <- pdc_unbalanced_backbone(protein)

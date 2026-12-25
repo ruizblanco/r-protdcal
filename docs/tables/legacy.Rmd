@@ -139,6 +139,7 @@ counts 44 superficial residues against 52.
 | `DGLJ`, `DGel`, `DGtor`, `DGw` | fitted factors set to 1 | times 63.9809, 7.607573, 1.219202, 0.295857 | D067 |
 | `DGwat`, `DGscr`, `DGfold`, `ln(kf)` | sums of their terms (fitted weights 1, intercepts 0) | weighted with the legacy fitted constants | D067, D049 |
 | `DGpack`, `DGscr`, `DGfold` | built from the indices `DGLJ`, `DGel`, `DGtor` and `DGHBd` | torsion constant applied twice; electrostatics with $r_i^2$ instead of $r_i r_j$ | D057 |
+| `DGwat` | area term over the buried non-polar area of every residue | over the non-polar and aromatic residues only (G, A, C, V, L, I, M, P, F, Y, W, H) | D074 |
 | `ln(kf)` | the help's model | a reduced contact model of its own | D049 |
 | `DGc(F)` | the residue share of `DGconf`; the sum over the protein is `DGconf` | 0 for the first residue of each chain, so the sum falls short of `DGconf` (1UBQ: 350.97 against 356.03) | D044 |
 

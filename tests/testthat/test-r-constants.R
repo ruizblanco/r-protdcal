@@ -19,7 +19,7 @@ write_constants <- function(lines) {
 test_that("the constants file is read when the package loads and every constant has a unit and a source", {
   table <- pdc_constants()
   expect_true(file.exists(attr(table, "file")))
-  expect_identical(attr(table, "version"), "4")
+  expect_identical(attr(table, "version"), "5")
   expect_identical(attr(table, "sha256"), digest::digest(attr(table, "file"), algo = "sha256", file = TRUE))
   expect_true(all(nzchar(table$source)))
   expect_false(anyDuplicated(table$constant) > 0)
@@ -44,7 +44,7 @@ test_that("the constants file is read when the package loads and every constant 
   # Residue tables come back in the order of pdc_aa1; N and Y stay residue
   # codes (YAML 1.1 would read them as booleans).
   expect_identical(names(pdc_constant("unfolded_state", "polar")), pdc_aa1)
-  expect_identical(pdc_constant("functions", "nonpolar_aromatic"), c("G", "A", "C", "V", "L", "I", "M", "P", "F", "Y", "W", "H"))
+  expect_error(pdc_constant("functions", "nonpolar_aromatic"), "Unknown constant", class = "protdcal_constants_error")
   expect_identical(pdc_constant("surface", "radius_element")[["N"]], 1.7)
   expect_error(pdc_constant("water", "nope"), "Unknown constant", class = "protdcal_constants_error")
   # The old constant objects are gone: the file is the only source.
@@ -90,5 +90,5 @@ test_that("editing the constants file changes the values: refitted constants nee
   expect_identical(attr(result, "engine")$constants,
                    list(version = "5", sha256 = digest::digest(refit, algo = "sha256", file = TRUE)))
   pdc_load_constants()
-  expect_identical(attr(pdc_calculate(path, "A_NO_PRT_N1"), "engine")$constants$version, "4")
+  expect_identical(attr(pdc_calculate(path, "A_NO_PRT_N1"), "engine")$constants$version, "5")
 })

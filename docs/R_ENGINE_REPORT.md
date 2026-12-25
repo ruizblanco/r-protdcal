@@ -94,7 +94,7 @@ A project, its file in either dialect and its IDL give identical values
 
 Every fixed constant (radii, probe, tessellation, hydrogen-bond geometry and
 energies, unfolded areas, energy constants, contact windows, the weights of
-the project functions) is in `inst/constants/r-engine.yml` (version 4). The
+the project functions) is in `inst/constants/r-engine.yml` (version 5). The
 constants that ProtDCal fitted to experimental data are 1 (factors) and 0
 (intercepts), with the published values in their sources: they were fitted
 to ProtDCal's own versions of the terms. A refit needs only a new version of
@@ -150,8 +150,9 @@ exchange (D018) and `Gs(U)` (D066), with `NA` in the same places.
 `DGHBd` with ProtDCal's energies and the full bond search; `DGpack` the full
 packing term (contacts, torsions, `DGHBd`) built from the indices; `DGscr`,
 `DGfold` and `ln(kf)` as sums of their terms (fitted weights 1, intercepts
-0). For 1UBQ: `DGpack` −74.58, `DGwat` −4,706.07, `DGconf` 356.03, `DGscr`
-−4,780.65, `DGfold` −4,424.62 kJ/mol, `ln(kf)` 14.03. With $k_{np}$ = 1
+0); the area term of `DGwat` sums `DAnp` over every residue (D074). For 1UBQ:
+`DGpack` −74.58, `DGwat` −8,029.83, `DGconf` 356.03, `DGscr` −8,104.41,
+`DGfold` −7,748.38 kJ/mol, `ln(kf)` 14.03. With $k_{np}$ = 1
 kJ/(mol Å²) the area term dominates; the functions become calibrated free
 energies after a refit.
 
