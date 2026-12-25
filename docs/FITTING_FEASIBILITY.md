@@ -397,11 +397,12 @@ D068):
 | Σ_{np+arm} DAnp | 7, ΔG_w | 24 | 0.993 | — | — |
 | ΣDGw (kw = 1) | 7, ΔG_w | 24 | 0.77 | — | — |
 
-CD-4 (67 of 79 rows; the rest are segments or domains):
+CD-4 (65 of 79 rows; left out are the 10 segment rows and the domain rows
+1FMK, 1HNG, 1PIN and 2PTL):
 
 | R engine term | Annex column | n | r | ratio | largest deviation |
 |---|---|---|---|---|---|
-| mean lnFD | 3, −ln F_D × 100 | 67 | −0.954 | −100.0 | 63 rows within 3 %; the four others are 1HNG, 1PIN and 2PTL (domains) and 1BRS (another chain) |
+| mean lnFD | 3, −ln F_D × 100 | 65 | −0.998 | −100.0 | 64 rows within 3 %; the other is 1BRS (probably another chain of the entry) |
 
 CD-1 (1151 proteins):
 
@@ -409,8 +410,17 @@ CD-1 (1151 proteins):
 |---|---|---|---|---|---|
 | DGconf | 2, ΔG_conf | 1151 | 0.9994 | 858 | 1066 |
 
-On CD-1, the proteins without modified residues reproduce better than those
-with them: 736 of 924 within 0.5 %, against 122 of 227. The remaining
+On CD-1, the two regressors of eq. 11 both correlate with the target
+ΔG_conf:
+
+- the area term Σ_{np+arm} DAnp, r = −0.99;
+- the water term ΣDGw, r = −0.55.
+
+The two regressors correlate with each other at r = 0.51, so both
+coefficients can be estimated.
+
+Also on CD-1, the proteins without modified residues reproduce better than
+those with them: 736 of 924 within 0.5 %, against 122 of 227. The remaining
 deviations are consistent with modified residues dropped from the chains
 (D072) and with entries re-refined since the thesis.
 
